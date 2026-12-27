@@ -72,6 +72,12 @@
     #msg {
       color: #873c23;
     }
+    .chat-link { color: #19583f; text-underline-offset: 3px; }
+    dialog { width: min(800px,95vw); max-height: 85vh; border: 1px solid #a6b7ab; border-radius: 8px; color: inherit; }
+    dialog::backdrop { background: #17271fcc; }
+    dialog header { position: sticky; top: -1em; background: white; padding: 8px 0; }
+    #messages p { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #messages section { margin: 0; padding: 16px 0; border-bottom: 1px solid #d4dcd3; }
   </style>
   <main>
     <header>
@@ -87,6 +93,7 @@
     <p id="msg" role="status"></p>
     <div id="workers"></div>
     <div id="list"></div>
+    <dialog id="reader" aria-labelledby="chat-heading"><header><div><h2 id="chat-heading"></h2><small id="count"></small></div><button id="close-reader" autofocus>Close</button></header><div id="messages"></div></dialog>
   </main>
   <script>
     let token = "",
@@ -107,6 +114,48 @@
       });
       if (!r.ok) throw Error("Request failed (" + r.status + ")");
       return r.json();
+    }
+    const reader=document.querySelector("#reader"), messages=document.querySelector("#messages");
+    let requestNumber=0;
+    document.querySelector("#close-reader").onclick=()=>reader.close();
+    reader.onclose=()=>{requestNumber++; messages.replaceChildren();};
+    async function readChat(chat) {
+      const request=++requestNumber;
+      document.querySelector("#chat-heading").textContent=chat.title;
+      const count=document.querySelector("#count");
+      count.textContent="Loading conversation…";
+      messages.replaceChildren();
+      reader.showModal(); reader.scrollTop=0;
+      try {
+        const data=await api("conversation",{account:chat.account,id:chat.id});
+        if(request!==requestNumber)return;
+        count.textContent=data.count+" "+(data.count===1?"message":"messages");
+        const fragment=document.createDocumentFragment();
+        if(data.count){
+          const outline=el("details"), points=el("ol");
+          outline.append(el("summary","Conversation summary · selected excerpts"),points);
+          const addPoint=(index)=>{
+            const message=data.messages[index], entry=el("li"), jump=el("a","Message "+(index+1));
+            const prose=message.body.replace(/\s+/g," ").trim();
+            entry.append(prose.length>240?prose.slice(0,240)+"… ":prose+" ");
+            jump.href="#chat-message-"+index;
+            jump.onclick=(event)=>{event.preventDefault();document.getElementById("chat-message-"+index).scrollIntoView({block:"center"});};
+            entry.append(jump); points.append(entry);
+          };
+          const start=Math.max(0,data.messages.findIndex(m=>m.role==="user"));
+          addPoint(start);
+          const answers=data.messages.map((m,i)=>m.role==="assistant"&&i>start?i:-1).filter(i=>i>=0);
+          for(let i=0,n=Math.min(3,answers.length);i<n;i++)addPoint(answers[Math.ceil((i+1)*answers.length/n)-1]);
+          fragment.append(outline);
+        }
+        for(const [index,item] of data.messages.entries()){
+          const block=el("section");
+          block.id="chat-message-"+index;
+          block.append(el("strong",item.role==="user"?"User":"Assistant"),el("p",item.body));
+          fragment.append(block);
+        }
+        messages.replaceChildren(data.count?fragment:el("p","No messages have been imported."));
+      } catch(e){if(request===requestNumber)count.textContent=e.message;}
     }
     function actions(parent, scope, account, id, n) {
       for (const [action, label] of [
@@ -184,12 +233,18 @@
           actions(sec, "project", c.account, c.project, chats.length);
           for (const chat of chats) {
             const row = el("article"),
-              name = el("span", chat.title || "Erased chat");
+              name = el("span");
+            if(chat.erased)name.textContent="Erased chat";
+            else {
+              const link=el("button",chat.title || "Untitled chat");
+              link.className="chat-link";link.style.cssText="font:inherit;text-align:left;text-decoration:underline;border:0;padding:0;background:transparent";
+              link.onclick=()=>readChat(chat);name.append(link);
+            }
             name.title = chat.id;
             name.append(
               el(
                 "small",
-                "Selection: " +
+                chat.message_count+" "+(chat.message_count===1?"message":"messages")+" · Selection: " +
                   chat.effective +
                   " · " +
                   (chat.erased

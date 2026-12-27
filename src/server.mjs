@@ -59,7 +59,7 @@ http
       const auth = req.headers.authorization || "";
       const openCatalog = openUi && !auth && req.headers.host === openUi.host && (
         (req.method === "GET" && path === "/api/catalog") ||
-        (req.method === "POST" && path === "/api/rule" && req.headers.origin === openUi.origin &&
+        (req.method === "POST" && ["/api/rule","/api/conversation"].includes(path) && req.headers.origin === openUi.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
       const admin = openCatalog || eq(auth, "Bearer " + ADMIN_TOKEN);
@@ -93,7 +93,7 @@ http
       }
       if (req.method === "GET" && path === "/api/catalog" && admin) {
         return send(200, {
-          chats: (await pool.query(query + " ORDER BY account,project,id"))
+          chats: (await pool.query("SELECT q.*, (SELECT count(*)::int FROM turns t WHERE t.account=q.account AND t.id=q.id) AS message_count FROM ("+query+") q ORDER BY account,project,id"))
             .rows,
           workers: (await pool.query("SELECT * FROM workers ORDER BY device"))
             .rows,
@@ -119,6 +119,19 @@ http
       }
       if (!b || !str(b.account)) fail(400);
       if (!admin && !device[1].accounts.includes(b.account)) fail(403);
+      if (path === "/api/conversation") {
+        if (!admin) fail(403);
+        if (!str(b.id)) fail(400);
+        const {rows} = await pool.query(
+          `SELECT c.title,t.turn,t.role,t.body FROM chats c
+           LEFT JOIN turns t USING(account,id)
+           WHERE c.account=$1 AND c.id=$2 AND NOT c.erased
+           ORDER BY t.position NULLS LAST,t.source_time NULLS LAST,t.turn`,
+          [b.account,b.id]);
+        if (!rows.length) fail(404);
+        const messages=rows.filter(r=>r.turn!==null).map(({role,body})=>({role,body}));
+        return send(200,{title:rows[0].title,messages,count:messages.length});
+      }
       db = await pool.connect();
       await db.query("BEGIN");
       // Serialize policy changes with archive commits, including stale-batch checks.
