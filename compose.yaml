@@ -1,0 +1,10 @@
+services:
+  server:
+    image: ghcr.io/amperie/cortex-server:${CORTEX_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?existing cortex database required}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?required}
+      WORKERS: ${WORKERS:?device grants required}
+    ports: ["127.0.0.1:8080:8080"]
+    extra_hosts: ["host.docker.internal:host-gateway"]

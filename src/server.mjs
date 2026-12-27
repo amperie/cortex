@@ -1,0 +1,88 @@
+import http from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {timingSafeEqual} from 'node:crypto';
+import pg from 'pg';
+
+const {DATABASE_URL,ADMIN_TOKEN,WORKERS} = process.env;
+if (!DATABASE_URL || !ADMIN_TOKEN || !WORKERS) throw Error('Configure DATABASE_URL, ADMIN_TOKEN and WORKERS');
+const devices=JSON.parse(WORKERS);
+const tokens=[ADMIN_TOKEN,...Object.values(devices).map(d=>d.token)];
+if(tokens.some(t=>typeof t!=='string'||t.length<24)||new Set(tokens).size!==tokens.length) throw Error('Use distinct secrets of at least 24 characters');
+const pool=new pg.Pool({connectionString:DATABASE_URL});
+await pool.query(await readFile(new URL('./schema.sql',import.meta.url),'utf8'));
+const ui=await readFile(new URL('./ui.html',import.meta.url));
+const waiters = new Set();
+const eq=(a,b)=>Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
+const fail=(code)=>{throw Object.assign(Error(),{code});};
+const str=(s,max=512)=>typeof s==='string' && s.length>0 && s.length<=max && !s.includes('\0');
+const query=`SELECT c.*,p.choice AS project_choice,
+ CASE WHEN c.erased OR p.choice='skip' OR c.choice='skip' THEN 'skip'
+ WHEN c.choice='include' OR p.choice='include' THEN 'include' ELSE 'review' END AS effective
+ FROM chats c LEFT JOIN projects p USING(account,project)`;
+http.createServer(async(req,res)=>{
+ const send=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
+ let db;
+ try {
+ const path=req.url;
+ if(req.method==='GET' && path==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});return res.end(ui);}
+ const auth=req.headers.authorization||'';
+ const admin=eq(auth,'Bearer '+ADMIN_TOKEN);
+ const device=Object.entries(devices).find(([,d])=>eq(auth,'Bearer '+d.token));
+ if(!admin&&!device) fail(401);
+ if(req.method==='GET' && path.startsWith('/api/watch?') && device){
+ const wanted=new URL(path,'http://localhost').searchParams.get('revision');
+ // Register before querying so a commit between the check and wait cannot be lost.
+ let wake; const signal=new Promise(resolve=>{wake=resolve;});
+ waiters.add(wake); const timer=setTimeout(wake,25000);res.on('close',wake);
+ try{const current=(await pool.query('SELECT revision FROM state WHERE id=1')).rows[0].revision;
+ if(current===wanted)await signal;
+ if(!res.destroyed)send(200,{});}
+ finally{clearTimeout(timer);waiters.delete(wake);}return;
+ }
+ if(req.method==='GET'&&path==='/api/catalog'&&admin){
+ return send(200,{chats:(await pool.query(query+' ORDER BY account,project,id')).rows,workers:(await pool.query('SELECT * FROM workers ORDER BY device')).rows,projects:(await pool.query('SELECT * FROM projects')).rows});
+ }
+ if(req.method!=='POST') fail(404);
+ let size=0,parts=[];
+ for await(const chunk of req){size+=chunk.length;if(size>2_000_000)fail(413);parts.push(chunk);}
+ let b;try{b=JSON.parse(Buffer.concat(parts));}catch{fail(400);}
+ if(!b||!str(b.account))fail(400);
+ if(!admin&&!device[1].accounts.includes(b.account))fail(403);
+ db=await pool.connect();await db.query('BEGIN');
+ // Serialize policy changes with archive commits, including stale-batch checks.
+ const rev=(await db.query('SELECT revision FROM state WHERE id=1 FOR UPDATE')).rows[0].revision;
+ let result={revision:rev};
+ if(path==='/api/rule'&&admin){
+ const {account,id,scope,action}=b;
+ if(!str(id)||!['project','chat'].includes(scope)||!['include','skip','erase'].includes(action))fail(400);
+ const choice=action==='erase'?'skip':action;
+ if(scope==='project')await db.query('INSERT INTO projects VALUES($1,$2,$3) ON CONFLICT(account,project) DO UPDATE SET choice=excluded.choice',[account,id,choice]);
+ else if(!(await db.query('UPDATE chats SET choice=$3, erased=CASE WHEN $3=\'include\' THEN false ELSE erased END WHERE account=$1 AND id=$2',[account,id,choice])).rowCount)fail(404);
+ if(action==='erase'){
+ const col=scope==='chat'?'id':'project';
+ await db.query(`DELETE FROM turns WHERE account=$1 AND id IN(SELECT id FROM chats WHERE account=$1 AND ${col}=$2)`,[account,id]);
+ await db.query(`UPDATE chats SET erased=true,title='',choice='skip',imported=NULL WHERE account=$1 AND ${col}=$2`,[account,id]);
+ }
+ result=(await db.query('UPDATE state SET revision=revision+1 RETURNING revision')).rows[0];
+ }else if(path==='/api/discover'&&device){
+ if(!str(b.id)||!str(b.project)||!str(b.title,1024))fail(400);
+ await db.query(`INSERT INTO chats(account,id,project,title) VALUES($1,$2,$3,$4)
+ ON CONFLICT(account,id) DO UPDATE SET observed=now(), title=CASE WHEN chats.erased THEN '' ELSE excluded.title END`,[b.account,b.id,b.project,b.title]);
+ result=(await db.query('SELECT effective,$3::text AS revision FROM ('+query+') q WHERE account=$1 AND id=$2',[b.account,b.id,rev])).rows[0];
+ }else if(path==='/api/import'&&device){
+ if(b.revision!==rev)fail(409);
+ const row=(await db.query('SELECT effective FROM ('+query+') q WHERE account=$1 AND id=$2',[b.account,b.id])).rows[0];
+ if(row?.effective!=='include')fail(403);
+ if(!Array.isArray(b.turns)||b.turns.length>500)fail(400);
+ for(const t of b.turns){
+ if(!str(t.id)||!['user','assistant'].includes(t.role)||!str(t.text,1500000))fail(400);
+ await db.query('INSERT INTO turns VALUES($1,$2,$3,$4,$5) ON CONFLICT(account,id,turn) DO UPDATE SET role=excluded.role,body=excluded.body',[b.account,b.id,t.id,t.role,t.text]);
+ }
+ if(b.complete===true)await db.query('UPDATE chats SET imported=now() WHERE account=$1 AND id=$2',[b.account,b.id]);
+ }else if(path==='/api/policy'&&device){
+ if(b.ack===rev)await db.query('INSERT INTO workers VALUES($1,now(),$2) ON CONFLICT(device) DO UPDATE SET seen=now(),revision=excluded.revision',[device[0],rev]);
+ }else fail(404);
+ await db.query('COMMIT');if(path==='/api/rule')for(const wake of waiters)wake();send(200,result);
+ }catch(e){if(db)await db.query('ROLLBACK').catch(()=>{});send(Number.isInteger(e.code)?e.code:500,{error:Number.isInteger(e.code)?e.code:'server error'});}
+ finally{db?.release();}
+}).listen(Number(process.env.PORT||8080),process.env.HOST||'127.0.0.1');

@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>cortex · Chat imports</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f0;color:#20332c;font:16px system-ui}main{max-width:1050px;margin:auto;padding:40px 20px}header,article,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #a6b7ab}h1{font:44px Georgia;margin:18px 0}h2{font:25px Georgia}article{padding:12px 0;border-top:1px solid #d4dcd3}article span{flex:1;min-width:200px;overflow-wrap:anywhere}button,input{padding:8px;border:1px solid #a6b7ab;border-radius:5px;background:white;color:inherit}button{cursor:pointer}section{background:white;padding:18px;margin:14px 0}small{display:block;color:#465e53}#msg{color:#873c23}
+</style><main><header><h1>Chat imports</h1><b>cortex</b></header><form><label>Administrator token <input type=password autocomplete="off" required></label> <button>Connect</button></form><p id=msg role=status></p><div id=workers></div><div id=list></div></main><script>
+let token='',busy=false;
+const el=(tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;};
+async function api(path,body){const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});if(!r.ok)throw Error('Request failed ('+r.status+')');return r.json();}
+function actions(parent,scope,account,id,n){for(const [action,label] of [['include','Select'],['skip','Deselect'],['erase','Erase…']]){
+ const b=el('button',label);parent.append(b);b.onclick=async()=>{if(action==='erase'&&!confirm('Erase imported messages and exclude '+n+' chat(s) from cortex? Provider originals stay intact.'))return;
+ try{await api('rule',{account,id,scope,action});await refresh();}catch(e){msg.textContent=e.message;}};}}
+async function refresh(){if(!token||busy)return;busy=true;
+try{const data=await api('catalog');msg.textContent='';
+workers.textContent=data.workers.map(w=>w.device+' · revision '+w.revision+' · '+new Date(w.seen).toLocaleString()).join(' | ');
+const groups=new Map();for(const c of data.chats){const key=JSON.stringify([c.account,c.project]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
+const frag=document.createDocumentFragment();for(const chats of groups.values()){const c=chats[0],sec=el('section');sec.append(el('small',c.account),el('h2',c.project+' · '+chats.length));actions(sec,'project',c.account,c.project,chats.length);
+for(const chat of chats){const row=el('article'),name=el('span',chat.title||'Erased chat');name.append(el('small','Selection: '+chat.effective+' · '+(chat.erased?'erased':chat.imported?'last imported '+new Date(chat.imported).toLocaleString():chat.effective==='include'?'waiting for worker':chat.effective==='skip'?'skipped':'awaiting selection')));row.append(name);actions(row,'chat',chat.account,chat.id,1);sec.append(row);}frag.append(sec);}
+list.replaceChildren(groups.size?frag:el('p','No chats discovered yet. Start an enrolled worker.'));
+}catch(e){msg.textContent=e.message;}finally{busy=false;}}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();token=e.target.querySelector('input').value;e.target.querySelector('input').value='';refresh();};setInterval(refresh,10000);
+</script></html>

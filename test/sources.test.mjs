@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {codex,exported} from '../src/sources.mjs';
+test('local transcript excludes tools, reasoning and internal messages',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'cortex-'));try{
+ const path=join(dir,'session');await writeFile(path,[
+ {type:'session_meta',payload:{id:'local',cwd:'project'}},
+ {type:'response_item',payload:{type:'reasoning',text:'private'}},
+ {type:'event_msg',payload:{type:'user_message',message:'question'}},
+ {type:'event_msg',payload:{type:'agent_message',message:'answer'}}
+ ].map(x=>JSON.stringify(x)).join('\n'));
+ const chat=await codex(path);assert.deepEqual(chat.turns.map(x=>x.text),['question','answer']);
+ }finally{await rm(dir,{recursive:true});}
+});
+test('Claude exports retain provider IDs across snapshots',()=>{
+ const rows=[{uuid:'c',name:'Example',chat_messages:[{uuid:'m',sender:'human',text:'Question'}]}];
+ assert.deepEqual(exported(rows,'claude-export')[0].turns,[{id:'m',role:'user',text:'Question'}]);
+});
+test('ChatGPT keeps branches and excludes hidden messages',()=>{
+ const msg=(id,hidden)=>({message:{id,author:{role:'assistant'},content:{parts:[id]},metadata:{is_visually_hidden_from_conversation:hidden}}});
+ const rows=[{id:'c',mapping:{a:msg('a',false),b:msg('b',false),c:msg('c',true)}}];
+ assert.deepEqual(exported(rows,'chatgpt-export')[0].turns.map(x=>x.id),['a','b']);
+});
