@@ -2,6 +2,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
 import pg from "pg";
+import { migrate } from "./migrate.mjs";
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
 if (!DATABASE_URL || !ADMIN_TOKEN || !WORKERS)
@@ -14,9 +15,7 @@ if (
 )
   throw Error("Use distinct secrets of at least 24 characters");
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
-await pool.query(
-  await readFile(new URL("./schema.sql", import.meta.url), "utf8"),
-);
+await migrate(pool);
 const ui = await readFile(new URL("./ui.html", import.meta.url));
 const waiters = new Set();
 const eq = (a, b) =>
