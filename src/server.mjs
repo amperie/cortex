@@ -18,6 +18,7 @@ const pool = new pg.Pool({ connectionString: DATABASE_URL });
 await migrate(pool);
 const openUi = process.env.CORTEX_OPEN_UI_ORIGIN ? new URL(process.env.CORTEX_OPEN_UI_ORIGIN) : null;
 const ui = (await readFile(new URL("./ui.html", import.meta.url),"utf8")).replace('data-open-ui="false"', 'data-open-ui="' + Boolean(openUi) + '"');
+const icon = await readFile(new URL("./cortex-icon.png", import.meta.url));
 const waiters = new Set();
 const eq = (a, b) =>
   Buffer.byteLength(a) === Buffer.byteLength(b) &&
@@ -43,6 +44,10 @@ http
     let db;
     try {
       const path = req.url;
+      if (req.method === "GET" && path === "/cortex-icon.png") {
+        res.writeHead(200, { "Content-Type": "image/png" });
+        return res.end(icon);
+      }
       if (req.method === "GET" && path === "/") {
         res.writeHead(200, {
           "Content-Type": "text/html; charset=utf-8",
