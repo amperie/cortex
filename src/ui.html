@@ -72,6 +72,17 @@
     #msg {
       color: #873c23;
     }
+    #knowledge {border:1px solid #d4dcd3;border-radius:10px}
+    #knowledge h2 {margin-top:0}
+    #knowledge details {padding:10px 0}
+    #knowledge summary {cursor:pointer}
+    #knowledge select, #knowledge textarea {padding:7px;max-width:100%;font:inherit}
+    #knowledge label {display:inline-block;margin:4px 0}
+    #knowledge [hidden] {display:none}
+    #nodeResults {display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+    #nodeResults button {border-radius:16px}
+    #neighbors article {display:block}
+    #neighbors p {white-space:pre-wrap;overflow-wrap:anywhere}
     .chat-link { color: #19583f; text-underline-offset: 3px; }
     dialog { width: min(800px,95vw); max-height: 85vh; border: 1px solid #a6b7ab; border-radius: 8px; color: inherit; }
     dialog::backdrop { background: #17271fcc; }
@@ -92,6 +103,35 @@
     </form>
     <p id="msg" role="status"></p>
     <div id="workers"></div>
+    <section id="knowledge">
+      <h2>Knowledge navigator</h2>
+      <label>Account <input id="knowledgeAccount" list="knownAccounts" /></label>
+      <datalist id="knownAccounts"></datalist>
+      <button id="loadGraph">Explore</button>
+      <label id="unlockLabel" hidden>Administrator token <input type="password" id="unlockGraph" autocomplete="off" /></label>
+      <p id="graphStatus" role="status"></p>
+      <div id="graphTools" hidden>
+        <label>Find a record <input type="search" id="nodeSearch" /></label>
+        <label><input type="checkbox" id="suggestions" checked /> Show suggestions</label>
+        <div id="nodeResults"></div><div id="neighbors"></div>
+        <details id="linkEditor"><summary>Add or correct a relationship</summary>
+          <label>From <input id="linkFrom" list="nodeOptions" /></label>
+          <select id="linkType" aria-label="Relationship"></select>
+          <label>To <input id="linkTo" list="nodeOptions" /></label>
+          <datalist id="nodeOptions"></datalist><button id="saveLink">Save link</button>
+          <button id="cancelLink">Clear</button>
+        </details>
+        <details><summary>Import a source</summary>
+          <p><a href="/cortex-web-import.zip" download>Download Chrome extension</a> · Unzip and choose Load unpacked in Chrome’s extension developer mode.</p>
+          <p><label>PDF <input type="file" id="pdfFile" accept="application/pdf" /></label>
+          <button id="importPdf">Import PDF</button></p>
+          <label>Page URL <input type="url" id="pageUrl" /></label>
+          <label>Title <input id="pageTitle" /></label>
+          <label>Page text <textarea id="pageText"></textarea></label>
+          <button id="importPage">Import webpage</button>
+        </details>
+      </div>
+    </section>
     <div id="list"></div>
     <dialog id="reader" aria-labelledby="chat-heading"><header><div><h2 id="chat-heading"></h2><small id="count"></small></div><button id="close-reader" autofocus>Close</button></header><div id="messages"></div></dialog>
   </main>
@@ -112,7 +152,10 @@
         },
         body: body && JSON.stringify(body),
       });
-      if (!r.ok) throw Error("Request failed (" + r.status + ")");
+      if (!r.ok) {
+        const detail = (await r.json().catch(()=>({}))).error;
+        throw Error(typeof detail === "string" ? detail : "Request failed (" + r.status + ")");
+      }
       return r.json();
     }
     const reader=document.querySelector("#reader"), messages=document.querySelector("#messages");
@@ -189,6 +232,9 @@
       busy = true;
       try {
         const data = await api("catalog");
+        const accounts = [...new Set([...data.chats,...data.feeds,...data.projects].map(r=>r.account))];
+        knownAccounts.replaceChildren(...accounts.map(value=>Object.assign(el("option"),{value})));
+        if (!knowledgeAccount.value && accounts.length) knowledgeAccount.value = accounts[0];
         msg.textContent = "";
         workers.textContent = data.workers
           .map(
@@ -287,4 +333,5 @@
     };
     setInterval(refresh, 10000);
   </script>
+  <script src="/navigator.js"></script>
 </html>

@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY src ./src
+COPY extension ./extension
 USER node
 FROM base AS server
 ENV HOST=0.0.0.0 PORT=8080

@@ -61,6 +61,22 @@ test(
         complete: true,
       };
       const rev = (await (await rule("include", "project")).json()).revision;
+      const source = {kind:"website", url:"https://example.org/plan",title:"Plan",text:"Quorum is the foundation for DARPA."};
+      assert.equal((await post("document",worker,source)).status,403);
+      const imported = await (await post("document",admin,source)).json();
+      assert.ok(imported.id);
+      const graph = async()=> (await post("graph",admin,{})).json();
+      const inferred=(await graph()).links.find(e=>e.subject==="name:darpa" && e.predicate==="builds on");
+      assert.equal(inferred.object,"name:quorum");
+      assert.equal(inferred.evidence[0].url,source.url);
+      const correction={subject:inferred.subject,predicate:"mentions",object:inferred.object,previous:inferred};
+      assert.equal((await post("link",admin,correction)).status,200);
+      await post("document",admin,source);
+      assert.ok(!(await graph()).links.some(e=>e.predicate==="builds on"));
+      assert.ok((await graph()).links.some(e=>e.status==="User-confirmed"));
+      await post("document",admin,{...source,text:"Plan revises Brief."});
+      assert.ok(!(await graph()).links.some(e=>e.evidence.some(v=>v.text.includes("foundation"))));
+      assert.equal((await (await post("passage",admin,{id:imported.id,page:1})).json()).body,"Plan revises Brief.");
       assert.equal(
         (await post("import", worker, { ...batch, revision: rev })).status,
         200,

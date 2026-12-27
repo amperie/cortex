@@ -2,7 +2,9 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
 import pg from "pg";
+import { zipSync } from "fflate";
 import { migrate } from "./migrate.mjs";
+import { graph, editLink, prepareDocument, saveDocument } from "./knowledge.mjs";
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
 if (!DATABASE_URL || !ADMIN_TOKEN || !WORKERS)
@@ -19,6 +21,10 @@ await migrate(pool);
 const openUi = process.env.CORTEX_OPEN_UI_ORIGIN ? new URL(process.env.CORTEX_OPEN_UI_ORIGIN) : null;
 const ui = (await readFile(new URL("./ui.html", import.meta.url),"utf8")).replace('data-open-ui="false"', 'data-open-ui="' + Boolean(openUi) + '"');
 const icon = await readFile(new URL("./cortex-icon.png", import.meta.url));
+const navigatorScript = await readFile(new URL("./navigator.js", import.meta.url));
+const extensionZip = zipSync(Object.fromEntries(await Promise.all(
+  ["manifest.json","popup.html","popup.js"].map(async name=>[name,await readFile(new URL("../extension/"+name,import.meta.url))])
+)));
 const waiters = new Set();
 const eq = (a, b) =>
   Buffer.byteLength(a) === Buffer.byteLength(b) &&
@@ -44,6 +50,14 @@ http
     let db;
     try {
       const path = req.url;
+      if (req.method === "GET" && path === "/cortex-web-import.zip") {
+        res.writeHead(200, {"Content-Type":"application/zip","Content-Disposition":"attachment; filename=cortex-web-import.zip"});
+        return res.end(extensionZip);
+      }
+      if (req.method === "GET" && path === "/navigator.js") {
+        res.writeHead(200, {"Content-Type":"text/javascript"});
+        return res.end(navigatorScript);
+      }
       if (req.method === "GET" && path === "/cortex-icon.png") {
         res.writeHead(200, { "Content-Type": "image/png" });
         return res.end(icon);
@@ -67,6 +81,7 @@ http
         eq(auth, "Bearer " + d.token),
       );
       if (!admin && !device) fail(401);
+      if (device?.[1].documentImport === true && path !== "/api/document") fail(403);
       if (req.method === "GET" && path.startsWith("/api/watch?") && device) {
         const wanted = new URL(path, "http://localhost").searchParams.get(
           "revision",
@@ -104,11 +119,13 @@ http
         });
       }
       if (req.method !== "POST") fail(404);
+      const knowledge = ["/api/graph","/api/link","/api/document","/api/passage"].includes(path);
+      if (knowledge && !admin && !(path === "/api/document" && device?.[1].documentImport === true)) fail(403);
       let size = 0,
         parts = [];
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > 2_000_000) fail(413);
+        if (size > (path === "/api/document" ? 14_100_000 : 2_000_000)) fail(413);
         parts.push(chunk);
       }
       let b;
@@ -119,6 +136,12 @@ http
       }
       if (!b || !str(b.account)) fail(400);
       if (!admin && !device[1].accounts.includes(b.account)) fail(403);
+      if (path === "/api/passage") {
+        if (!str(b.id) || !Number.isInteger(b.page) || b.page < 1 || b.page > 500) fail(400);
+        const {rows} = await pool.query("SELECT title,url,pages->>($3::int-1) AS body,jsonb_array_length(pages) AS count FROM documents WHERE account=$1 AND id=$2",[b.account,b.id,b.page]);
+        if (rows[0]?.body == null) fail(404);
+        return send(200,rows[0]);
+      }
       if (path === "/api/conversation") {
         if (!admin) fail(403);
         if (!str(b.id)) fail(400);
@@ -132,14 +155,25 @@ http
         const messages=rows.filter(r=>r.turn!==null).map(({role,body})=>({role,body}));
         return send(200,{title:rows[0].title,messages,count:messages.length});
       }
+      const document = path === "/api/document" ? await prepareDocument(b) : null;
       db = await pool.connect();
-      await db.query("BEGIN");
+      await db.query(path === "/api/graph" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
+      if (path === "/api/graph") {
+        const data = await graph(db,b.account);
+        await db.query("COMMIT");
+        return send(200,data);
+      }
       // Serialize policy changes with archive commits, including stale-batch checks.
       const rev = (
         await db.query("SELECT revision FROM state WHERE id=1 FOR UPDATE")
       ).rows[0].revision;
       let result = { revision: rev };
-      if (path === "/api/rule" && admin) {
+      if (path === "/api/document") {
+        await saveDocument(db,b,document);
+        result = { id:document.id, pages:document.pages.length };
+      } else if (path === "/api/link") {
+        await editLink(db,b);
+      } else if (path === "/api/rule" && admin) {
         const { account, id, scope, action } = b;
         if (
           !str(id) ||
@@ -183,7 +217,8 @@ http
         await db.query(
           `INSERT INTO chats(account,id,project,title,project_name) VALUES($1,$2,$3,$4,$5)
  ON CONFLICT(account,id) DO UPDATE SET observed=now(), title=CASE WHEN chats.erased THEN '' ELSE excluded.title END,
- project_name=CASE WHEN chats.project=excluded.project THEN coalesce(excluded.project_name,chats.project_name) ELSE chats.project_name END`,
+ project=CASE WHEN excluded.project='Unassigned' THEN chats.project ELSE excluded.project END,
+ project_name=CASE WHEN excluded.project='Unassigned' THEN chats.project_name WHEN chats.project=excluded.project THEN coalesce(excluded.project_name,chats.project_name) ELSE excluded.project_name END`,
           [b.account, b.id, b.project, b.title, str(b.projectName) ? b.projectName : null],
         );
         result = (
@@ -271,7 +306,7 @@ http
     } catch (e) {
       if (db) await db.query("ROLLBACK").catch(() => {});
       send(Number.isInteger(e.code) ? e.code : 500, {
-        error: Number.isInteger(e.code) ? e.code : "server error",
+        error: Number.isInteger(e.code) ? (e.message || e.code) : "server error",
       });
     } finally {
       db?.release();
