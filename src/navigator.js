@@ -26,7 +26,7 @@
     if(file) {
       panel.append(el("small",file.status==="stored"?file.size+" bytes · SHA-256 "+file.sha256:"Original "+file.status));
       if(file.status==="stored") panel.append(btn("Download original",async()=>{
-        const r=await fetch("/api/original",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({account:scope,fileKey:file.key})});
+        const r=await fetch("/api/original",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({account:scope,fileKey:file.key,documentId:file.documentId})});
         if(!r.ok) throw Error("Original unavailable ("+r.status+")");
         const href=URL.createObjectURL(await r.blob()),a=el("a");
         a.href=href;a.download=data.nodes[selected];a.click();setTimeout(()=>URL.revokeObjectURL(href),60000);

@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import {createServer} from "node:http";
+import {buffer} from "node:stream/consumers";
 import { setTimeout as delay } from "node:timers/promises";
 test(
   "database receipts, stale policy, skip, erase and reconnect",
@@ -10,11 +12,22 @@ test(
     const admin = "a".repeat(32),
       worker = "w".repeat(32),
       account = "fixture-" + Date.now();
+    const objects=new Map();
+    const storage=createServer(async(req,res)=>{
+      const key=req.url.split("?")[0];
+      if(req.method==="PUT"){objects.set(key,await buffer(req));res.setHeader("ETag",'"test"');}
+      else if(req.method==="GET" && objects.has(key)) return res.end(objects.get(key));
+      else res.statusCode=404;
+      res.end();
+    });
+    await new Promise(resolve=>storage.listen(0,"127.0.0.1",resolve));
     const p = spawn(process.execPath, ["src/server.mjs"], {
       env: {
         ...process.env,
         DATABASE_URL: process.env.TEST_DATABASE_URL,
         PORT: "19821",
+        CORTEX_MINIO_ENDPOINT:"http://127.0.0.1:"+storage.address().port,
+        CORTEX_MINIO_ACCESS_KEY:"fixture-access",CORTEX_MINIO_SECRET_KEY:"fixture-secret",
         ADMIN_TOKEN: admin,
         WORKERS: JSON.stringify({
           fixture: { token: worker, accounts: [account] },
@@ -92,6 +105,7 @@ test(
       assert.equal(Object.keys(files).length,1);
       const fileKey=Object.values(files)[0].key;
       assert.deepEqual(Buffer.from(await (await post("original",admin,{fileKey})).arrayBuffer()),bytes);
+      assert.equal(objects.size,1);
       assert.equal((await post("original",worker,{fileKey})).status,403);
       await rule("skip");
       assert.equal((await post("original",admin,{fileKey})).status,404);
@@ -150,6 +164,7 @@ test(
       const stopped = once(p, "exit");
       p.kill();
       await stopped;
+      storage.close();
     }
   },
 );

@@ -1,10 +1,11 @@
 import { digest,refreshDigest,skipReason } from "./research.mjs";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
-import { createHash,timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import pg from "pg";
 import { recall, reconcile } from "./hindsight.mjs";
 import { zipSync } from "fflate";
+import { reserve,storeOriginal,readOriginal,collectOrphans } from "./file-store.mjs";
 import { migrate } from "./migrate.mjs";
 import { graph, editLink, prepareDocument, saveDocument } from "./knowledge.mjs";
 
@@ -20,6 +21,11 @@ if (
   throw Error("Use distinct secrets of at least 24 characters");
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 await migrate(pool);
+async function sweepObjects() {
+  try {await collectOrphans(pool);} catch {console.error("MinIO cleanup pending");}
+  finally {setTimeout(sweepObjects,60000).unref();}
+}
+void sweepObjects();
 if (process.env.HINDSIGHT_URL) {
   async function syncMemory() {
     try { await reconcile(pool); }
@@ -147,13 +153,16 @@ http
       if (!b || !str(b.account)) fail(400);
       if (!admin && !device[1].accounts.includes(b.account)) fail(403);
       if(path==="/api/original") {
-        if(!/^\d{1,19}$/.test(b.fileKey)) fail(400);
-        const {rows}=await pool.query(`SELECT f.name,o.bytes FROM chat_files f
-          JOIN attachment_blobs o USING(account,sha256) JOIN (${query}) c USING(account,id)
-          WHERE f.account=$1 AND f.file_key=$2 AND c.effective='include'`,[b.account,b.fileKey]);
+        if(b.documentId ? !str(b.documentId) : !/^\d{1,19}$/.test(b.fileKey)) fail(400);
+        const select="SELECT o.bytes,o.sha256,o.object_id,k.bucket,k.version ";
+        const {rows}=await pool.query(b.documentId ? select+`FROM documents d JOIN attachment_blobs o ON (o.account,o.sha256)=(d.account,d.original_sha256)
+          LEFT JOIN file_objects k ON k.id=o.object_id WHERE d.account=$1 AND d.id=$2` :
+          select+`FROM chat_files f JOIN attachment_blobs o USING(account,sha256) JOIN (${query}) c USING(account,id)
+          LEFT JOIN file_objects k ON k.id=o.object_id WHERE f.account=$1 AND f.file_key=$2 AND c.effective='include'`,[b.account,b.documentId || b.fileKey]);
         if(!rows.length) fail(404);
+        const original=await readOriginal(rows[0]);
         res.writeHead(200,{"Content-Type":"application/octet-stream","Content-Disposition":"attachment","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
-        return res.end(rows[0].bytes);
+        return res.end(original);
       }
       if (path === "/api/passage") {
         if (!str(b.id) || !Number.isInteger(b.page) || b.page < 1 || b.page > 500) fail(400);
@@ -183,6 +192,7 @@ http
       }
       const document = path === "/api/document" ? await prepareDocument(b) : null;
       db = await pool.connect();
+      const objectId=(path==="/api/attachment" && device && b.status==="stored") || (document && b.kind==="pdf") ? await reserve(db) : null;
       await db.query(path === "/api/graph" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
       if (path === "/api/graph") {
         const data = await graph(db,b.account);
@@ -205,18 +215,22 @@ http
           if(typeof b.base64!=="string" || b.base64.length>32*1024*1024) fail(413);
           const bytes=Buffer.from(b.base64,"base64");
           if(bytes.toString("base64")!==b.base64) fail(400);
-          hash=createHash("sha256").update(bytes).digest("hex");length=bytes.length;
-          await db.query("INSERT INTO attachment_blobs VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[b.account,hash,bytes]);
+          hash=await storeOriginal(db,b.account,bytes,objectId);length=bytes.length;
+
         }
         const stored=await db.query(`INSERT INTO chat_files(account,id,turn,ref,name,status,sha256,size_bytes)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(account,id,turn,ref)
           DO UPDATE SET status=CASE WHEN chat_files.sha256 IS NULL THEN excluded.status ELSE chat_files.status END,
           sha256=coalesce(chat_files.sha256,excluded.sha256),size_bytes=coalesce(chat_files.size_bytes,excluded.size_bytes)
           RETURNING status,sha256`,[b.account,b.id,b.turn,b.ref,b.name,b.status,hash,length]);
-        if(hash && stored.rows[0].sha256!==hash) await db.query("DELETE FROM attachment_blobs o WHERE account=$1 AND sha256=$2 AND NOT EXISTS(SELECT 1 FROM chat_files f WHERE f.account=o.account AND f.sha256=o.sha256)",[b.account,hash]);
+        if(hash && stored.rows[0].sha256!==hash) await db.query("DELETE FROM attachment_blobs o WHERE account=$1 AND sha256=$2 AND NOT EXISTS(SELECT 1 FROM chat_files f WHERE f.account=o.account AND f.sha256=o.sha256) AND NOT EXISTS(SELECT 1 FROM documents d WHERE d.account=o.account AND d.original_sha256=o.sha256)",[b.account,hash]);
         result={status:stored.rows[0].status};
       } else if (path === "/api/document") {
         await saveDocument(db,b,document);
+        if(objectId) {
+          const bytes=Buffer.from(b.base64,"base64"), hash=await storeOriginal(db,b.account,bytes,objectId);
+          await db.query("UPDATE documents SET original_sha256=$3,original_size=$4 WHERE account=$1 AND id=$2",[b.account,document.id,hash,bytes.length]);
+        }
         result = { id:document.id, pages:document.pages.length };
       } else if (path === "/api/link") {
         await editLink(db,b);
@@ -258,7 +272,7 @@ http
             `UPDATE chats SET erased=true,title='',choice='skip',imported=NULL WHERE account=$1 AND ${col}=$2`,
             [account, id],
           );
-          await db.query("DELETE FROM attachment_blobs o WHERE account=$1 AND NOT EXISTS(SELECT 1 FROM chat_files f WHERE f.account=o.account AND f.sha256=o.sha256)",[account]);
+          await db.query("DELETE FROM attachment_blobs o WHERE account=$1 AND NOT EXISTS(SELECT 1 FROM chat_files f WHERE f.account=o.account AND f.sha256=o.sha256) AND NOT EXISTS(SELECT 1 FROM documents d WHERE d.account=o.account AND d.original_sha256=o.sha256)",[account]);
         }
         result = (
           await db.query(

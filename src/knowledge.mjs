@@ -110,7 +110,7 @@ export async function graph(db,account) {
       }
     }
   }
-  const docs=(await db.query("SELECT id,title,url,links FROM documents WHERE account=$1",[account])).rows;
+  const docs=(await db.query("SELECT id,title,url,links,original_sha256,original_size FROM documents WHERE account=$1",[account])).rows;
   const urls=new Map();
   for (const d of docs) {
     node("doc:"+d.id,d.title);
@@ -134,6 +134,7 @@ export async function graph(db,account) {
     link(source,"mentions",object,"Text match",evidence);
   }
   const files={};
+  for(const d of docs) if(d.original_sha256) files["doc:"+d.id]={documentId:d.id,status:"stored",size:d.original_size,sha256:d.original_sha256};
   const attachments=await db.query(`SELECT f.file_key,f.id,f.turn,f.name,f.status,f.sha256,f.size_bytes,t.role,t.body,c.title
     FROM chat_files f JOIN turns t USING(account,id,turn)
     JOIN (SELECT c.id,c.title ${eligible}) c USING(id) WHERE f.account=$1`,[account]);
