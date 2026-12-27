@@ -3,6 +3,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { unzipSync } from "fflate";
 import { createInterface } from "node:readline";
 import { join, basename } from "node:path";
+import { homedir } from "node:os";
 
 export async function* files(root, accept) {
   for (const entry of await readdir(root, { withFileTypes: true })) {
@@ -58,7 +59,7 @@ export async function codex(path) {
   return {
     id: meta.id,
     project: meta.cwd || "Unassigned",
-    title: meta.thread_name || "Codex " + meta.id,
+    title: meta.thread_name || "Untitled Codex chat",
     turns: completed.length ? completed : turns,
   };
 }
@@ -123,14 +124,33 @@ export async function* scan(feed, checkpoint) {
   if (!local && !["claude-export", "chatgpt-export"].includes(feed.kind))
     throw Error("Unknown feed kind");
   const isExport = (n) => /^conversations(?:[-_]\d+)?\.json$/.test(n);
+  const titles = new Map();
+  if (local) {
+    const index = join(feed.codexHome || process.env.CODEX_HOME || join(homedir(), ".codex"), "session_index.jsonl");
+    try {
+      for (const line of (await readFile(index,"utf8")).split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        try {
+          const entry = JSON.parse(line);
+          if (entry.id && entry.thread_name) titles.set(entry.id, entry.thread_name);
+        } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
+      }
+    } catch (e) { if (e.code !== "ENOENT") throw e; }
+  }
   for await (const path of files(feed.root, (n) =>
     local ? /^rollout-.*\.jsonl$/.test(n) : isExport(n) || n.endsWith(".zip"),
   )) {
     try {
       const info = await stat(path);
-      const version = info.size + ":" + info.mtimeMs;
+      const indexedTitle = local && titles.get(basename(path).match(/([a-f0-9-]{36})\.jsonl$/i)?.[1]);
+      const version = JSON.stringify([info.size, info.mtimeMs, indexedTitle, feed.projectNames]);
       if (checkpoint?.unchanged(path, version)) continue;
-      if (local) yield await codex(path);
+      if (local) {
+        const chat = await codex(path);
+        chat.title = titles.get(chat.id) || chat.title;
+        chat.projectName = feed.projectNames?.[chat.project] || null;
+        yield chat;
+      }
       else if (path.endsWith(".zip")) {
         const limit = 256 * 1024 * 1024;
         let bytes = 0;

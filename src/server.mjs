@@ -157,9 +157,10 @@ http
       } else if (path === "/api/discover" && device) {
         if (!str(b.id) || !str(b.project) || !str(b.title, 1024)) fail(400);
         await db.query(
-          `INSERT INTO chats(account,id,project,title) VALUES($1,$2,$3,$4)
- ON CONFLICT(account,id) DO UPDATE SET observed=now(), title=CASE WHEN chats.erased THEN '' ELSE excluded.title END`,
-          [b.account, b.id, b.project, b.title],
+          `INSERT INTO chats(account,id,project,title,project_name) VALUES($1,$2,$3,$4,$5)
+ ON CONFLICT(account,id) DO UPDATE SET observed=now(), title=CASE WHEN chats.erased THEN '' ELSE excluded.title END,
+ project_name=CASE WHEN chats.project=excluded.project THEN coalesce(excluded.project_name,chats.project_name) ELSE chats.project_name END`,
+          [b.account, b.id, b.project, b.title, str(b.projectName) ? b.projectName : null],
         );
         result = (
           await db.query(

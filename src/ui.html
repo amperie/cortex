@@ -178,12 +178,13 @@
             sec = el("section");
           sec.append(
             el("small", c.account),
-            el("h2", c.project + " · " + chats.length),
+            el("h2", (c.project_name || (c.project === "Unassigned" ? "No known project" : c.project.split(/[\\/]/).filter(Boolean).pop()) || c.project) + " · " + chats.length),
           );
           actions(sec, "project", c.account, c.project, chats.length);
           for (const chat of chats) {
             const row = el("article"),
               name = el("span", chat.title || "Erased chat");
+            name.title = chat.id;
             name.append(
               el(
                 "small",
