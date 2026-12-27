@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: {node-version: 22}
+        with: { node-version: 22 }
       - run: npm ci --ignore-scripts
       - run: npm test
   postgres:
@@ -19,23 +19,26 @@ jobs:
     services:
       pg:
         image: postgres:16-alpine
-        env: {POSTGRES_PASSWORD: test, POSTGRES_DB: cortex}
+        env: { POSTGRES_PASSWORD: test, POSTGRES_DB: cortex }
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: {node-version: 22}
+        with: { node-version: 22 }
       - run: npm ci --ignore-scripts
       - run: npm test
-        env: {TEST_DATABASE_URL: "postgresql://postgres:test@localhost:5432/cortex"}
+        env:
+          {
+            TEST_DATABASE_URL: "postgresql://postgres:test@localhost:5432/cortex",
+          }
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [workers, postgres]
     runs-on: ubuntu-latest
-    permissions: {contents: read, packages: write}
+    permissions: { contents: read, packages: write }
     strategy:
-      matrix: {component: [server, worker]}
+      matrix: { component: [server, worker] }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3

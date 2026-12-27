@@ -9,3 +9,8 @@ CREATE TABLE IF NOT EXISTS chats (
 CREATE TABLE IF NOT EXISTS turns (account text,id text,turn text,role text,body text,
  PRIMARY KEY(account,id,turn), FOREIGN KEY(account,id) REFERENCES chats(account,id));
 CREATE TABLE IF NOT EXISTS workers (device text PRIMARY KEY, seen timestamptz, revision bigint);
+CREATE TABLE IF NOT EXISTS feeds(device text,account text,kind text,seen timestamptz,errors int,
+ PRIMARY KEY(device,account,kind));
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS source_time timestamptz;
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS parent_id text;
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS position int;
