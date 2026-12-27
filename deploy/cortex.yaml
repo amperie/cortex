@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "gpu": "GPU-efcb87fd-5eba-cb62-46f5-ce3a84ecd552",
+  "routes": {
+    "local": {
+      "provider": "local",
+      "model": "qwen2.5:7b-instruct",
+      "context": 8192,
+      "outputs": [
+        "evidence_json",
+        "cited_summary",
+        "plan_json",
+        "cited_answer"
+      ]
+    },
+    "router": {
+      "provider": "openrouter",
+      "model": "openai/gpt-4.1-mini",
+      "context": 32768,
+      "outputs": [
+        "evidence_json",
+        "cited_summary",
+        "plan_json",
+        "cited_answer"
+      ],
+      "credential": "OPENROUTER_API_KEY",
+      "downstream": [
+        "openai"
+      ]
+    },
+    "claude": {
+      "provider": "anthropic",
+      "model": "claude-haiku-4-5-20251001",
+      "context": 32768,
+      "outputs": [
+        "evidence_json",
+        "cited_summary",
+        "plan_json",
+        "cited_answer"
+      ],
+      "credential": "ANTHROPIC_API_KEY"
+    },
+    "openai": {
+      "provider": "openai",
+      "model": "gpt-4.1-2025-04-14",
+      "context": 32768,
+      "outputs": [
+        "evidence_json",
+        "cited_summary",
+        "plan_json",
+        "cited_answer"
+      ],
+      "credential": "OPENAI_API_KEY"
+    }
+  },
+  "tasks": {
+    "import_relevance": {
+      "output": "evidence_json",
+      "routes": [
+        "local",
+        "router",
+        "claude"
+      ],
+      "timeoutSeconds": 45,
+      "maxAttempts": 3,
+      "concurrency": 1,
+      "maxInputTokens": 6144,
+      "maxOutputTokens": 1536,
+      "dailyCloudUsd": 3
+    },
+    "chat_summary": {
+      "output": "cited_summary",
+      "routes": [
+        "local",
+        "claude",
+        "openai"
+      ],
+      "timeoutSeconds": 90,
+      "maxAttempts": 3,
+      "concurrency": 1,
+      "maxInputTokens": 6144,
+      "maxOutputTokens": 1536,
+      "dailyCloudUsd": 3
+    },
+    "query_plan": {
+      "output": "plan_json",
+      "routes": [
+        "local",
+        "openai",
+        "claude"
+      ],
+      "timeoutSeconds": 35,
+      "maxAttempts": 3,
+      "concurrency": 2,
+      "maxInputTokens": 6144,
+      "maxOutputTokens": 1536,
+      "dailyCloudUsd": 5
+    },
+    "answer_synthesis": {
+      "output": "cited_answer",
+      "routes": [
+        "local",
+        "claude",
+        "openai",
+        "router"
+      ],
+      "timeoutSeconds": 60,
+      "maxAttempts": 4,
+      "concurrency": 2,
+      "maxInputTokens": 6144,
+      "maxOutputTokens": 1536,
+      "dailyCloudUsd": 5
+    },
+    "memory_reflect": {
+      "output": "evidence_json",
+      "routes": [
+        "local"
+      ],
+      "timeoutSeconds": 90,
+      "maxAttempts": 1,
+      "concurrency": 1,
+      "maxInputTokens": 6144,
+      "maxOutputTokens": 1536,
+      "dailyCloudUsd": 0
+    }
+  }
+}
