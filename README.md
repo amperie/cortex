@@ -52,3 +52,9 @@ Set `HINDSIGHT_URL=http://127.0.0.1:8892` in the host-networked Cortex server en
 The updated worker imports uploaded and assistant-generated file references on visible, selected turns. Export ZIPs and extracted export folders can supply original bytes; sandbox download links resolve against the export. For Codex files outside the transcript folder, set `attachmentRoots` on that feed to dedicated, approved artifact directories. A source reference alone cannot recover an expired download or an overwritten file. The navigator shows the original filename, turn, role, availability and checksum; stored files have a Download original action. The current per-file limit is 24 MiB.
 
 PostgreSQL stores immutable, account-scoped, SHA-256-deduplicated originals with transactional attachment receipts. Skipping a chat hides its files; erasing it removes its links and any originals with no remaining reference in that account. Include the blob table in backup sizing. Updating the worker triggers a new scan of previously checkpointed sources. MinIO is a candidate for a larger byte archive; this release uses PostgreSQL.
+
+### Research-focused chat imports
+
+Each project in the chat catalog has a full-transcript or research-focused setting. Research-focused mode skips clearly recognized Git and UI troubleshooting before writing new messages to PostgreSQL. A skipped-turn receipt stores its ID and reason. Mixed and ambiguous turns are kept. Switching modes preserves existing transcripts. Recovering previously skipped text requires replay from a source that still holds it.
+
+The reader shows a local extractive summary grouped by findings, methods, concepts and decisions. Each excerpt links to its exact source turn. Selection uses English-language rules and can miss useful material. NURESA on codex-w11 starts in research-focused mode; other projects default to full transcripts.
