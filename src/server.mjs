@@ -1,3 +1,4 @@
+import { digest,refreshDigest,skipReason } from "./research.mjs";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { createHash,timingSafeEqual } from "node:crypto";
@@ -43,10 +44,10 @@ const fail = (code) => {
 };
 const str = (s, max = 512) =>
   typeof s === "string" && s.length > 0 && s.length <= max && !s.includes("\0");
-const query = `SELECT c.*,p.choice AS project_choice,
+const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS import_mode,
  CASE WHEN c.erased OR p.choice='skip' OR c.choice='skip' THEN 'skip'
  WHEN c.choice='include' OR p.choice='include' THEN 'include' ELSE 'review' END AS effective
- FROM chats c LEFT JOIN projects p USING(account,project)`;
+ FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 http
   .createServer(async (req, res) => {
     const send = (code, data) => {
@@ -82,7 +83,7 @@ http
       const auth = req.headers.authorization || "";
       const openCatalog = openUi && !auth && req.headers.host === openUi.host && (
         (req.method === "GET" && path === "/api/catalog") ||
-        (req.method === "POST" && ["/api/rule","/api/conversation","/api/recall"].includes(path) && req.headers.origin === openUi.origin &&
+        (req.method === "POST" && ["/api/import-mode","/api/rule","/api/conversation","/api/recall"].includes(path) && req.headers.origin === openUi.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
       const admin = openCatalog || eq(auth, "Bearer " + ADMIN_TOKEN);
@@ -177,7 +178,8 @@ http
           [b.account,b.id]);
         if (!rows.length) fail(404);
         const messages=rows.filter(r=>r.turn!==null).map(({turn,role,body})=>({turn,role,body}));
-        return send(200,{title:rows[0].title,messages,count:messages.length});
+        const saved=await pool.query("SELECT points FROM chat_research_digests WHERE account=$1 AND id=$2",[b.account,b.id]);
+        return send(200,{title:rows[0].title,messages,count:messages.length,summary:saved.rows[0]?.points ?? digest(messages)});
       }
       const document = path === "/api/document" ? await prepareDocument(b) : null;
       db = await pool.connect();
@@ -218,6 +220,10 @@ http
         result = { id:document.id, pages:document.pages.length };
       } else if (path === "/api/link") {
         await editLink(db,b);
+      } else if(path==="/api/import-mode" && admin){
+        if(!str(b.project)||!["full","research"].includes(b.mode)) fail(400);
+        await db.query("INSERT INTO research_import_profiles VALUES($1,$2,$3) ON CONFLICT(account,project) DO UPDATE SET mode=excluded.mode",[b.account,b.project,b.mode]);
+        result=(await db.query("UPDATE state SET revision=revision+1 RETURNING revision")).rows[0];
       } else if (path === "/api/rule" && admin) {
         const { account, id, scope, action } = b;
         if (
@@ -243,6 +249,7 @@ http
           fail(404);
         if (action === "erase") {
           const col = scope === "chat" ? "id" : "project";
+          for(const table of ["chat_research_digests","research_import_skips"]) await db.query(`DELETE FROM ${table} WHERE account=$1 AND id IN(SELECT id FROM chats WHERE account=$1 AND ${col}=$2)`,[account,id]);
           await db.query(
             `DELETE FROM turns WHERE account=$1 AND id IN(SELECT id FROM chats WHERE account=$1 AND ${col}=$2)`,
             [account, id],
@@ -279,7 +286,7 @@ http
         if (b.revision !== rev) fail(409);
         const row = (
           await db.query(
-            "SELECT effective FROM (" +
+            "SELECT effective,import_mode FROM (" +
               query +
               ") q WHERE account=$1 AND id=$2",
             [b.account, b.id],
@@ -287,6 +294,7 @@ http
         ).rows[0];
         if (row?.effective !== "include") fail(403);
         if (!Array.isArray(b.turns) || b.turns.length > 500) fail(400);
+        const skipped=[];
         for (const t of b.turns) {
           if (
             !str(t.id) ||
@@ -294,6 +302,15 @@ http
             !str(t.text, 1500000)
           )
             fail(400);
+          if(row.import_mode==="research"){
+            const reason=skipReason(t.text);
+            if(reason){
+              const receipt=await db.query("INSERT INTO research_import_skips SELECT $1,$2,$3,$4 WHERE NOT EXISTS(SELECT FROM turns WHERE account=$1 AND id=$2 AND turn=$3) ON CONFLICT(account,id,turn) DO UPDATE SET reason=excluded.reason RETURNING turn",[b.account,b.id,t.id,reason]);
+              if(receipt.rowCount) skipped.push(t.id);
+              continue;
+            }
+          }
+          await db.query("DELETE FROM research_import_skips WHERE account=$1 AND id=$2 AND turn=$3",[b.account,b.id,t.id]);
           await db.query(
             `INSERT INTO turns(account,id,turn,role,body,source_time,parent_id,position)
              VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(account,id,turn)
@@ -313,6 +330,8 @@ http
             ],
           );
         }
+        result.skipped=skipped;
+        if(b.complete===true) await refreshDigest(db,b.account,b.id);
         if (b.complete === true)
           await db.query(
             "UPDATE chats SET imported=now() WHERE account=$1 AND id=$2",
@@ -347,7 +366,7 @@ http
           );
       } else fail(404);
       await db.query("COMMIT");
-      if (path === "/api/rule") for (const wake of waiters) wake();
+      if (["/api/rule","/api/import-mode"].includes(path)) for (const wake of waiters) wake();
       send(200, result);
     } catch (e) {
       if (db) await db.query("ROLLBACK").catch(() => {});

@@ -181,19 +181,16 @@
         const fragment=document.createDocumentFragment();
         if(data.count){
           const outline=el("details"), points=el("ol");
-          outline.append(el("summary","Conversation summary · selected excerpts"),points);
-          const addPoint=(index)=>{
-            const message=data.messages[index], entry=el("li"), jump=el("a","Message "+(index+1));
-            const prose=message.body.replace(/\s+/g," ").trim();
-            entry.append(prose.length>240?prose.slice(0,240)+"… ":prose+" ");
-            jump.href="#chat-message-"+index;
-            jump.onclick=(event)=>{event.preventDefault();document.getElementById("chat-message-"+index).scrollIntoView({block:"center"});};
-            entry.append(jump); points.append(entry);
-          };
-          const start=Math.max(0,data.messages.findIndex(m=>m.role==="user"));
-          addPoint(start);
-          const answers=data.messages.map((m,i)=>m.role==="assistant"&&i>start?i:-1).filter(i=>i>=0);
-          for(let i=0,n=Math.min(3,answers.length);i<n;i++)addPoint(answers[Math.ceil((i+1)*answers.length/n)-1]);
+          outline.append(el("summary","Research summary · cited excerpts"),points);
+          for(const point of data.summary || []){
+            const index=data.messages.findIndex(m=>m.turn===point.turn);
+            if(index<0)continue;
+            const entry=el("li"),jump=el("a","Message "+(index+1));
+            jump.href="#"+new URLSearchParams({account:chat.account,chat:chat.id,turn:point.turn});
+            entry.append(el("strong",point.group+" · "),point.text+" ",jump);
+            points.append(entry);
+          }
+          if(!points.children.length) outline.append(el("p","No research highlights identified."));
           fragment.append(outline);
         }
         for(const [index,item] of data.messages.entries()){
@@ -287,6 +284,14 @@
             el("small", c.account),
             el("h2", (c.project_name || (c.project === "Unassigned" ? "No known project" : c.project.split(/[\\/]/).filter(Boolean).pop()) || c.project) + " · " + chats.length),
           );
+          const mode=el("select");
+          mode.setAttribute("aria-label","Import mode for "+(c.project_name||c.project));
+          for(const [value,label] of [["full","Full transcript"],["research","Research-focused"]]){
+            const option=el("option",label);option.value=value;mode.append(option);
+          }
+          mode.value=c.import_mode||"full";
+          mode.onchange=async()=>{try{await api("import-mode",{account:c.account,project:c.project,mode:mode.value});await refresh();}catch(e){mode.value=c.import_mode;msg.textContent=e.message;}};
+          sec.append(mode);
           actions(sec, "project", c.account, c.project, chats.length);
           for (const chat of chats) {
             const row = el("article"),

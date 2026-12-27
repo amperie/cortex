@@ -100,14 +100,16 @@ async function drain(account, policy, feed) {
 async function upload(chat, account, revision,feed) {
   let batch = [],
     size = 0;
+  const skipped=new Set();
   const flush = async (complete) => {
-    await api("import", {
+    const receipt=await api("import", {
       account,
       id: chat.id,
       revision,
       turns: batch,
       complete,
     });
+    for(const id of receipt?.skipped || []) skipped.add(id);
     batch = [];
     size = 0;
   };
@@ -124,6 +126,7 @@ async function upload(chat, account, revision,feed) {
   await flush(false);
   let pending=false;
   for(const message of chat.turns) for(const ref of message.attachments || []) {
+    if(skipped.has(message.id)) continue;
     const {spoolBase64,...identity}=ref;
     const data=spoolBase64!==undefined?{bytes:Buffer.from(spoolBase64,"base64")}:await original(identity,chat.attachmentSource,feed);
     const key=createHash("sha256").update(JSON.stringify(identity)).digest("hex");
