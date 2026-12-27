@@ -24,7 +24,10 @@ export async function codex(path) {
     line++;
     if (!raw.trim()) continue;
     const { type, payload: p } = JSON.parse(raw);
-    if (type === "session_meta" && !meta) meta = p;
+    if (type === "session_meta" && !meta) {
+      meta = p;
+      if (meta.source?.subagent?.other === "guardian" || meta.source?.subagent === "guardian") return null;
+    }
     const item = type === "event_msg" && p?.type === "item_completed" && p.item;
     if (
       item &&
@@ -147,6 +150,10 @@ export async function* scan(feed, checkpoint) {
       if (checkpoint?.unchanged(path, version)) continue;
       if (local) {
         const chat = await codex(path);
+        if (!chat) {
+          checkpoint?.complete(path, version);
+          continue;
+        }
         chat.title = titles.get(chat.id) || chat.title;
         chat.projectName = feed.projectNames?.[chat.project] || null;
         yield chat;

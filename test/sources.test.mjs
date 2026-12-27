@@ -3,7 +3,18 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { codex, exported } from "../src/sources.mjs";
+import { codex, exported, scan } from "../src/sources.mjs";
+test("Guardian source is skipped even when renamed; a human chat with the same title survives", async () => {
+  const dir=await mkdtemp(join(tmpdir(),"cortex-guardian-"));
+  try {
+    for(const [id,source,title] of [["bot",{subagent:{other:"guardian"}},"Review deployment"],["human","vscode","Guardian review"]]){
+      await writeFile(join(dir,"rollout-"+id+".jsonl"),JSON.stringify({type:"session_meta",payload:{id,source,thread_name:title}}));
+    }
+    const ids=[];
+    for await(const chat of scan({kind:"codex-local",root:dir,codexHome:dir})) ids.push(chat.id);
+    assert.deepEqual(ids,["human"]);
+  } finally { await rm(dir,{recursive:true}); }
+});
 test("local transcript excludes tools, reasoning and internal messages", async () => {
   const dir = await mkdtemp(join(tmpdir(), "cortex-"));
   try {
