@@ -133,6 +133,18 @@ export async function graph(db,account) {
     link(source,"mentions",subject,"Text match",evidence);
     link(source,"mentions",object,"Text match",evidence);
   }
+  const files={};
+  const attachments=await db.query(`SELECT f.file_key,f.id,f.turn,f.name,f.status,f.sha256,f.size_bytes,t.role,t.body,c.title
+    FROM chat_files f JOIN turns t USING(account,id,turn)
+    JOIN (SELECT c.id,c.title ${eligible}) c USING(id) WHERE f.account=$1`,[account]);
+  for(const f of attachments.rows) {
+    const file=node("file:"+f.file_key,f.name);
+    const turn=node("turn:"+JSON.stringify([f.id,f.turn]),f.role+" turn · "+f.title);
+    const evidence={source:f.title,locator:f.turn,text:f.body.slice(0,500)};
+    link("chat:"+f.id,"contains",turn,"Source metadata",evidence);
+    link(turn,f.role==="user"?"uploaded":"generated",file,"Source metadata",evidence);
+    files[file]={key:f.file_key,status:f.status,size:f.size_bytes,sha256:f.sha256};
+  }
   const edits = await db.query("SELECT * FROM link_edits WHERE account=$1",[account]);
   for (const e of edits.rows) {
     const key = JSON.stringify([e.subject,e.predicate,e.object]);
@@ -140,7 +152,7 @@ export async function graph(db,account) {
     for (const id of [e.subject,e.object]) if (id.startsWith("name:") && !nodes.has(id)) node(id,id.slice(5));
     if (nodes.has(e.subject) && nodes.has(e.object)) link(e.subject,e.predicate,e.object,"User-confirmed");
   }
-  return {nodes:Object.fromEntries(nodes),links:[...links.values()],predicates};
+  return {nodes:Object.fromEntries(nodes),links:[...links.values()],predicates,files};
 }
 
 export async function editLink(db,b) {

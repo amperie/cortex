@@ -22,6 +22,16 @@
     const panel=get("neighbors"); panel.replaceChildren();
     if(!Object.hasOwn(data.nodes,selected)) return;
     panel.append(el("h3",data.nodes[selected]));
+    const file=data.files?.[selected];
+    if(file) {
+      panel.append(el("small",file.status==="stored"?file.size+" bytes · SHA-256 "+file.sha256:"Original "+file.status));
+      if(file.status==="stored") panel.append(btn("Download original",async()=>{
+        const r=await fetch("/api/original",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({account:scope,fileKey:file.key})});
+        if(!r.ok) throw Error("Original unavailable ("+r.status+")");
+        const href=URL.createObjectURL(await r.blob()),a=el("a");
+        a.href=href;a.download=data.nodes[selected];a.click();setTimeout(()=>URL.revokeObjectURL(href),60000);
+      }));
+    }
     if(selected.startsWith("doc:")) {
       const id=selected.slice(4), reader=el("div");
       const read=async(page)=>{

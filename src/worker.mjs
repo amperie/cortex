@@ -9,6 +9,7 @@ import {
 import { dirname, resolve, join } from "node:path";
 import { createHash } from "node:crypto";
 import { scan } from "./sources.mjs";
+import { original } from "./attachments.mjs";
 const conf = JSON.parse(await readFile(process.argv[2], "utf8"));
 const probe = process.argv.includes("--probe");
 const url = conf.url && new URL(conf.url);
@@ -60,6 +61,10 @@ async function spoolOffline(feed, policy) {
   await mkdir(spool, { recursive: true, mode: 0o700 });
   for await (const chat of scan(feed)) {
     if (chat.failure || !selected(chat, policy)) continue;
+    for(const turn of chat.turns) for(const ref of turn.attachments || []) {
+      const data=await original(ref,chat.attachmentSource,feed);
+      if(data.bytes) ref.spoolBase64=data.bytes.toString("base64");
+    }
     const data = JSON.stringify({ account: feed.account, chat });
     const name = join(
       spool,
@@ -69,7 +74,7 @@ async function spoolOffline(feed, policy) {
     await rename(name + ".tmp", name);
   }
 }
-async function drain(account, policy) {
+async function drain(account, policy, feed) {
   let entries;
   try {
     entries = await readdir(spool);
@@ -81,18 +86,18 @@ async function drain(account, policy) {
     const path = join(spool, name);
     const item = JSON.parse(await readFile(path, "utf8"));
     if (item.account !== account) continue;
-    const { turns, ...metadata } = item.chat;
+    const { turns, attachmentSource, ...metadata } = item.chat;
     if (selected(item.chat, policy)) {
       const check = await api("discover", { account, ...metadata });
       if (check.revision !== policy.revision)
         throw Error("Policy changed during spool replay");
       if (check.effective === "include")
-        await upload(item.chat, account, policy.revision);
+        await upload(item.chat, account, policy.revision,feed);
     }
     await unlink(path);
   }
 }
-async function upload(chat, account, revision) {
+async function upload(chat, account, revision,feed) {
   let batch = [],
     size = 0;
   const flush = async (complete) => {
@@ -107,14 +112,27 @@ async function upload(chat, account, revision) {
     size = 0;
   };
   for (const [position, message] of chat.turns.entries()) {
-    const t = { ...message, position };
+    const {attachments,...fields}=message;
+    const t = { ...fields, position };
     const n = Buffer.byteLength(JSON.stringify(t));
     if (n > 1900000) throw Error("Turn exceeds upload limit");
     if (batch.length >= 400 || size + n > 1900000) await flush(false);
     batch.push(t);
     size += n;
   }
-  await flush(true);
+  if(!chat.turns.some(m=>m.attachments?.length)) {await flush(true);return true;}
+  await flush(false);
+  let pending=false;
+  for(const message of chat.turns) for(const ref of message.attachments || []) {
+    const {spoolBase64,...identity}=ref;
+    const data=spoolBase64!==undefined?{bytes:Buffer.from(spoolBase64,"base64")}:await original(identity,chat.attachmentSource,feed);
+    const key=createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+    const receipt=await api("attachment",{account,id:chat.id,turn:message.id,revision,ref:key,name:ref.name,
+      status:data.bytes?"stored":data.status,base64:data.bytes?.toString("base64")});
+    if(receipt.status==="unavailable") pending=true;
+  }
+  await api("import",{account,id:chat.id,revision,turns:[],complete:true});
+  return !pending;
 }
 async function cycle() {
   let revision;
@@ -138,17 +156,21 @@ async function cycle() {
         chatRules = new Map(p.chats.map((c) => [c.id, c.choice]));
         projectRules = new Map(p.projects.map((p) => [p.project, p.choice]));
         await api("policy", { account: feed.account, ack: revision });
-        await drain(feed.account, p);
+        await drain(feed.account, p,feed);
       }
       const fileKey = (path) =>
-        JSON.stringify(["file", feed.account, feed.kind, path]);
+        JSON.stringify(["attachments-v1", feed.account, feed.kind, path]);
+      const pendingPaths=new Set();
       const checkpoint = probe
         ? null
         : {
-            unchanged: (path, version) =>
-              cache[fileKey(path)] === version + ":" + revision,
+            unchanged: (path, version) => {
+              const saved=cache[fileKey(path)], expected=version+":"+revision;
+              return saved===expected || (saved?.version===expected && Date.now()<saved.retryAt);
+            },
             complete: (path, version) => {
-              cache[fileKey(path)] = version + ":" + revision;
+              const value=version+":"+revision;
+              cache[fileKey(path)]=pendingPaths.has(path)?{version:value,retryAt:Date.now()+3600000}:value;
             },
           };
       for await (const chat of scan(feed, checkpoint)) {
@@ -159,7 +181,7 @@ async function cycle() {
         chats++;
         turns += chat.turns.length;
         if (probe) continue;
-        const { turns: messages, ...metadata } = chat;
+        const { turns: messages, attachmentSource, ...metadata } = chat;
         const policy = await api("discover", {
           account: feed.account,
           ...metadata,
@@ -180,8 +202,8 @@ async function cycle() {
           ":" +
           policy.revision;
         if (cache[key] !== signature) {
-          await upload(chat, feed.account, policy.revision);
-          cache[key] = signature;
+          if(await upload(chat, feed.account, policy.revision,feed)) cache[key] = signature;
+          else { delete cache[key];pendingPaths.add(attachmentSource.source); }
         }
       }
     } catch (e) {

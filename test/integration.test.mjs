@@ -85,7 +85,16 @@ test(
         (await post("import", worker, { ...batch, revision: rev })).status,
         200,
       );
+      const bytes=Buffer.from([0,255,65,0]);
+      const attachment={id:"c",turn:"1",revision:rev,name:"data.bin",ref:"fixture",status:"stored",base64:bytes.toString("base64")};
+      for(let i=0;i<2;i++) assert.equal((await post("attachment",worker,attachment)).status,200);
+      const files=(await graph()).files;
+      assert.equal(Object.keys(files).length,1);
+      const fileKey=Object.values(files)[0].key;
+      assert.deepEqual(Buffer.from(await (await post("original",admin,{fileKey})).arrayBuffer()),bytes);
+      assert.equal((await post("original",worker,{fileKey})).status,403);
       await rule("skip");
+      assert.equal((await post("original",admin,{fileKey})).status,404);
       assert.equal(
         (await post("import", worker, { ...batch, revision: rev })).status,
         409,
@@ -107,6 +116,7 @@ test(
         assert.equal(await count(), 1);
         await rule("erase", "project");
         assert.equal(await count(), 0);
+        assert.equal((await db.query("SELECT 1 FROM attachment_blobs WHERE account=$1",[account])).rowCount,0);
         assert.equal((await discover()).effective, "skip");
         assert.equal(
           (

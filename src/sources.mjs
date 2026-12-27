@@ -4,6 +4,7 @@ import { unzipSync } from "fflate";
 import { createInterface } from "node:readline";
 import { join, basename } from "node:path";
 import { homedir } from "node:os";
+import { fileRefs } from "./attachments.mjs";
 
 export async function* files(root, accept) {
   for (const entry of await readdir(root, { withFileTypes: true })) {
@@ -38,27 +39,35 @@ export async function codex(path) {
         ?.filter((x) => ["text", "Text"].includes(x.type))
         .map((x) => x.text)
         .join("\n");
-      if (text)
+      const attachments=fileRefs(item,text);
+      if (text || attachments.length)
         completed.push({
           id: item.id || String(line),
           role: item.type === "UserMessage" ? "user" : "assistant",
-          text,
+          text:text || "[File attachment]",
+          ...(attachments.length && {attachments}),
         });
     }
     if (
       type !== "event_msg" ||
       !["user_message", "agent_message"].includes(p?.type) ||
       typeof p.message !== "string" ||
-      !p.message
+      (!p.message && !fileRefs(p).length)
     )
       continue;
     turns.push({
       id: String(line),
       role: p.type === "user_message" ? "user" : "assistant",
-      text: p.message,
+      text: p.message || "[File attachment]",
+      attachments:fileRefs(p,p.message),
     });
   }
   if (!meta?.id) throw Error("Missing session metadata");
+  // Some Codex versions emit file paths on the legacy event and the stable turn ID on completion.
+  if(completed.length) for(const turn of completed) {
+    const matches=turns.filter(t=>t.role===turn.role && t.text===turn.text && t.attachments?.length);
+    if(matches.length===1 && !turn.attachments?.length) turn.attachments=matches[0].attachments;
+  }
   return {
     id: meta.id,
     project: meta.cwd || "Unassigned",
@@ -99,7 +108,8 @@ export function exported(records, kind) {
             .map((x) => x.text)
             .join("\n")
         : m.content?.parts?.filter((x) => typeof x === "string").join("\n");
-      if (!text) continue;
+      const attachments=fileRefs(m,text);
+      if (!text && !attachments.length) continue;
       const mid = claude ? m.uuid : m.id;
       if (!mid) throw Error("Missing message identity");
       const at =
@@ -108,7 +118,8 @@ export function exported(records, kind) {
       turns.push({
         id: mid,
         role,
-        text,
+        text:text || "[File attachment]",
+        ...(attachments.length && {attachments}),
         ...(time &&
           !Number.isNaN(time.valueOf()) && { at: time.toISOString() }),
         ...(m.parent_id && { parent: m.parent_id }),
@@ -156,7 +167,7 @@ export async function* scan(feed, checkpoint) {
         }
         chat.title = titles.get(chat.id) || chat.title;
         chat.projectName = feed.projectNames?.[chat.project] || null;
-        yield chat;
+        yield {...chat,attachmentSource:{source:path}};
       }
       else if (path.endsWith(".zip")) {
         const limit = 256 * 1024 * 1024;
@@ -172,13 +183,11 @@ export async function* scan(feed, checkpoint) {
           },
         });
         if (!Object.keys(entries).length) throw Error("No conversation export");
-        for (const content of Object.values(entries))
-          yield* exported(
-            JSON.parse(new TextDecoder().decode(content)),
-            feed.kind,
-          );
-      } else
-        yield* exported(JSON.parse(await readFile(path, "utf8")), feed.kind);
+        for (const [entry,content] of Object.entries(entries))
+          for(const chat of exported(JSON.parse(new TextDecoder().decode(content)),feed.kind))
+            yield {...chat,attachmentSource:{source:path,zip:true,entry}};
+      } else for(const chat of exported(JSON.parse(await readFile(path,"utf8")),feed.kind))
+        yield {...chat,attachmentSource:{source:path}};
       checkpoint?.complete(path, version);
     } catch {
       yield {

@@ -1,6 +1,6 @@
 import http from "node:http";
 import { readFile } from "node:fs/promises";
-import { timingSafeEqual } from "node:crypto";
+import { createHash,timingSafeEqual } from "node:crypto";
 import pg from "pg";
 import { recall, reconcile } from "./hindsight.mjs";
 import { zipSync } from "fflate";
@@ -32,7 +32,7 @@ const ui = (await readFile(new URL("./ui.html", import.meta.url),"utf8")).replac
 const icon = await readFile(new URL("./cortex-icon.png", import.meta.url));
 const navigatorScript = await readFile(new URL("./navigator.js", import.meta.url));
 const extensionZip = zipSync(Object.fromEntries(await Promise.all(
-  ["manifest.json","popup.html","popup.js"].map(async name=>[name,await readFile(new URL("../extension/"+name,import.meta.url))])
+  ["manifest.json","popup.html","popup.js","icon16.png","icon48.png","icon128.png"].map(async name=>[name,await readFile(new URL("../extension/"+name,import.meta.url))])
 )));
 const waiters = new Set();
 const eq = (a, b) =>
@@ -128,13 +128,13 @@ http
         });
       }
       if (req.method !== "POST") fail(404);
-      const knowledge = ["/api/graph","/api/link","/api/document","/api/passage"].includes(path);
+      const knowledge = ["/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path);
       if (knowledge && !admin && !(path === "/api/document" && device?.[1].documentImport === true)) fail(403);
       let size = 0,
         parts = [];
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > (path === "/api/document" ? 14_100_000 : 2_000_000)) fail(413);
+        if (size > (path === "/api/attachment" && device ? 34_000_000 : path === "/api/document" ? 14_100_000 : 2_000_000)) fail(413);
         parts.push(chunk);
       }
       let b;
@@ -145,6 +145,15 @@ http
       }
       if (!b || !str(b.account)) fail(400);
       if (!admin && !device[1].accounts.includes(b.account)) fail(403);
+      if(path==="/api/original") {
+        if(!/^\d{1,19}$/.test(b.fileKey)) fail(400);
+        const {rows}=await pool.query(`SELECT f.name,o.bytes FROM chat_files f
+          JOIN attachment_blobs o USING(account,sha256) JOIN (${query}) c USING(account,id)
+          WHERE f.account=$1 AND f.file_key=$2 AND c.effective='include'`,[b.account,b.fileKey]);
+        if(!rows.length) fail(404);
+        res.writeHead(200,{"Content-Type":"application/octet-stream","Content-Disposition":"attachment","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
+        return res.end(rows[0].bytes);
+      }
       if (path === "/api/passage") {
         if (!str(b.id) || !Number.isInteger(b.page) || b.page < 1 || b.page > 500) fail(400);
         const {rows} = await pool.query("SELECT title,url,pages->>($3::int-1) AS body,jsonb_array_length(pages) AS count FROM documents WHERE account=$1 AND id=$2",[b.account,b.id,b.page]);
@@ -183,7 +192,28 @@ http
         await db.query("SELECT revision FROM state WHERE id=1 FOR UPDATE")
       ).rows[0].revision;
       let result = { revision: rev };
-      if (path === "/api/document") {
+      if(path==="/api/attachment" && device) {
+        if(b.revision!==rev) fail(409);
+        if(!str(b.id)||!str(b.turn)||!str(b.name)||!str(b.ref,64)||!["stored","too large","unavailable"].includes(b.status)) fail(400);
+        const permitted=await db.query(`SELECT 1 FROM turns t JOIN (${query}) c USING(account,id)
+          WHERE account=$1 AND id=$2 AND turn=$3 AND effective='include'`,[b.account,b.id,b.turn]);
+        if(!permitted.rowCount) fail(403);
+        let hash=null,length=null;
+        if(b.status==="stored") {
+          if(typeof b.base64!=="string" || b.base64.length>32*1024*1024) fail(413);
+          const bytes=Buffer.from(b.base64,"base64");
+          if(bytes.toString("base64")!==b.base64) fail(400);
+          hash=createHash("sha256").update(bytes).digest("hex");length=bytes.length;
+          await db.query("INSERT INTO attachment_blobs VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[b.account,hash,bytes]);
+        }
+        const stored=await db.query(`INSERT INTO chat_files(account,id,turn,ref,name,status,sha256,size_bytes)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(account,id,turn,ref)
+          DO UPDATE SET status=CASE WHEN chat_files.sha256 IS NULL THEN excluded.status ELSE chat_files.status END,
+          sha256=coalesce(chat_files.sha256,excluded.sha256),size_bytes=coalesce(chat_files.size_bytes,excluded.size_bytes)
+          RETURNING status,sha256`,[b.account,b.id,b.turn,b.ref,b.name,b.status,hash,length]);
+        if(hash && stored.rows[0].sha256!==hash) await db.query("DELETE FROM attachment_blobs o WHERE account=$1 AND sha256=$2 AND NOT EXISTS(SELECT 1 FROM chat_files f WHERE f.account=o.account AND f.sha256=o.sha256)",[b.account,hash]);
+        result={status:stored.rows[0].status};
+      } else if (path === "/api/document") {
         await saveDocument(db,b,document);
         result = { id:document.id, pages:document.pages.length };
       } else if (path === "/api/link") {
@@ -221,6 +251,7 @@ http
             `UPDATE chats SET erased=true,title='',choice='skip',imported=NULL WHERE account=$1 AND ${col}=$2`,
             [account, id],
           );
+          await db.query("DELETE FROM attachment_blobs o WHERE account=$1 AND NOT EXISTS(SELECT 1 FROM chat_files f WHERE f.account=o.account AND f.sha256=o.sha256)",[account]);
         }
         result = (
           await db.query(
