@@ -6,6 +6,8 @@ COPY src ./src
 COPY extension ./extension
 USER node
 FROM base AS server
+COPY deploy/cortex.yaml /etc/cortex/cortex.yaml
+ENV CORTEX_LLM_CONFIG=/etc/cortex/cortex.yaml
 ENV HOST=0.0.0.0 PORT=8080
 EXPOSE 8080
 CMD ["node","src/server.mjs"]

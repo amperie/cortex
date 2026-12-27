@@ -1,5 +1,6 @@
 import { digest,refreshDigest,skipReason } from "./research.mjs";
 import http from "node:http";
+import {validate as validateLlmConfig} from "./llm-config.mjs";
 import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
 import pg from "pg";
@@ -19,6 +20,7 @@ if (
   new Set(tokens).size !== tokens.length
 )
   throw Error("Use distinct secrets of at least 24 characters");
+if(process.env.CORTEX_LLM_CONFIG) validateLlmConfig(JSON.parse(await readFile(process.env.CORTEX_LLM_CONFIG,"utf8")));
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 await migrate(pool);
 async function sweepObjects() {
