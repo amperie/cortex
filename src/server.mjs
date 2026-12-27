@@ -1,5 +1,10 @@
 import { digest,refreshDigest,skipReason } from "./research.mjs";
 import http from "node:http";
+import {log} from './logging.mjs';
+import {gpuStatus,setGpu} from "./gpu-control.mjs";
+import {evidenceRequest,investigateNext} from "./evidence.mjs";
+import {explainSelection} from "./evidence-model.mjs";
+import {classifyBatch} from "./selective-import.mjs";
 import {validate as validateLlmConfig} from "./llm-config.mjs";
 import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
@@ -20,18 +25,31 @@ if (
   new Set(tokens).size !== tokens.length
 )
   throw Error("Use distinct secrets of at least 24 characters");
-if(process.env.CORTEX_LLM_CONFIG) validateLlmConfig(JSON.parse(await readFile(process.env.CORTEX_LLM_CONFIG,"utf8")));
+const llmConfig=process.env.CORTEX_LLM_CONFIG && validateLlmConfig(JSON.parse(await readFile(process.env.CORTEX_LLM_CONFIG,"utf8")));
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
+const analysisProfiles=process.env.CORTEX_ANALYSIS_PROFILES?JSON.parse(await readFile(process.env.CORTEX_ANALYSIS_PROFILES,'utf8')):[];
 await migrate(pool);
+let investigationRunning=false;
+async function runInvestigations(){
+  if(investigationRunning)return;
+  investigationRunning=true;
+  const explain=llmConfig && process.env.CORTEX_EVIDENCE_SYNTHESIS==='1'
+    ? (job,result)=>explainSelection(pool,llmConfig,job,result,process.env.CORTEX_LEASED_CHAT_URL) : undefined;
+  try {while(await investigateNext(pool,explain)) {}}
+  catch {log.warn('investigation.retry_pending');}
+  finally {investigationRunning=false;}
+}
+setInterval(runInvestigations,15000).unref();
+if(llmConfig) await pool.query("INSERT INTO llm_gpu_control(gpu_uuid) VALUES($1) ON CONFLICT DO NOTHING",[llmConfig.gpu]);
 async function sweepObjects() {
-  try {await collectOrphans(pool);} catch {console.error("MinIO cleanup pending");}
+  try {await collectOrphans(pool);} catch {log.warn('objects.cleanup_pending');}
   finally {setTimeout(sweepObjects,60000).unref();}
 }
 void sweepObjects();
-if (process.env.HINDSIGHT_URL) {
+if (process.env.HINDSIGHT_URL && process.env.CORTEX_HINDSIGHT_READ_ONLY!=='1') {
   async function syncMemory() {
     try { await reconcile(pool); }
-    catch (e) { console.error("Hindsight reconciliation:",e.message); }
+    catch { log.warn('hindsight.reconciliation_pending'); }
     finally { setTimeout(syncMemory,60000).unref(); }
   }
   void syncMemory();
@@ -40,6 +58,7 @@ const openUi = process.env.CORTEX_OPEN_UI_ORIGIN ? new URL(process.env.CORTEX_OP
 const ui = (await readFile(new URL("./ui.html", import.meta.url),"utf8")).replace('data-open-ui="false"', 'data-open-ui="' + Boolean(openUi) + '"');
 const icon = await readFile(new URL("./cortex-icon.png", import.meta.url));
 const navigatorScript = await readFile(new URL("./navigator.js", import.meta.url));
+const evidenceScript = await readFile(new URL("./evidence-ui.js",import.meta.url));
 const extensionZip = zipSync(Object.fromEntries(await Promise.all(
   ["manifest.json","popup.html","popup.js","icon16.png","icon48.png","icon128.png"].map(async name=>[name,await readFile(new URL("../extension/"+name,import.meta.url))])
 )));
@@ -56,8 +75,23 @@ const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS 
  CASE WHEN c.erased OR p.choice='skip' OR c.choice='skip' THEN 'skip'
  WHEN c.choice='include' OR p.choice='include' THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
+// Keep unknown URLs and query strings out of logs.
+const apiRoutes=new Set(('watch health policy local-inference catalog graph link document passage original recall conversation '+
+  'analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
+  'evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
   .createServer(async (req, res) => {
+    const route=req.url.split('?')[0];
+    if(route.startsWith('/api/')){
+      const operation=apiRoutes.has(route)?route:'unknown';
+      const started=performance.now();
+      res.once('finish',()=>{
+        const status=res.statusCode;
+        const routine=['/api/watch','/api/health','/api/policy','/api/evidence/result'].includes(operation);
+        const write=status>=500?log.error:status>=400?log.warn:routine?log.debug:log.info;
+        write('api.request',{operation,status,ms:Math.round(performance.now()-started)});
+      });
+    }
     const send = (code, data) => {
       res.writeHead(code, {
         "Content-Type": "application/json",
@@ -68,6 +102,7 @@ http
     let db;
     try {
       const path = req.url;
+      if(req.method==='GET' && path==='/evidence-ui.js'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(evidenceScript);}
       if (req.method === "GET" && path === "/cortex-web-import.zip") {
         res.writeHead(200, {"Content-Type":"application/zip","Content-Disposition":"attachment; filename=cortex-web-import.zip"});
         return res.end(extensionZip);
@@ -99,6 +134,11 @@ http
         eq(auth, "Bearer " + d.token),
       );
       if (!admin && !device) fail(401);
+      if(path==="/api/local-inference"){
+        if(!eq(auth,"Bearer "+ADMIN_TOKEN)) fail(403);
+        if(!llmConfig) fail(404);
+        if(req.method==="GET") return send(200,await gpuStatus(pool,llmConfig));
+      }
       if (device?.[1].documentImport === true && path !== "/api/document") fail(403);
       if (req.method === "GET" && path.startsWith("/api/watch?") && device) {
         const wanted = new URL(path, "http://localhost").searchParams.get(
@@ -152,7 +192,35 @@ http
       } catch {
         fail(400);
       }
+      if(path==="/api/local-inference" && b) return send(200,await setGpu(pool,llmConfig,b));
       if (!b || !str(b.account)) fail(400);
+      if(path==='/api/analysis-review'){
+        if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
+        if(!str(b.project))fail(400);
+        if(b.action){
+          if(!['keep','skip'].includes(b.action)||!str(b.id)||!str(b.turn)||!str(b.jobKey,64))fail(400);
+          const decision=b.action==='keep'?{decision:'retain',reason:'operator'}:{decision:'skip',reason:'operator'};
+          const {rowCount}=await pool.query(`UPDATE import_decisions d SET decision=$6 FROM (${query}) q
+            WHERE (q.account,q.id)=(d.account,d.id) AND q.effective='include' AND q.project=$2 AND
+            (d.account,d.id,d.turn,d.job_key)=($1,$3,$4,$5) AND d.decision->>'decision'='review'`,
+            [b.account,b.project,b.id,b.turn,b.jobKey,decision]);
+          if(!rowCount)fail(409);
+        }
+        const args=[b.account,b.project];
+        const eligible=`FROM import_decisions d JOIN (${query}) q USING(account,id)
+          WHERE d.account=$1 AND q.project=$2 AND q.effective='include'`;
+        const counts=(await pool.query(`SELECT d.decision->>'decision' AS decision,count(*)::int AS count ${eligible} GROUP BY 1`,args)).rows;
+        const review=(await pool.query(`SELECT d.id,d.turn,d.job_key AS "jobKey",d.decision->>'reason' AS reason ${eligible}
+          AND d.decision->>'decision'='review' ORDER BY d.id,d.turn LIMIT 100`,args)).rows;
+        return send(200,{counts,review});
+      }
+      if(path.startsWith('/api/evidence/')){
+        if(!eq(auth,'Bearer '+ADMIN_TOKEN)) fail(403);
+        const operation=path.slice('/api/evidence/'.length);
+        const result=await evidenceRequest(pool,operation,b);
+        if(operation==='ask') void runInvestigations();
+        return send(operation==='ask'?202:200,result);
+      }
       if (!admin && !device[1].accounts.includes(b.account)) fail(403);
       if(path==="/api/original") {
         if(b.documentId ? !str(b.documentId) : !/^\d{1,19}$/.test(b.fileKey)) fail(400);
@@ -193,6 +261,8 @@ http
         return send(200,{title:rows[0].title,messages,count:messages.length,summary:saved.rows[0]?.points ?? digest(messages)});
       }
       const document = path === "/api/document" ? await prepareDocument(b) : null;
+      const decisions=path==='/api/import' && device && Array.isArray(b.turns) && b.turns.length<=500 ?
+        await classifyBatch(pool,llmConfig,analysisProfiles,b,query) : null;
       db = await pool.connect();
       const objectId=(path==="/api/attachment" && device && b.status==="stored") || (document && b.kind==="pdf") ? await reserve(db) : null;
       await db.query(path === "/api/graph" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
@@ -265,7 +335,7 @@ http
           fail(404);
         if (action === "erase") {
           const col = scope === "chat" ? "id" : "project";
-          for(const table of ["chat_research_digests","research_import_skips"]) await db.query(`DELETE FROM ${table} WHERE account=$1 AND id IN(SELECT id FROM chats WHERE account=$1 AND ${col}=$2)`,[account,id]);
+          for(const table of ["import_decisions","chat_research_digests","research_import_skips"]) await db.query(`DELETE FROM ${table} WHERE account=$1 AND id IN(SELECT id FROM chats WHERE account=$1 AND ${col}=$2)`,[account,id]);
           await db.query(
             `DELETE FROM turns WHERE account=$1 AND id IN(SELECT id FROM chats WHERE account=$1 AND ${col}=$2)`,
             [account, id],
@@ -302,7 +372,7 @@ http
         if (b.revision !== rev) fail(409);
         const row = (
           await db.query(
-            "SELECT effective,import_mode FROM (" +
+            "SELECT effective,import_mode,project FROM (" +
               query +
               ") q WHERE account=$1 AND id=$2",
             [b.account, b.id],
@@ -310,6 +380,9 @@ http
         ).rows[0];
         if (row?.effective !== "include") fail(403);
         if (!Array.isArray(b.turns) || b.turns.length > 500) fail(400);
+        if(b.turns.length && row.import_mode==='research' && analysisProfiles.some(p=>p.account===b.account&&p.project===row.project)
+          && decisions?.project!==row.project) fail(409);
+        if(decisions && decisions.project!==row.project)fail(409);
         const skipped=[];
         for (const t of b.turns) {
           if (
@@ -319,12 +392,14 @@ http
           )
             fail(400);
           if(row.import_mode==="research"){
-            const reason=skipReason(t.text);
+            const d=decisions?.items.get(t.id);
+            const reason=d?(d.decision==='skip'?d.reason:null):skipReason(t.text);
             if(reason){
               const receipt=await db.query("INSERT INTO research_import_skips SELECT $1,$2,$3,$4 WHERE NOT EXISTS(SELECT FROM turns WHERE account=$1 AND id=$2 AND turn=$3) ON CONFLICT(account,id,turn) DO UPDATE SET reason=excluded.reason RETURNING turn",[b.account,b.id,t.id,reason]);
               if(receipt.rowCount) skipped.push(t.id);
               continue;
             }
+            if(d?.decision==='retain')t.text=t.text.slice(d.start,d.end);
           }
           await db.query("DELETE FROM research_import_skips WHERE account=$1 AND id=$2 AND turn=$3",[b.account,b.id,t.id]);
           await db.query(
@@ -393,4 +468,4 @@ http
       db?.release();
     }
   })
-  .listen(Number(process.env.PORT || 8080), process.env.HOST || "127.0.0.1");
+  .listen(Number(process.env.PORT || 8080), process.env.HOST || "127.0.0.1",()=>log.info('api.listening'));

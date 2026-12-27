@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
+import {log} from './logging.mjs';
 
 export async function migrate(pool) {
   const dir = new URL("./migrations/", import.meta.url);
@@ -24,6 +25,7 @@ export async function migrate(pool) {
       await db.query("INSERT INTO cortex_schema_migrations(name,sha256) VALUES($1,$2)",[name,hash]);
     }
     await db.query("COMMIT");
+    if(files.length>applied.length)log.info('archive.migrated',{applied:files.length-applied.length});
   } catch (error) {
     await db.query("ROLLBACK");
     throw error;

@@ -27,6 +27,7 @@ test("local transcript excludes tools, reasoning and internal messages", async (
           type: "response_item",
           payload: { type: "reasoning", text: "private" },
         },
+        {type:"event_msg",payload:{type:"agent_message",phase:"analysis",message:"private legacy event"}},
         {
           type: "event_msg",
           payload: { type: "user_message", message: "question" },
@@ -72,7 +73,8 @@ test("ChatGPT keeps branches and excludes hidden messages", () => {
   const rows = [
     {
       id: "c",
-      mapping: { a: msg("a", false), b: msg("b", false), c: msg("c", true) },
+      mapping: { a: msg("a", false), b: msg("b", false), c: msg("c", true),
+        recap:{message:{id:"internal",author:{role:"assistant"},content:{content_type:"reasoning_recap",parts:["internal"]}}} },
     },
   ];
   assert.deepEqual(

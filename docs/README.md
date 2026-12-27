@@ -1,5 +1,7 @@
 # cortex chat imports
 
+[Technical architecture](memory-system-technical-architecture.md) · [Staged implementation plan](implementation-plan.md) · [Extension listing](store/listing.md) · [Extension privacy policy](store/privacy.md)
+
 ## Z440
 
 Use the existing PostgreSQL instance and a dedicated owner of the `cortex` database. The server creates its tables on startup. Set these Compose environment variables using your secret manager:
@@ -13,7 +15,7 @@ Run `docker compose up -d` and place the loopback listener on port 8080 behind y
 
 ## Workers on Windows and macOS
 
-Install Node 22 or newer and run `npm ci --omit=dev --ignore-scripts` in the checkout. Copy [the example config](deploy/worker.example.json) outside the repo and edit the server URL, checkpoint and approved roots. Use absolute paths; Windows paths in JSON require doubled backslashes. Remove unavailable feeds. Keep Claude and ChatGPT exports in separate dedicated folders and use distinct provider/account identifiers. Use the same identifier for the same account on both computers. The collector does not infer account ownership from files.
+Install Node 22 or newer and run `npm ci --omit=dev --ignore-scripts` in the checkout. Copy [the example config](../deploy/worker.example.json) outside the repo and edit the server URL, checkpoint and approved roots. Use absolute paths; Windows paths in JSON require doubled backslashes. Remove unavailable feeds. Keep Claude and ChatGPT exports in separate dedicated folders and use distinct provider/account identifiers. Use the same identifier for the same account on both computers. The collector does not infer account ownership from files.
 
 Run `node src/worker.mjs /path/to/worker.json --probe` for a read-only counts-only parse. For continuous sync provide `WORKER_TOKEN` in the worker environment and omit `--probe`. Use `--once` for a single pass. Keep config and checkpoint private and run one instance per checkpoint. Register the same command under the enrolling user's macOS LaunchAgent or Windows Task Scheduler for logon startup. The Linux worker image also accepts a config path; mount approved sources read-only and a separate writable checkpoint directory. Never mount an entire user profile.
 
@@ -21,9 +23,11 @@ The worker posts catalog metadata first, then only selected visible transcript t
 
 ## Coverage evidence
 
+See the [Stage 1A qualification report](stage-1a-capture.md) for the live receipt, fixture results, and outstanding device and cloud checks.
+
 | Surface | Evidence in this implementation |
 |---|---|
-| Codex W11 desktop | Counts-only probe of an active desktop thread recovered a known user follow-up and its corresponding assistant reply from local completed items. Archive delivery is tested separately with fixtures. |
+| Codex W11 desktop | An installed-client thread passed backfill, automatic follow-up delivery to the native Z440 archive, replay, and erasure. |
 | Codex macOS desktop | Same local-file adapter. Native macOS CI tests use fixtures. Actual installed app/store access and live follow-ups require an enrolled Mac. |
 | Claude Desktop and cloud | Personal account path uses user-supplied exports. Replay is automatic after the download arrives. No verified unattended account feed; Enterprise Compliance API is not implemented. |
 | ChatGPT cloud | Supports conversation JSON/ZIP import. Account export requires user action; account-wide coverage depends on its contents. |
@@ -58,3 +62,14 @@ New chat originals and PDF uploads use MinIO. Set CORTEX_MINIO_ENDPOINT (includi
 Each project in the chat catalog has a full-transcript or research-focused setting. Research-focused mode skips clearly recognized Git and UI troubleshooting before writing new messages to PostgreSQL. A skipped-turn receipt stores its ID and reason. Mixed and ambiguous turns are kept. Switching modes preserves existing transcripts. Recovering previously skipped text requires replay from a source that still holds it.
 
 The reader shows a local extractive summary grouped by findings, methods, concepts and decisions. Each excerpt links to its exact source turn. Selection uses English-language rules and can miss useful material. NURESA on codex-w11 starts in research-focused mode; other projects default to full transcripts.
+
+## Deployment planning
+
+The [Z440 LLM gateway deployment plan](deploy/llm-gateway.md) covers GPU release and enable controls, per-task model fallbacks, staged implementation and rollback.
+See the [NURESA evidence pilot](nuresa-evidence-pilot.md) for native MLflow and Mongo qualification through Phase 4.
+
+## Runtime logging
+
+Cortex services append JSON lines to `~/.cortex/logs/cortex.log` and write diagnostics to stderr. Both thresholds default to `INFO`. Set `CORTEX_LOG_FILE` to a writable file path and configure `CORTEX_LOG_FILE_LEVEL` and `CORTEX_LOG_CONSOLE_LEVEL` independently using `DEBUG`, `INFO`, `WARN`, or `ERROR`. Restart the affected process to apply a change. For a container, point the file at a writable persistent mount. CLI results and MCP protocol messages continue to use stdout.
+
+For example, setting only `CORTEX_LOG_FILE_LEVEL=DEBUG` adds detailed events to the file while stderr stays at INFO. To run the Node and Python threshold tests together, set `CORTEX_TEST_PYTHON` to the Python executable and run `node --test test/logging.test.mjs`.

@@ -1,0 +1,36 @@
+import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
+import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
+import {z} from 'zod';
+import {registerOperations,callApi} from './mcp-operations.mjs';
+import {log} from './logging.mjs';
+
+const {CORTEX_URL,CORTEX_TOKEN,CORTEX_ACCOUNT:account,CORTEX_PROJECT:project}=process.env;
+if(!CORTEX_URL || !CORTEX_TOKEN || !account || !project)throw Error('Set CORTEX_URL, CORTEX_TOKEN, CORTEX_ACCOUNT and CORTEX_PROJECT');
+const url=new URL(CORTEX_URL);
+if(url.protocol!=='https:' && !(url.protocol==='http:' && ['127.0.0.1','localhost','[::1]'].includes(url.hostname)))throw Error('HTTPS or loopback required');
+const server=new McpServer({name:'cortex-evidence',version:'1.0.0'});
+function register(name,op,description,inputSchema,defaults={}){
+  if(process.env.CORTEX_MCP_PROFILE==='worker')return;
+  server.registerTool(name,{description,inputSchema},async input=>{
+    const response=await callApi(name,new URL('/api/evidence/'+op,url),{method:'POST',redirect:'error',
+      headers:{authorization:'Bearer '+CORTEX_TOKEN,'content-type':'application/json'},
+      body:JSON.stringify({...defaults,...input,account,project}),signal:AbortSignal.timeout(15000)});
+    if(!response.ok) return {isError:true,content:[{type:'text',text:'Evidence request failed ('+response.status+')'}]};
+    return {content:[{type:'text',text:JSON.stringify(await response.json())}]};
+  });
+}
+const version=z.string().regex(/^[1-9][0-9]{0,17}$/);
+register('memory_search_passages','passages','Search current project passages using full-text, pgvector and enrolled Hindsight recall. Returns ranked excerpts, matched channels, channel availability and passage IDs for memory_get_passage.',{query:z.string().trim().min(1).max(1000)});
+register('memory_get_passage','passage','Open an exact cited passage by its passage ID. Returns the excerpt, native record and turn or page, character offsets and current-version flag.',{passage:version});
+const cutoff=z.string().regex(/^(0|[1-9][0-9]{0,17})$/).optional();
+const filter={cutoff,query:z.string().max(512).optional(),kind:z.enum(['state','metric','run']).optional(),status:z.string().max(64).optional(),asOf:z.string().datetime({offset:true}).optional()};
+register('memory_search','search','Search enrolled source records in this project.',{...filter,freeze:z.boolean().optional(),cursor:z.string().optional(),limit:z.number().int().min(1).max(100).optional()});
+register('memory_get_evidence','get','Read a cited source version and its native-ID connections.',{version,cutoff,asOf:filter.asOf});
+register('memory_select','select','Freeze matching records for a question.',{...filter,passages:z.array(version).min(1).max(10000).optional(),versions:z.array(version).optional(),exclude:z.array(version).optional()});
+register('memory_investigate','ask','Queue a bounded investigation on the selected evidence.',{selection:z.string().uuid(),question:z.string().min(1).max(2000)});
+register('memory_investigation_result','result','Read the result and coverage of a queued question.',{selection:z.string().uuid(),id:z.string().uuid()});
+register('memory_query_selection','members','Search or page through the visible members of a frozen selection.',{selection:z.string().uuid(),query:z.string().max(512).optional(),cursor:z.string().optional(),limit:z.number().int().min(1).max(100).optional()});
+register('memory_summarize_selection','ask','Queue a backend summary of the selected evidence. Poll memory_investigation_result with the returned ID.',{selection:z.string().uuid()},{question:'Summarize this selection'});
+registerOperations(server,process.env.CORTEX_MCP_PROFILE||'project',{url,token:CORTEX_TOKEN,account,project});
+await server.connect(new StdioServerTransport());
+log.info('mcp.connected',{profile:process.env.CORTEX_MCP_PROFILE||'project'});

@@ -1,0 +1,16 @@
+import pg from 'pg';
+import {indexEmbeddings} from '../src/index-embeddings.mjs';
+
+const {DATABASE_URL,CORTEX_EMBED_REVISION}=process.env;
+if(!DATABASE_URL || !CORTEX_EMBED_REVISION)throw Error('Set DATABASE_URL and CORTEX_EMBED_REVISION');
+const pool=new pg.Pool({connectionString:DATABASE_URL});
+try{
+  const {rows}=await pool.query(`SELECT DISTINCT account,project FROM chats WHERE NOT erased AND project IS NOT NULL
+    UNION SELECT DISTINCT account,'Unassigned' FROM documents`);
+  let indexed=0;
+  for(const {account,project} of rows){
+    const result=await indexEmbeddings(pool,account,project,CORTEX_EMBED_REVISION);
+    indexed+=result.indexed??0;
+  }
+  console.log(JSON.stringify({scopes:rows.length,indexed}));
+}finally{await pool.end();}

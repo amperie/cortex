@@ -51,6 +51,7 @@ export async function codex(path) {
     if (
       type !== "event_msg" ||
       !["user_message", "agent_message"].includes(p?.type) ||
+      (p.type === "agent_message" && p.phase === "analysis") ||
       typeof p.message !== "string" ||
       (!p.message && !fileRefs(p).length)
     )
@@ -98,7 +99,8 @@ export function exported(records, kind) {
         !["user", "assistant"].includes(role) ||
         m.metadata?.is_visually_hidden_from_conversation ||
         (m.recipient && m.recipient !== "all") ||
-        ["analysis", "commentary"].includes(m.channel)
+        ["analysis", "commentary"].includes(m.channel) ||
+        ["thoughts","reasoning_recap"].includes(m.content?.content_type)
       )
         continue;
       const text = claude

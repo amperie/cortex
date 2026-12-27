@@ -1,0 +1,59 @@
+import {z} from 'zod';
+import {log} from './logging.mjs';
+
+export async function callApi(tool,url,options){
+  log.debug('mcp.call_started',{tool});
+  try{
+    const response=await fetch(url,options);
+    const write=response.ok?log.info:response.status<500?log.warn:log.error;
+    write('mcp.response',{tool,status:response.status});
+    return response;
+  }catch(error){
+    log.error('mcp.transport_failed',{tool});
+    throw error;
+  }
+}
+
+const str=z.string(),opt=str.optional(),none={};
+const doc={kind:z.enum(['website','pdf']),title:str,url:opt,text:opt,base64:opt,links:z.array(str).optional()};
+// Non-project APIs retain their native authorization and scope. Enable them only on
+// explicitly configured account-admin or worker MCP instances.
+export const operations=[
+  ['admin','catalog','GET','catalog','Read the deployment catalog.',none],
+  ['admin','gpu_status','GET','local-inference','Inspect local inference allocation.',none],
+  ['admin','gpu_set','POST','local-inference','Change local inference allocation.',{generation:z.union([str,z.number().int()]),enabled:z.boolean()}],
+  ['admin','graph','POST','graph','Read the account knowledge graph.',none],
+  ['admin','link','POST','link','Add, correct or dismiss an account relationship.',{subject:opt,predicate:opt,object:opt,previous:z.object({subject:str,predicate:str,object:str}).optional(),dismiss:z.boolean().optional()}],
+  ['both','document','POST','document','Import a document.',doc],
+  ['admin','document_page','POST','passage','Read a document page.',{id:str,page:z.number().int()}],
+  ['admin','original','POST','original','Read original bytes as base64.',{documentId:opt,fileKey:opt}],
+  ['admin','recall','POST','recall','Recall from the enrolled account bank.',{query:str}],
+  ['admin','conversation','POST','conversation','Open an account conversation.',{id:str}],
+  ['admin','review','POST','analysis-review','List or resolve import review decisions.',{action:z.enum(['keep','skip']).optional(),id:opt,turn:opt,jobKey:opt}],
+  ['admin','import_mode','POST','import-mode','Set project import mode.',{mode:z.enum(['full','research'])}],
+  ['admin','rule','POST','rule','Change an import rule, including erasure.',{id:str,scope:z.enum(['project','chat']),action:z.enum(['include','skip','erase'])}],
+  ['worker','watch','GET','watch','Wait for a policy revision change.',{revision:str}],
+  ['worker','discover','POST','discover','Report a discovered chat.',{id:str,title:str,projectName:opt}],
+  ['worker','import','POST','import','Upload an eligible turn batch.',{id:str,revision:str,turns:z.array(z.object({id:str,role:z.enum(['user','assistant']),text:str,at:opt,parent:opt,position:z.number().int().optional()})),complete:z.boolean().optional()}],
+  ['worker','attachment','POST','attachment','Upload attachment status or bytes.',{id:str,turn:str,name:str,ref:str,status:str,revision:str,base64:opt}],
+  ['worker','health','POST','health','Report feed health.',{kind:str,errors:z.number().int()}],
+  ['worker','policy','POST','policy','Read or acknowledge the policy revision.',{ack:opt}]
+];
+
+export function registerOperations(server,profile,{url,token,account,project}){
+  if(!['project','admin','worker'].includes(profile))throw Error('Unknown MCP profile');
+  if(profile==='project')return;
+  for(const [role,name,method,path,description,inputSchema] of operations){
+    if(role!==profile && role!=='both')continue;
+    server.registerTool('memory_'+name,{description,inputSchema},async input=>{
+      const target=new URL('/api/'+path,url);
+      if(name==='watch')target.searchParams.set('revision',input.revision);
+      const response=await callApi('memory_'+name,target,{method,redirect:'error',signal:AbortSignal.timeout(name==='watch'?35000:60000),
+        headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+        body:method==='POST'?JSON.stringify({...input,account,project}):undefined});
+      if(!response.ok)return {isError:true,content:[{type:'text',text:'API request failed ('+response.status+')'}]};
+      const text=name==='original'?JSON.stringify({base64:Buffer.from(await response.arrayBuffer()).toString('base64')}):await response.text();
+      return {content:[{type:'text',text}]};
+    });
+  }
+}

@@ -102,11 +102,35 @@
       <button>Connect</button>
     </form>
     <p id="msg" role="status"></p>
+    <section id="gpu-panel" hidden><h2>Models &amp; GPUs</h2>
+      <label><input id="local-inference" type="checkbox" role="switch"> Local inference</label>
+      <p id="gpu-state" role="status"></p>
+      <details><summary>Fallback routes when off</summary><pre id="gpu-routes"></pre></details>
+    </section>
     <section aria-label="NURESA memory search"><h2>Search NURESA chats</h2>
       <form id="memory-search"><label>Search messages <input name="query" maxlength="1000" required></label> <button>Search</button></form>
       <div id="memory-results" aria-live="polite"></div>
     </section>
     <div id="workers"></div>
+    <details id="analysis-review"><summary>Import decisions</summary>
+      <form><label>Account <input name="account" required></label><label>Project <input name="project" required></label><button>Review decisions</button></form>
+      <div role="status"></div><ul></ul>
+    </details>
+    <section id="source-evidence">
+      <h2>Experiment evidence</h2>
+      <form id="evidence-search"><label>Account <input name="account" required></label>
+        <label>Project <input name="project" required></label>
+        <label>Find <input name="query" placeholder="Run ID or words"></label>
+        <select name="kind" aria-label="Record type"><option value="">All records</option><option value="run">Runs</option><option value="metric">Metric histories</option><option value="state">Mongo publications</option></select>
+        <button>Search evidence</button> <button type="button" id="evidence-passages">Find source passages</button></form>
+      <p id="evidence-status" role="status"></p><div id="evidence-list"></div>
+      <button id="evidence-more" hidden>More results</button>
+      <button id="evidence-all">Select all matching</button>
+      <button id="evidence-pick">Use checked records</button>
+      <button id="evidence-summarize">Summarize selection</button>
+      <form id="evidence-question"><label>Ask about selection <input name="question" required></label><button>Ask</button></form>
+      <div id="evidence-answer"></div><div id="evidence-detail"></div>
+    </section>
     <section id="knowledge">
       <h2>Knowledge navigator</h2>
       <label>Account <input id="knowledgeAccount" list="knownAccounts" /></label>
@@ -163,6 +187,26 @@
       return r.json();
     }
     const reader=document.querySelector("#reader"), messages=document.querySelector("#messages");
+    const gpuPanel=document.querySelector('#gpu-panel'), gpuSwitch=document.querySelector('#local-inference');
+    let gpuState, gpuBusy=false;
+    async function refreshGpu(change=false) {
+      if (!token || gpuBusy) return;
+      gpuBusy=true; gpuSwitch.disabled=true;
+      try {
+        gpuState=await api('local-inference',change ? {generation:gpuState.generation,enabled:gpuSwitch.checked} : undefined);
+        gpuPanel.hidden=false; gpuSwitch.checked=gpuState.enabled;
+        document.querySelector('#gpu-state').textContent=[gpuState.status,gpuState.gpu,gpuState.model,
+          gpuState.seen && `Last observation: ${gpuState.owned_mib} MiB Cortex, ${gpuState.other_mib} MiB other, ${gpuState.active} active · ${new Date(gpuState.seen).toLocaleTimeString()}`].filter(Boolean).join(' · ');
+        document.querySelector('#gpu-routes').textContent=Object.entries(gpuState.fallback).map(([task,routes])=>
+          task+' — '+(routes.join(' → ') || 'wait for local inference')).join('\n')+'\nCloud calls require source permission and budget.';
+        gpuSwitch.disabled=false;
+      } catch(e) {
+        if(gpuState) gpuSwitch.checked=gpuState.enabled;
+        document.querySelector('#gpu-state').textContent=e.message;
+      } finally {gpuBusy=false;}
+    }
+    gpuSwitch.onchange=()=>refreshGpu(true);
+    setInterval(()=>refreshGpu(),3000);
     let requestNumber=0;
     document.querySelector("#close-reader").onclick=()=>reader.close();
     reader.onclose=()=>{requestNumber++; messages.replaceChildren();};
@@ -345,7 +389,7 @@
       e.preventDefault();
       token = e.target.querySelector("input").value;
       e.target.querySelector("input").value = "";
-      refresh();openCitation();
+      refresh();refreshGpu();openCitation();document.dispatchEvent(new Event('cortex-connected'));
     };
     function openCitation(){
       const ref=new URLSearchParams(location.hash.slice(1));
@@ -373,4 +417,5 @@
     setInterval(refresh, 10000);
   </script>
   <script src="/navigator.js"></script>
+  <script src="/evidence-ui.js"></script>
 </html>

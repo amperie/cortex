@@ -3,11 +3,33 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, writeFile, rm, readdir } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { zipSync, strToU8 } from "fflate";
 const exec = promisify(execFile);
+test("reconnect purges exclusions before retrying a failed batch or acknowledging policy",async()=>{
+  const dir=await mkdtemp(join(tmpdir(),"cortex-policy-")), checkpoint=join(dir,"checkpoint");
+  let acks=0;
+  const server=createServer(async(req,res)=>{
+    const chunks=[];for await(const c of req) chunks.push(c);
+    const b=JSON.parse(Buffer.concat(chunks));
+    if(req.url==="/api/policy" && b.ack) acks++;
+    if(req.url==="/api/import") res.statusCode=503;
+    res.end(JSON.stringify({revision:"2",effective:"include",projects:[],chats:[{id:"keep",choice:"include"},{id:"drop",choice:"skip"}]}));
+  });
+  try {
+    await new Promise(r=>server.listen(0,"127.0.0.1",r));
+    await mkdir(checkpoint+".spool");
+    for(const [file,id] of [["00","keep"],["99","drop"]]) await writeFile(join(checkpoint+".spool",file+".json"),
+      JSON.stringify({account:"fixture",chat:{id,title:id,project:"P",turns:[{id:"m",role:"user",text:"fixture"}]}}));
+    const config=join(dir,"config");
+    await writeFile(config,JSON.stringify({url:"http://127.0.0.1:"+server.address().port,checkpoint,feeds:[{kind:"claude-export",account:"fixture",root:dir}]}));
+    await assert.rejects(exec(process.execPath,["src/worker.mjs",config,"--once"],{env:{...process.env,WORKER_TOKEN:"fixture"}}));
+    assert.deepEqual(await readdir(checkpoint+".spool"),["00.json"]);
+    assert.equal(acks,0);
+  } finally {server.close();await rm(dir,{recursive:true,force:true});}
+});
 test("native worker discovers ZIP metadata, uploads selected bodies, applies new policy and replays safely", async () => {
   const dir = await mkdtemp(join(tmpdir(), "cortex-worker-"));
   let rev = "1",

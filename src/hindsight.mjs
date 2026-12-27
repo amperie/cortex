@@ -8,15 +8,18 @@ async function request(path, body, method="POST") {
   const response = await fetch(new URL("/v1/default/banks/"+bank+path,base), {
     method, headers:{"Content-Type":"application/json"},
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal:AbortSignal.timeout(method==="DELETE"?30000:180000)
+    signal:AbortSignal.timeout(path==="/memories/recall"?4000:method==="DELETE"?30000:180000)
   });
   if (method==="DELETE" && response.status===404) return;
   if (!response.ok) throw Error("Hindsight "+method+" "+path+" returned "+response.status);
   return method==="DELETE" ? undefined : response.json();
 }
-export async function recall(pool,query) {
+export async function recallDocumentIds(query) {
   const result=await request("/memories/recall",{query,budget:"mid",max_tokens:3000});
-  const ids=[...new Set(result.results.map(hit=>hit.document_id).filter(Boolean))];
+  return [...new Set(result.results.map(hit=>hit?.document_id).filter(id=>typeof id==='string' && id.length===64))].slice(0,100);
+}
+export async function recall(pool,query) {
+  const ids=await recallDocumentIds(query);
   // Resolve against current authorized source content. Never return stale Hindsight text.
   return (await pool.query(`SELECT account,id,turn,role,title,position,left(body,320) AS excerpt
     FROM hindsight_message_sources WHERE document_id=ANY($1::text[])

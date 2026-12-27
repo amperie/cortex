@@ -10,6 +10,7 @@ import { dirname, resolve, join } from "node:path";
 import { createHash } from "node:crypto";
 import { scan } from "./sources.mjs";
 import { original } from "./attachments.mjs";
+import {log} from './logging.mjs';
 const conf = JSON.parse(await readFile(process.argv[2], "utf8"));
 const probe = process.argv.includes("--probe");
 const url = conf.url && new URL(conf.url);
@@ -40,7 +41,10 @@ async function api(path, body) {
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(35000),
   });
-  if (!r.ok) throw Error("Server returned " + r.status);
+  if (!r.ok) {
+    const detail=r.status===503 && path==='import' ? (await r.json().catch(()=>({}))).error : null;
+    throw Object.assign(Error("Server returned "+r.status),{analysisPending:['Awaiting import analysis','Import needs review'].includes(detail)});
+  }
   return r.json();
 }
 async function save() {
@@ -61,6 +65,11 @@ async function spoolOffline(feed, policy) {
   await mkdir(spool, { recursive: true, mode: 0o700 });
   for await (const chat of scan(feed)) {
     if (chat.failure || !selected(chat, policy)) continue;
+    await spoolChat(feed,chat);
+  }
+}
+async function spoolChat(feed,chat){
+    await mkdir(spool,{recursive:true,mode:0o700});
     for(const turn of chat.turns) for(const ref of turn.attachments || []) {
       const data=await original(ref,chat.attachmentSource,feed);
       if(data.bytes) ref.spoolBase64=data.bytes.toString("base64");
@@ -72,7 +81,6 @@ async function spoolOffline(feed, policy) {
     );
     await writeFile(name + ".tmp", data, { mode: 0o600 });
     await rename(name + ".tmp", name);
-  }
 }
 async function drain(account, policy, feed) {
   let entries;
@@ -82,18 +90,23 @@ async function drain(account, policy, feed) {
     if (e.code === "ENOENT") return;
     throw e;
   }
+  const permitted=[];
   for (const name of entries.filter((n) => n.endsWith(".json"))) {
     const path = join(spool, name);
     const item = JSON.parse(await readFile(path, "utf8"));
     if (item.account !== account) continue;
+    if (selected(item.chat, policy)) permitted.push(path);
+    else await unlink(path);
+  }
+  // Purge newly excluded content even when replay of a permitted batch fails.
+  for (const path of permitted) {
+    const item=JSON.parse(await readFile(path,"utf8"));
     const { turns, attachmentSource, ...metadata } = item.chat;
-    if (selected(item.chat, policy)) {
-      const check = await api("discover", { account, ...metadata });
-      if (check.revision !== policy.revision)
-        throw Error("Policy changed during spool replay");
-      if (check.effective === "include")
-        await upload(item.chat, account, policy.revision,feed);
-    }
+    const check = await api("discover", { account, ...metadata });
+    if (check.revision !== policy.revision)
+      throw Error("Policy changed during spool replay");
+    if (check.effective === "include")
+      await upload(item.chat, account, policy.revision,feed);
     await unlink(path);
   }
 }
@@ -139,6 +152,7 @@ async function upload(chat, account, revision,feed) {
 }
 async function cycle() {
   let revision;
+  const applied=new Map();
   for (const feed of conf.feeds) {
     let chats = 0,
       turns = 0,
@@ -158,8 +172,8 @@ async function cycle() {
         revision = p.revision;
         chatRules = new Map(p.chats.map((c) => [c.id, c.choice]));
         projectRules = new Map(p.projects.map((p) => [p.project, p.choice]));
-        await api("policy", { account: feed.account, ack: revision });
         await drain(feed.account, p,feed);
+        applied.set(feed.account,revision);
       }
       const fileKey = (path) =>
         JSON.stringify(["attachments-v1", feed.account, feed.kind, path]);
@@ -205,13 +219,18 @@ async function cycle() {
           ":" +
           policy.revision;
         if (cache[key] !== signature) {
-          if(await upload(chat, feed.account, policy.revision,feed)) cache[key] = signature;
-          else { delete cache[key];pendingPaths.add(attachmentSource.source); }
+          try {
+            if(await upload(chat, feed.account, policy.revision,feed)) cache[key] = signature;
+            else { delete cache[key];pendingPaths.add(attachmentSource.source); }
+          }catch(error){
+            if(error.analysisPending)await spoolChat(feed,chat);
+            throw error;
+          }
         }
       }
     } catch (e) {
       errors++;
-      console.error(feed.kind, e.code || e.message);
+      log.warn('capture.feed_failed',{feed:feed.kind});
     }
     if (!probe)
       try {
@@ -219,7 +238,8 @@ async function cycle() {
       } catch {
         errors++;
       }
-    console.log(
+    log.info('capture.scan',{feed:feed.kind,chats,visibleMessages:turns,errors});
+    if(probe || process.argv.includes('--once')) console.log(
       JSON.stringify({
         feed: feed.kind,
         chats,
@@ -230,7 +250,18 @@ async function cycle() {
     if (errors && (probe || process.argv.includes("--once")))
       process.exitCode = 1;
   }
-  if (!probe) await save();
+  if (!probe) {
+    await save();
+    // A worker acknowledges a workspace-wide revision only after every enrolled
+    // account has applied it and the cached policies survive a restart.
+    if (revision && conf.feeds.every(feed=>applied.get(feed.account)===revision)) {
+      try {await api("policy",{account:conf.feeds[0].account,ack:revision});}
+      catch(e) {
+        log.warn('capture.policy_ack_failed');
+        if(process.argv.includes("--once")) process.exitCode=1;
+      }
+    }
+  }
   return revision;
 }
 do {

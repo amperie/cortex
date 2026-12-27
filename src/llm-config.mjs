@@ -28,7 +28,7 @@ export function validate(config) {
   return config;
 }
 
-// Preview only. Phase 2 must reserve budget and Phase 3 must acquire a GPU lease at dispatch.
+// Eligibility preview. The dispatcher separately reserves quota and checks live admission.
 export function preview(config,task,state={}) {
   validate(config);
   check(Object.hasOwn(outputs,task),"Unknown task");

@@ -57,9 +57,12 @@ export async function prepareDocument(b) {
 
 export async function saveDocument(db,b,doc) {
   const key = [b.account,doc.id];
-  await db.query(`INSERT INTO documents(account,id,title,url,kind,pages,links) VALUES($1,$2,$3,$4,$5,$6,$7)
-    ON CONFLICT(account,id) DO UPDATE SET title=excluded.title,url=coalesce(excluded.url,documents.url),pages=excluded.pages,links=excluded.links,updated=now()`,
+  const {rowCount}=await db.query(`INSERT INTO documents(account,id,title,url,kind,pages,links) VALUES($1,$2,$3,$4,$5,$6,$7)
+    ON CONFLICT(account,id) DO UPDATE SET title=excluded.title,url=coalesce(excluded.url,documents.url),pages=excluded.pages,links=excluded.links,updated=now()
+    WHERE (documents.title,documents.url,documents.pages,documents.links) IS DISTINCT FROM
+    (excluded.title,coalesce(excluded.url,documents.url),excluded.pages,excluded.links)`,
     [...key,b.title,doc.url,b.kind,JSON.stringify(doc.pages),JSON.stringify(doc.links)]);
+  if(!rowCount)return;
   await db.query("DELETE FROM document_links WHERE account=$1 AND id=$2",key);
   await db.query(`INSERT INTO document_links SELECT account,id,ordinality,f.* FROM documents
     CROSS JOIN LATERAL jsonb_array_elements_text(pages) WITH ORDINALITY p(body,ordinality)
