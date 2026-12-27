@@ -114,7 +114,24 @@ test(
             ).rows[0].count,
           );
         assert.equal(await count(), 1);
+        await rule("include");
+        const setMode=async mode=>(await (await post("import-mode",admin,{project:"P",mode})).json()).revision;
+        const sample={id:"c",complete:true,turns:[
+          {id:"debug",role:"user",text:"Fix the git merge conflict."},
+          {id:"result",role:"assistant",text:"The held-out baseline failed to generalize."}
+        ]};
+        const revision=await setMode("research");
+        for(let retry=0;retry<2;retry++) assert.deepEqual((await (await post("import",worker,{...sample,revision})).json()).skipped,["debug"]);
+        assert.equal(await count(),2);
+        const read=await (await post("conversation",admin,{id:"c"})).json();
+        assert.ok(read.summary.some(point=>point.turn==="result"));
+        assert.ok(!read.messages.some(m=>m.turn==="debug"));
+        const reasons=await db.query("SELECT turn,reason FROM research_import_skips WHERE account=$1",[account]);
+        assert.deepEqual(reasons.rows,[{turn:"debug",reason:"Git troubleshooting"}]);
+        await post("import",worker,{...sample,revision:await setMode("full")});
+        assert.equal(await count(),3);
         await rule("erase", "project");
+        for(const table of ["research_import_skips","chat_research_digests"]) assert.equal((await db.query("SELECT 1 FROM "+table+" WHERE account=$1",[account])).rowCount,0);
         assert.equal(await count(), 0);
         assert.equal((await db.query("SELECT 1 FROM attachment_blobs WHERE account=$1",[account])).rowCount,0);
         assert.equal((await discover()).effective, "skip");
