@@ -102,6 +102,10 @@
       <button>Connect</button>
     </form>
     <p id="msg" role="status"></p>
+    <section aria-label="NURESA memory search"><h2>Search NURESA chats</h2>
+      <form id="memory-search"><label>Search messages <input name="query" maxlength="1000" required></label> <button>Search</button></form>
+      <div id="memory-results" aria-live="polite"></div>
+    </section>
     <div id="workers"></div>
     <section id="knowledge">
       <h2>Knowledge navigator</h2>
@@ -162,16 +166,17 @@
     let requestNumber=0;
     document.querySelector("#close-reader").onclick=()=>reader.close();
     reader.onclose=()=>{requestNumber++; messages.replaceChildren();};
-    async function readChat(chat) {
+    async function readChat(chat,turn) {
       const request=++requestNumber;
       document.querySelector("#chat-heading").textContent=chat.title;
       const count=document.querySelector("#count");
       count.textContent="Loading conversation…";
       messages.replaceChildren();
-      reader.showModal(); reader.scrollTop=0;
+      if(!reader.open)reader.showModal(); reader.scrollTop=0;
       try {
         const data=await api("conversation",{account:chat.account,id:chat.id});
         if(request!==requestNumber)return;
+        document.querySelector("#chat-heading").textContent=data.title;
         count.textContent=data.count+" "+(data.count===1?"message":"messages");
         const fragment=document.createDocumentFragment();
         if(data.count){
@@ -194,10 +199,16 @@
         for(const [index,item] of data.messages.entries()){
           const block=el("section");
           block.id="chat-message-"+index;
+          if(turn && item.turn===turn){block.dataset.citation="true";block.tabIndex=-1;block.style.borderLeft="4px solid #26744e";}
           block.append(el("strong",item.role==="user"?"User":"Assistant"),el("p",item.body));
           fragment.append(block);
         }
         messages.replaceChildren(data.count?fragment:el("p","No messages have been imported."));
+        if(turn){
+          const cited=messages.querySelector('[data-citation="true"]');
+          if(cited){cited.focus({preventScroll:true});cited.scrollIntoView({block:"center"});}
+          else count.textContent+=" · Cited message no longer available";
+        }
       } catch(e){if(request===requestNumber)count.textContent=e.message;}
     }
     function actions(parent, scope, account, id, n) {
@@ -329,8 +340,31 @@
       e.preventDefault();
       token = e.target.querySelector("input").value;
       e.target.querySelector("input").value = "";
-      refresh();
+      refresh();openCitation();
     };
+    function openCitation(){
+      const ref=new URLSearchParams(location.hash.slice(1));
+      if(ref.has("chat") && ref.has("turn") && (openUi||token))
+        readChat({id:ref.get("chat"),account:ref.get("account"),title:"Conversation"},ref.get("turn"));
+    }
+    document.querySelector("#memory-search").onsubmit=async event=>{
+      event.preventDefault();
+      const results=document.querySelector("#memory-results"), search=event.target;
+      const q=search.elements.query.value.trim();if(!q)return;
+      search.querySelector("button").disabled=true;results.textContent="Searching…";
+      try{
+        const {hits}=await api("recall",{account:"codex-w11",query:q});
+        results.replaceChildren();
+        for(const h of hits){
+          const link=el("a",h.title+" · "+h.role+(h.position!=null?" · message "+(h.position+1):""));
+          link.href="#"+new URLSearchParams({account:h.account,chat:h.id,turn:h.turn});
+          link.onclick=event=>{if(link.hash===location.hash){event.preventDefault();openCitation();}};
+          const entry=el("p");entry.append(link,el("small",h.excerpt));results.append(entry);
+        }
+        if(!hits.length)results.textContent="No matching imported messages.";
+      }catch(e){results.textContent=e.message;}finally{search.querySelector("button").disabled=false;}
+    };
+    window.addEventListener("hashchange",openCitation);openCitation();
     setInterval(refresh, 10000);
   </script>
   <script src="/navigator.js"></script>

@@ -2,6 +2,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
 import pg from "pg";
+import { recall, reconcile } from "./hindsight.mjs";
 import { zipSync } from "fflate";
 import { migrate } from "./migrate.mjs";
 import { graph, editLink, prepareDocument, saveDocument } from "./knowledge.mjs";
@@ -18,6 +19,14 @@ if (
   throw Error("Use distinct secrets of at least 24 characters");
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 await migrate(pool);
+if (process.env.HINDSIGHT_URL) {
+  async function syncMemory() {
+    try { await reconcile(pool); }
+    catch (e) { console.error("Hindsight reconciliation:",e.message); }
+    finally { setTimeout(syncMemory,60000).unref(); }
+  }
+  void syncMemory();
+}
 const openUi = process.env.CORTEX_OPEN_UI_ORIGIN ? new URL(process.env.CORTEX_OPEN_UI_ORIGIN) : null;
 const ui = (await readFile(new URL("./ui.html", import.meta.url),"utf8")).replace('data-open-ui="false"', 'data-open-ui="' + Boolean(openUi) + '"');
 const icon = await readFile(new URL("./cortex-icon.png", import.meta.url));
@@ -73,7 +82,7 @@ http
       const auth = req.headers.authorization || "";
       const openCatalog = openUi && !auth && req.headers.host === openUi.host && (
         (req.method === "GET" && path === "/api/catalog") ||
-        (req.method === "POST" && ["/api/rule","/api/conversation"].includes(path) && req.headers.origin === openUi.origin &&
+        (req.method === "POST" && ["/api/rule","/api/conversation","/api/recall"].includes(path) && req.headers.origin === openUi.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
       const admin = openCatalog || eq(auth, "Bearer " + ADMIN_TOKEN);
@@ -142,6 +151,12 @@ http
         if (rows[0]?.body == null) fail(404);
         return send(200,rows[0]);
       }
+      if (path === "/api/recall") {
+        if (!admin || b.account !== "codex-w11") fail(403);
+        if (!str(b.query,1000)) fail(400);
+        try { return send(200,{hits:await recall(pool,b.query.trim())}); }
+        catch {return send(503,{error:"Hindsight search unavailable"});}
+      }
       if (path === "/api/conversation") {
         if (!admin) fail(403);
         if (!str(b.id)) fail(400);
@@ -152,7 +167,7 @@ http
            ORDER BY t.position NULLS LAST,t.source_time NULLS LAST,t.turn`,
           [b.account,b.id]);
         if (!rows.length) fail(404);
-        const messages=rows.filter(r=>r.turn!==null).map(({role,body})=>({role,body}));
+        const messages=rows.filter(r=>r.turn!==null).map(({turn,role,body})=>({turn,role,body}));
         return send(200,{title:rows[0].title,messages,count:messages.length});
       }
       const document = path === "/api/document" ? await prepareDocument(b) : null;
