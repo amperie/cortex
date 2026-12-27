@@ -16,7 +16,8 @@ if (
   throw Error("Use distinct secrets of at least 24 characters");
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 await migrate(pool);
-const ui = await readFile(new URL("./ui.html", import.meta.url));
+const openUi = process.env.CORTEX_OPEN_UI_ORIGIN ? new URL(process.env.CORTEX_OPEN_UI_ORIGIN) : null;
+const ui = (await readFile(new URL("./ui.html", import.meta.url),"utf8")).replace('data-open-ui="false"', 'data-open-ui="' + Boolean(openUi) + '"');
 const waiters = new Set();
 const eq = (a, b) =>
   Buffer.byteLength(a) === Buffer.byteLength(b) &&
@@ -51,7 +52,12 @@ http
         return res.end(ui);
       }
       const auth = req.headers.authorization || "";
-      const admin = eq(auth, "Bearer " + ADMIN_TOKEN);
+      const openCatalog = openUi && !auth && req.headers.host === openUi.host && (
+        (req.method === "GET" && path === "/api/catalog") ||
+        (req.method === "POST" && path === "/api/rule" && req.headers.origin === openUi.origin &&
+         req.headers["content-type"]?.split(";")[0] === "application/json")
+      );
+      const admin = openCatalog || eq(auth, "Bearer " + ADMIN_TOKEN);
       const device = Object.entries(devices).find(([, d]) =>
         eq(auth, "Bearer " + d.token),
       );

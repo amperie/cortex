@@ -77,7 +77,7 @@
       <h1>Chat imports</h1>
       <b>cortex</b>
     </header>
-    <form>
+    <form data-open-ui="false">
       <label
         >Administrator token <input type="password" autocomplete="off" required
       /></label>
@@ -99,7 +99,7 @@
       const r = await fetch("/api/" + path, {
         method: body ? "POST" : "GET",
         headers: {
-          Authorization: "Bearer " + token,
+          ...(token && {Authorization: "Bearer " + token}),
           "Content-Type": "application/json",
         },
         body: body && JSON.stringify(body),
@@ -135,7 +135,7 @@
       }
     }
     async function refresh() {
-      if (!token || busy) return;
+      if ((!token && !openUi) || busy) return;
       busy = true;
       try {
         const data = await api("catalog");
@@ -220,7 +220,10 @@
         busy = false;
       }
     }
-    document.querySelector("form").onsubmit = (e) => {
+    const form = document.querySelector("form");
+    const openUi = form.dataset.openUi === "true";
+    if (openUi) { form.hidden = true; refresh(); }
+    form.onsubmit = (e) => {
       e.preventDefault();
       token = e.target.querySelector("input").value;
       e.target.querySelector("input").value = "";
