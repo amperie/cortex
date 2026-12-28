@@ -27,6 +27,10 @@ export function fileRefs(message,text="") {
     let path=match[1]; try {path=decodeURIComponent(path);} catch {}
     add(null,path,null);
   }
+  for(const match of text.matchAll(/\[[^\]\n]*\]\(<?([^:)<>\n]+\.(?:md|markdown|mdown|mkd|json|ya?ml|toml))>?\)/gi)){
+    let path=match[1];try{path=decodeURIComponent(path);}catch{}
+    if(!path.startsWith('/') && !path.split(/[\\/]/).includes('..'))add(null,path,null);
+  }
   return [...refs.values()];
 }
 const inside=(root,file)=>{const part=relative(root,file);return part!=="" && part!==".." && !part.startsWith(".."+sep) && !isAbsolute(part);};

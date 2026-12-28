@@ -63,3 +63,11 @@ export async function collectOrphans(pool) {
     await db.query("COMMIT");
   } catch(e) {await db.query("ROLLBACK");throw e;} finally {db.release();}
 }
+export async function removeRunObject(row){
+  if(!client||row.bucket!==bucket)throw unavailable();
+  const target={Bucket:bucket,Key:key(row.id)};
+  try{
+    const version=row.version||(await client.send(new HeadObjectCommand(target))).VersionId;
+    await client.send(new DeleteObjectCommand({...target,VersionId:version}));
+  }catch(e){if(e.$metadata?.httpStatusCode!==404)throw e}
+}

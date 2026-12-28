@@ -1,8 +1,9 @@
+import {createZstdDecompress} from "node:zlib";
 import { createReadStream } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { unzipSync } from "fflate";
 import { createInterface } from "node:readline";
-import { join, basename } from "node:path";
+import { join, basename, isAbsolute, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileRefs } from "./attachments.mjs";
 
@@ -15,16 +16,30 @@ export async function* files(root, accept) {
 }
 export async function codex(path) {
   let meta;
+  const patches=new Map(), outputs=[];
   const turns = [],
     completed = [];
   let line = 0;
   for await (const raw of createInterface({
-    input: createReadStream(path),
+    input: path.endsWith(".zst")?createReadStream(path).pipe(createZstdDecompress()):createReadStream(path),
     crlfDelay: Infinity,
   })) {
     line++;
     if (!raw.trim()) continue;
     const { type, payload: p } = JSON.parse(raw);
+    if(type==='response_item' && p?.type==='custom_tool_call' && p.name==='apply_patch' && typeof p.input==='string'){
+      const paths=[...p.input.matchAll(/^\*\*\* (?:Add File|Update File|Move to): (.+\.(?:md|markdown|mdown|mkd|json|ya?ml|toml))\r?$/gim)].map(m=>m[1].trim());
+      if(paths.length && p.call_id)patches.set(p.call_id,paths);
+    }
+    if(type==='response_item' && p?.type==='custom_tool_call_output' && patches.has(p.call_id)){
+      const paths=patches.get(p.call_id);
+      patches.delete(p.call_id);
+      const result=typeof p.output==='string'?p.output:JSON.stringify(p.output);
+      if(/Success\. Updated the following files|["']exit_code["']\s*:\s*0/.test(result||'')){
+        outputs.push({id:'artifact-'+p.call_id,role:'assistant',text:'Generated project files.',
+          attachments:paths.map(path=>({name:basename(path),path:!isAbsolute(path)&&meta?.cwd?resolve(meta.cwd,path):path,id:''}))});
+      }
+    }
     if (type === "session_meta" && !meta) {
       meta = p;
       if (meta.source?.subagent?.other === "guardian" || meta.source?.subagent === "guardian") return null;
@@ -72,8 +87,8 @@ export async function codex(path) {
   return {
     id: meta.id,
     project: meta.cwd || "Unassigned",
-    title: meta.thread_name || "Untitled Codex chat",
-    turns: completed.length ? completed : turns,
+    title: (meta.thread_name || meta.title || "Codex session "+meta.id).slice(0,1024),
+    turns: [...(completed.length ? completed : turns),...outputs],
   };
 }
 export function exported(records, kind) {
@@ -130,7 +145,7 @@ export function exported(records, kind) {
     return {
       id,
       project: c.project_uuid || "Unassigned",
-      title: c.name || c.title || "Untitled chat",
+      title: c.name || c.title || "Conversation "+id,
       turns,
     };
   });
@@ -154,11 +169,11 @@ export async function* scan(feed, checkpoint) {
     } catch (e) { if (e.code !== "ENOENT") throw e; }
   }
   for await (const path of files(feed.root, (n) =>
-    local ? /^rollout-.*\.jsonl$/.test(n) : isExport(n) || n.endsWith(".zip"),
+    local ? (/^rollout-.*\.jsonl$/.test(n)||(feed.includeCompressed && /^rollout-.*\.jsonl\.zst$/.test(n))) : isExport(n) || n.endsWith(".zip"),
   )) {
     try {
       const info = await stat(path);
-      const indexedTitle = local && titles.get(basename(path).match(/([a-f0-9-]{36})\.jsonl$/i)?.[1]);
+      const indexedTitle = local && titles.get(basename(path).match(/([a-f0-9-]{36})\.jsonl(?:\.zst)?$/i)?.[1]);
       const version = JSON.stringify([info.size, info.mtimeMs, indexedTitle, feed.projectNames]);
       if (checkpoint?.unchanged(path, version)) continue;
       if (local) {
@@ -167,7 +182,7 @@ export async function* scan(feed, checkpoint) {
           checkpoint?.complete(path, version);
           continue;
         }
-        chat.title = titles.get(chat.id) || chat.title;
+        chat.title = (titles.get(chat.id) || chat.title).slice(0,1024);
         chat.projectName = feed.projectNames?.[chat.project] || null;
         yield {...chat,attachmentSource:{source:path}};
       }

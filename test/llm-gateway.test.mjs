@@ -79,6 +79,22 @@ test('private gateway: catalog → HTTP provider → durable PostgreSQL outcome'
     await dispatch(job('answer_synthesis'));
     assert.deepEqual(calls.slice(4).map(c=>c.provider),['anthropic','openrouter']);
   });
+  await t.test('invalid local JSON retries locally before remote and respects remote disable',async()=>{
+    const {dispatch,job}=make();
+    reply=(call,res)=>{
+      if(call.provider!=='local')return false;
+      res.end(JSON.stringify({choices:[{message:{content:'invalid'}}]}));return true;
+    };
+    assert.equal((await dispatch(job('query_plan'))).route,'openai');
+    assert.deepEqual(calls.map(c=>c.provider),['local','local','openai']);
+    assert.match(calls[1].body.messages[0].content,/schema validation/);
+    await pool.query('UPDATE llm_remote_setting SET enabled=false');
+    try{
+      calls.length=0;
+      assert.equal((await dispatch(job('query_plan'))).status,'pending');
+      assert.deepEqual(calls.map(c=>c.provider),['local','local']);
+    }finally{await pool.query('UPDATE llm_remote_setting SET enabled=true');}
+  });
   await t.test('mixed policies, quota race, retries, and source revisions',async()=>{
     const {dispatch,state,job}=make();
     state.allocation.enabled=false; state.policies.push([]);

@@ -153,6 +153,20 @@ export async function graph(db,account) {
     link(turn,f.role==="user"?"uploaded":"generated",file,"Source metadata",evidence);
     files[file]={key:f.file_key,status:f.status,size:f.size_bytes,sha256:f.sha256};
   }
+  const artifacts=await db.query(`SELECT f.file_key,f.name,f.sha256,k.format,k.points FROM chat_files f
+    JOIN (SELECT c.id ${eligible}) c USING(id)
+    JOIN artifact_knowledge k ON (k.account,k.sha256)=(f.account,f.sha256)
+    WHERE f.account=$1`,[account]);
+  for(const f of artifacts.rows){
+    const file='file:'+f.file_key;
+    if(!files[file])continue;
+    files[file].knowledge=f.points;
+    for(const p of f.points){
+      const locator=p.locator??('line '+p.line);
+      const id=node('artifact:'+f.sha256+':'+f.format+':'+locator,p.group+' · '+p.text.trim().slice(0,70));
+      link(file,'contains',id,'Original file',{source:f.name,locator,text:p.text});
+    }
+  }
   const edits = await db.query("SELECT * FROM link_edits WHERE account=$1",[account]);
   for (const e of edits.rows) {
     const key = JSON.stringify([e.subject,e.predicate,e.object]);

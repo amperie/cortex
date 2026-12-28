@@ -1,11 +1,12 @@
 import {recallDocumentIds} from './hindsight.mjs';
+import {documentVotes} from './document-rank.mjs';
 import {log} from './logging.mjs';
 
 const fields='p.passage::text AS passage,p.kind,p.record,p.part,p.first_char,p.char_count,p.excerpt,p.current';
-export async function searchPassages(db,{account,project,query},embedding){
-  const scope=[account,project],channels={},ranking=new Map();
+export async function searchPassages(db,{account,project,query},embedding,bank){
+  const scope=[account,project],channels={},ranking=new Map(),sourceRanks=new Map();
   const add=(name,rows)=>{
-    channels[name]=rows.length;
+    channels[name]=rows.length;sourceRanks.set(name,rows);
     for(const [i,row] of rows.entries()){
       const hit=ranking.get(row.passage)||{...row,score:0,matched:[]};
       hit.score+=1/(61+i);hit.matched.push(name);ranking.set(row.passage,hit);
@@ -25,7 +26,7 @@ export async function searchPassages(db,{account,project,query},embedding){
   channels.hindsight='outside enrolled bank';
   if(account==='codex-w11' && project===process.env.CORTEX_HINDSIGHT_PROJECT && process.env.HINDSIGHT_URL){
     let ids;
-    try{ids=await recallDocumentIds(query);}catch{channels.hindsight='unavailable';}
+    try{ids=await recallDocumentIds(query,bank);}catch{channels.hindsight='unavailable';}
     if(ids?.length===0) channels.hindsight=0;
     if(ids?.length){
       // A message-level projection can locate a precise passage only for a single-passage turn.
@@ -39,7 +40,7 @@ export async function searchPassages(db,{account,project,query},embedding){
   const hits=[...ranking.values()].sort((a,b)=>b.score-a.score).slice(0,20);
   const write=Object.values(channels).includes('unavailable')?log.warn:log.info;
   write('passages.search',{...channels,returned:hits.length});
-  return {hits,channels};
+  return {hits,channels,documents:documentVotes(sourceRanks)};
 }
 
 export async function embedQuery(query){

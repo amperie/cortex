@@ -27,10 +27,10 @@ const filter={cutoff,query:z.string().max(512).optional(),kind:z.enum(['state','
 register('memory_search','search','Search enrolled source records in this project.',{...filter,freeze:z.boolean().optional(),cursor:z.string().optional(),limit:z.number().int().min(1).max(100).optional()});
 register('memory_get_evidence','get','Read a cited source version and its native-ID connections.',{version,cutoff,asOf:filter.asOf});
 register('memory_select','select','Freeze matching records for a question.',{...filter,passages:z.array(version).min(1).max(10000).optional(),versions:z.array(version).optional(),exclude:z.array(version).optional()});
-register('memory_investigate','ask','Queue a bounded investigation on the selected evidence.',{selection:z.string().uuid(),question:z.string().min(1).max(2000)});
+register('memory_investigate','ask','Queue a bounded investigation on the selected evidence.',{selection:z.string().uuid(),question:z.string().min(1).max(2000),inference:z.enum(["auto","local","remote"]).optional()});
 register('memory_investigation_result','result','Read the result and coverage of a queued question.',{selection:z.string().uuid(),id:z.string().uuid()});
 register('memory_query_selection','members','Search or page through the visible members of a frozen selection.',{selection:z.string().uuid(),query:z.string().max(512).optional(),cursor:z.string().optional(),limit:z.number().int().min(1).max(100).optional()});
-register('memory_summarize_selection','ask','Queue a backend summary of the selected evidence. Poll memory_investigation_result with the returned ID.',{selection:z.string().uuid()},{question:'Summarize this selection'});
+register('memory_summarize_selection','ask','Queue a backend summary of the selected evidence. Poll memory_investigation_result with the returned ID.',{selection:z.string().uuid(),inference:z.enum(['auto','local','remote']).optional()},{question:'Summarize this selection'});
 registerOperations(server,process.env.CORTEX_MCP_PROFILE||'project',{url,token:CORTEX_TOKEN,account,project});
 await server.connect(new StdioServerTransport());
 log.info('mcp.connected',{profile:process.env.CORTEX_MCP_PROFILE||'project'});

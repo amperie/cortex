@@ -2,7 +2,7 @@ const reject=(message,code=400)=>{throw Object.assign(Error(message),{code});};
 
 export async function inventory(pool,params,chatQuery){
   const offset=Number(params.get('offset')??0),kind=params.get('kind')??'',q=params.get('q')??'';
-  if(!Number.isSafeInteger(offset)||offset<0||q.length>256||!['','chat','attachment','pdf','website','dataset'].includes(kind))reject('Invalid inventory filter');
+  if(!Number.isSafeInteger(offset)||offset<0||q.length>256||!['','chat','attachment','pdf','website','google-drive','dataset'].includes(kind))reject('Invalid inventory filter');
   const {rows}=await pool.query(`WITH inventory AS (
     SELECT account,project,'chat' AS kind,id,title,coalesce(feed_kind,'Chat') AS source,effective='include' AS enabled,
       imported AS checked,replay_pending AS pending FROM (${chatQuery}) c WHERE NOT erased

@@ -1,8 +1,8 @@
 import {pathToFileURL} from "node:url";
 import pg from "pg";
 
-const bank = "cortex-nuresa-w11";
-async function request(path, body, method="POST") {
+const defaultBank=process.env.CORTEX_HINDSIGHT_BANK || "cortex-nuresa-w11";
+async function request(path, body, method="POST",bank=defaultBank) {
   const base = process.env.HINDSIGHT_URL;
   if (!base) throw Error("Hindsight is not configured");
   const response = await fetch(new URL("/v1/default/banks/"+bank+path,base), {
@@ -14,12 +14,12 @@ async function request(path, body, method="POST") {
   if (!response.ok) throw Error("Hindsight "+method+" "+path+" returned "+response.status);
   return method==="DELETE" ? undefined : response.json();
 }
-export async function recallDocumentIds(query) {
-  const result=await request("/memories/recall",{query,budget:"mid",max_tokens:3000});
+export async function recallDocumentIds(query,bank) {
+  const result=await request("/memories/recall",{query,budget:"mid",max_tokens:3000},"POST",bank);
   return [...new Set(result.results.map(hit=>hit?.document_id).filter(id=>typeof id==='string' && id.length===64))].slice(0,100);
 }
-export async function recall(pool,query) {
-  const ids=await recallDocumentIds(query);
+export async function recall(pool,query,bank) {
+  const ids=await recallDocumentIds(query,bank);
   // Resolve against current authorized source content. Never return stale Hindsight text.
   return (await pool.query(`SELECT account,id,turn,role,title,position,left(body,320) AS excerpt
     FROM hindsight_message_sources WHERE document_id=ANY($1::text[])
@@ -49,3 +49,4 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{await reconcile(pool);}finally{await pool.end();}
 }
+export async function removeRunBank(name){await request('',undefined,'DELETE',name)}

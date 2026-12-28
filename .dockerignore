@@ -7,3 +7,4 @@
 !deploy/cortex.yaml
 !extension/
 !extension/**
+!deploy/run-passage-index.mjs

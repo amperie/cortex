@@ -7,6 +7,7 @@ COPY extension ./extension
 RUN chmod -R a+rX src extension && chmod a+r package*.json
 USER node
 FROM base AS server
+COPY deploy/run-passage-index.mjs ./deploy/
 COPY deploy/cortex.yaml /etc/cortex/cortex.yaml
 USER root
 RUN chmod a+r /etc/cortex/cortex.yaml

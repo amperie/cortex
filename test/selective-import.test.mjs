@@ -19,7 +19,11 @@ test('explicitly enrolled import: skip, retain cited span, review, retry, erase'
   let calls=0;
   const model=createServer(async(req,res)=>{
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
-    const text=JSON.parse(JSON.parse(Buffer.concat(chunks)).messages[0].content.split('\n').at(-1)).target.text;
+    const payload=JSON.parse(JSON.parse(Buffer.concat(chunks)).messages[0].content.split('\n').at(-1));
+    if(Array.isArray(payload)){
+      res.end(JSON.stringify({choices:[{message:{content:JSON.stringify({groups:[{category:'Findings',label:'A retained observation',ids:[payload[0].id]}]})}}]}));return;
+    }
+    const text=payload.target.passages.map(p=>p[1]).join(" ");
     calls++;
     const decision=text==='Git retry'?{decision:'skip',reason:'operational',quote:''}:text==='unclear'?
       {decision:'review',reason:'ambiguous',quote:text}:{decision:'retain',reason:'negative_result',quote:'wrong evaluation split'};
@@ -36,7 +40,7 @@ test('explicitly enrolled import: skip, retain cited span, review, retry, erase'
   await post('discover',worker,{id:'c',title:'fixture',project});
   await post('rule',admin,{id:'c',scope:'chat',action:'include'});
   const mode=await post('import-mode',admin,{project,mode:'research'});
-  const {revision}=await mode.json();
+  let {revision}=await mode.json();
   const entries=['Git retry','We found the wrong evaluation split during debugging.','unclear'].map((text,i)=>({id:String(i),role:'user',text}));
   const batch=()=>post('import',worker,{id:'c',revision,turns:entries,complete:true});
   assert.equal((await batch()).status,503);assert.equal(calls,0);
@@ -47,6 +51,7 @@ test('explicitly enrolled import: skip, retain cited span, review, retry, erase'
   const {review}=await (await post('analysis-review',admin,{project})).json();
   assert.equal(review.length,1);
   assert.equal((await post('analysis-review',admin,{project,...review[0],action:'keep'})).status,200);
+  revision=(await (await post('policy',worker,{})).json()).revision;
   assert.deepEqual((await (await batch()).json()).skipped,['0']);
   const before=calls;assert.equal((await batch()).status,200);assert.equal(calls,before);
   const stored=(await pool.query('SELECT body FROM turns WHERE account=$1 ORDER BY turn',[account])).rows;

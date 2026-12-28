@@ -34,7 +34,7 @@ export async function scopedTransaction(pool,b,fn){
     await db.query('COMMIT');return result;
   } catch(e){await db.query('ROLLBACK');throw e;} finally {db.release();}
 }
-export async function evidenceRequest(pool,op,b){
+export async function evidenceRequest(pool,op,b,bank){
   return scopedTransaction(pool,b,async db=>{
     const scope=[b.account,b.project];
     let cutoff=b.cutoff;
@@ -52,7 +52,7 @@ export async function evidenceRequest(pool,op,b){
     }
     if(op==='passages'){
       if(!text(b.query,1000))bad('Query required');
-      return searchPassages(db,b,process.env.CORTEX_EMBED_URL?embedQuery:null);
+      return searchPassages(db,b,process.env.CORTEX_EMBED_URL?embedQuery:null,bank);
     }
     if(op==='passage'){
       if(!identity(b.passage))bad('Invalid passage');
@@ -118,8 +118,10 @@ export async function evidenceRequest(pool,op,b){
     }
     if(op==='ask'){
       if(!text(b.question,2000)) bad('Question required');
+      const inference=b.inference??'auto';
+      if(!['auto','local','remote'].includes(inference))bad('Unknown inference preference');
       const id=randomUUID();
-      await db.query('INSERT INTO evidence_questions(id,selection,question) VALUES($1,$2,$3)',[id,b.selection,b.question]);
+      await db.query('INSERT INTO evidence_questions(id,selection,question,result) VALUES($1,$2,$3,$4)',[id,b.selection,b.question,{inference}]);
       return {id,state:'queued'};
     }
     if(op==='result'){
@@ -133,7 +135,7 @@ export async function evidenceRequest(pool,op,b){
       const {rows:[members]}=await db.query(`SELECT count(*) FILTER(WHERE r.visible)::int AS accessible,
         count(*) FILTER(WHERE NOT r.visible)::int AS withdrawn FROM evidence_set_members m JOIN source_versions v USING(version)
         JOIN source_records r USING(account,project,source,native_id) WHERE m.id=$1`,[b.selection]);
-      if(members.withdrawn || (r.result && members.accessible!==r.result.groups.reduce((n,g)=>n+g.count,0)))
+      if(members.withdrawn || (r.result?.groups && members.accessible!==r.result.groups.reduce((n,g)=>n+g.count,0)))
         return {state:'unavailable',reason:'Selection access changed'};
       return r;
     }
@@ -218,7 +220,7 @@ export async function investigateNext(pool,explain) {
   try {
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     await db.query("UPDATE evidence_questions SET state='completed' WHERE state='synthesizing' AND finished<now()-interval '3 minutes'");
-    const {rows:[job]}=await db.query(`SELECT q.id,q.selection,q.question,s.account,s.project,s.filters FROM evidence_questions q
+    const {rows:[job]}=await db.query(`SELECT q.id,q.selection,q.question,coalesce(q.result->>'inference','auto') AS inference,s.account,s.project,s.filters FROM evidence_questions q
       JOIN evidence_sets s ON s.id=q.selection WHERE state='queued' ORDER BY q.created FOR UPDATE OF q SKIP LOCKED LIMIT 1`);
     if(!job){await db.query('COMMIT');return false;}
     await db.query("SELECT set_config('cortex.account',$1,true),set_config('cortex.project',$2,true)",[job.account,job.project]);
@@ -240,8 +242,11 @@ export async function investigateNext(pool,explain) {
   } catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
   if(pending){
     const {job,result}=pending;
-    try {await explain(job,result);}
-    finally {await pool.query("UPDATE evidence_questions SET state='completed' WHERE id=$1 AND state='synthesizing'",[job.id]);}
+    let model={status:'unavailable'};
+    try {
+      const receipt=await explain(job,result);
+      if(receipt)model={status:receipt.status,route:receipt.route,reason:receipt.reason};
+    }finally {await pool.query("UPDATE evidence_questions SET state='completed',result=result || $2::jsonb WHERE id=$1 AND state='synthesizing'",[job.id,{model,inference:job.inference}]);}
   }
   return true;
 }

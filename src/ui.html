@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+  <script src="/database-picker.js"></script>
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
@@ -89,22 +90,27 @@
     dialog header { position: sticky; top: -1em; background: white; padding: 8px 0; }
     #messages p { white-space: pre-wrap; overflow-wrap: anywhere; }
     #messages section { margin: 0; padding: 16px 0; border-bottom: 1px solid #d4dcd3; }
+    .inspect-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,2fr);gap:1rem}.inspect-layout>div,.inspect-layout aside{max-height:75vh;overflow:auto}.inspect-layout .item{display:block;text-align:left;margin:.3rem}.inspect-layout small{display:block}.inspect-layout pre{white-space:pre-wrap;overflow-wrap:anywhere}.inspect-layout svg line{stroke:#879c92}.inspect-layout svg circle{fill:#29765b}.inspect-layout svg g{cursor:pointer}.inspect-layout svg text{font:12px system-ui}@media(max-width:700px){.inspect-layout{grid-template-columns:1fr}}
   </style>
   <main>
     <header>
-      <h1>Chat imports</h1>
+      <h1>Cortex knowledge review</h1>
+      <label>Database <select id="database-picker"><option value="">cortex · live</option></select></label>
       <a href="/imports">Import inventory</a>
       <b class="row"><img src="/cortex-icon.png" alt="" width="32" height="32" style="border-radius: 7px" />cortex</b>
     </header>
-    <form data-open-ui="false">
-      <label
-        >Administrator token <input type="password" autocomplete="off" required
-      /></label>
-      <button>Connect</button>
-    </form>
+
     <p id="msg" role="status"></p>
+    <nav id="review-tabs" aria-label="Review views"><button data-view="overview">Overview</button> <button data-view="explore">Explore</button> <button data-view="compare">Compare</button></nav>
+    <section id="overview"><h2>Overview</h2><p id="run-counts" role="status"></p></section>
+    <section id="explore" hidden><h2>Explore</h2></section>
+    <section id="compare" hidden><h2>Compare runs</h2><p>Compare matching records in two saved imports for the same source workspace.</p>
+      <form id="compare-form"><label>Earlier run <select name="before" required></select></label> <label>Later run <select name="after" required></select></label>
+      <label>Source workspace <select name="workspace" required></select></label> <label>Find <input name="term" type="search" placeholder="Search both runs"></label> <button>Compare</button></form>
+      <div id="comparison" aria-live="polite"></div></section>
     <section id="gpu-panel" hidden><h2>Models &amp; GPUs</h2>
       <label><input id="local-inference" type="checkbox" role="switch"> Local inference</label>
+      <label><input id="remote-inference" type="checkbox" role="switch"> Allow remote LLMs</label>
       <p id="gpu-state" role="status"></p>
       <details><summary>Fallback routes when off</summary><pre id="gpu-routes"></pre></details>
     </section>
@@ -112,14 +118,30 @@
       <form id="memory-search"><label>Search messages <input name="query" maxlength="1000" required></label> <button>Search</button></form>
       <div id="memory-results" aria-live="polite"></div>
     </section>
-    <div id="workers"></div>
-    <details id="analysis-review"><summary>Import decisions</summary>
-      <form><label>Account <select name="account" required></select></label><label>Project <select name="project" required></select></label><button>Review decisions</button></form>
+    <details><summary>Connector diagnostics</summary><p>Last check-in and scan outcome for each import source.</p><div id="workers"></div></details>
+    <details id="analysis-review"><summary>Review chat import decisions</summary><p>Choose a source workspace and project to see which chat turns were retained, skipped, or flagged for review.</p>
+      <form><label>Source workspace <select name="account" required></select></label><label>Project <select name="project" required></select></label><button>Review decisions</button></form>
       <div role="status"></div><ul></ul>
     </details>
+    <details id="replay-controls"><summary>Acceptance dataset runs</summary>
+      <p>Create a new database and import the frozen corpus with the deployed release. Use the database selector to inspect earlier runs.</p>
+      <details><summary>Start a new import run</summary><form id="replay-form">
+      <label>Type CREATE INGEST <input name="confirm" required pattern="CREATE INGEST"></label>
+      <button>Create ingest</button></form></details>
+      <details id="delete-ingest-panel" hidden><summary>Delete selected ingest database</summary><form id="delete-ingest"><label>Enter the selected ingest database name <input name="confirm" required autocomplete="off"></label><button>Permanently delete ingest</button></form></details>
+      <button id="replay-refresh">Check run status</button> <output id="replay-status"></output>
+    </details>
+    <details id="inspector-panel"><summary>Inspect imported records and relationships</summary><p>Choose the workspace that supplied the data. Select a record to inspect its storage and metadata, or open Graph to follow its relationships.</p>
+      <label>Source workspace <select id="inspector-account"></select></label>
+      <button id="inspector-records">Records</button> <button id="inspector-graph">Graph</button>
+      <input id="inspector-filter" type="search" aria-label="Filter records" placeholder="Filter record names and metadata">
+      <button id="inspector-refresh">Refresh</button> <span id="inspector-status" role="status"></span>
+      <div class="inspect-layout"><div id="inspector-plot"></div><aside id="inspector-details">Select a record to inspect its storage and relationships.</aside></div>
+    </details>
+    <script type="module" src="/inspector.js"></script>
     <section id="source-evidence">
       <h2>Experiment evidence</h2>
-      <form id="evidence-search"><label>Account <select name="account" required></select></label>
+      <form id="evidence-search"><label>Source workspace <select name="account" required></select></label>
         <label>Project <select name="project" required></select></label>
         <label>Find <input name="query" placeholder="Run ID or words"></label>
         <select name="kind" aria-label="Record type"><option value="">All records</option><option value="run">Runs</option><option value="metric">Metric histories</option><option value="state">Mongo publications</option></select>
@@ -129,12 +151,12 @@
       <button id="evidence-all">Select all matching</button>
       <button id="evidence-pick">Use checked records</button>
       <button id="evidence-summarize">Summarize selection</button>
-      <form id="evidence-question"><label>Ask about selection <input name="question" required></label><button>Ask</button></form>
+      <form id="evidence-question"><label>Inference <select id="evidence-inference"><option value="auto">Local first, remote fallback</option><option value="local">Local only</option><option value="remote">Remote only</option></select></label><label>Ask about selection <input name="question" required></label><button>Ask</button></form>
       <div id="evidence-answer"></div><div id="evidence-detail"></div>
     </section>
     <section id="knowledge">
       <h2>Knowledge navigator</h2>
-      <label>Account <select id="knowledgeAccount"></select></label>
+      <label>Source workspace <select id="knowledgeAccount"></select></label>
       <button id="loadGraph">Explore</button>
       <p id="graphStatus" role="status"></p>
       <div id="graphTools" hidden>
@@ -193,6 +215,7 @@
       gpuBusy=true; gpuSwitch.disabled=true;
       try {
         gpuState=await api('local-inference',change ? {generation:gpuState.generation,enabled:gpuSwitch.checked} : undefined);
+        if(!remoteSwitch.disabled)remoteSwitch.checked=(await api('remote-inference')).enabled;
         gpuPanel.hidden=false; gpuSwitch.checked=gpuState.enabled;
         document.querySelector('#gpu-state').textContent=[gpuState.status,gpuState.gpu,gpuState.model,
           gpuState.seen && `Last observation: ${gpuState.owned_mib} MiB Cortex, ${gpuState.other_mib} MiB other, ${gpuState.active} active · ${new Date(gpuState.seen).toLocaleTimeString()}`].filter(Boolean).join(' · ');
@@ -204,12 +227,19 @@
         document.querySelector('#gpu-state').textContent=e.message;
       } finally {gpuBusy=false;}
     }
+    const remoteSwitch=document.querySelector('#remote-inference');
+    remoteSwitch.onchange=async()=>{
+      remoteSwitch.disabled=true;
+      try{remoteSwitch.checked=(await api('remote-inference',{enabled:remoteSwitch.checked})).enabled}
+      catch(e){remoteSwitch.checked=!remoteSwitch.checked;msg.textContent=e.message}
+      finally{remoteSwitch.disabled=false}
+    };
     gpuSwitch.onchange=()=>refreshGpu(true);
     setInterval(()=>refreshGpu(),3000);
     let requestNumber=0;
     document.querySelector("#close-reader").onclick=()=>reader.close();
     reader.onclose=()=>{requestNumber++; messages.replaceChildren();};
-    async function readChat(chat,turn) {
+    async function readChat(chat,turn,original=false) {
       const request=++requestNumber;
       document.querySelector("#chat-heading").textContent=chat.title;
       const count=document.querySelector("#count");
@@ -217,10 +247,14 @@
       messages.replaceChildren();
       if(!reader.open)reader.showModal(); reader.scrollTop=0;
       try {
-        const data=await api("conversation",{account:chat.account,id:chat.id});
+        const data=await api("conversation",{account:chat.account,id:chat.id,original});
         if(request!==requestNumber)return;
         document.querySelector("#chat-heading").textContent=data.title;
-        count.textContent=data.count+" "+(data.count===1?"message":"messages");
+        count.textContent=(data.fixture?"Generated acceptance fixture · ":"")+data.count+" "+(data.count===1?"message":"messages");
+        if(data.archive){
+          count.textContent=(original?data.count+' source messages':data.count+' retained passages of '+data.archive.messages+' source messages')+(data.archive.capture==='frozen excerpt'?' · frozen excerpt':'');
+          const toggle=el('button',original?'Show retained passages':'Open original conversation');toggle.onclick=()=>readChat(chat,turn,!original);count.append(' ',toggle);
+        }
         const fragment=document.createDocumentFragment();
         if(data.count){
           const outline=el("details"), points=el("ol");
@@ -240,10 +274,15 @@
           const block=el("section");
           block.id="chat-message-"+index;
           if(turn && item.turn===turn){block.dataset.citation="true";block.tabIndex=-1;block.style.borderLeft="4px solid #26744e";}
-          block.append(el("strong",item.role==="user"?"User":"Assistant"),el("p",item.body));
+          const prose=el("p",item.body),ref=new URLSearchParams(location.hash.slice(1));
+          const delta=original?(item.offset??NaN):0;
+          const start=Number(ref.get('start'))+delta,end=Number(ref.get('end'))+delta;
+          if(item.turn===turn && ref.has('start') && Number.isInteger(start)&&Number.isInteger(end)&&start>=0&&end>start&&end<=item.body.length)
+            prose.replaceChildren(item.body.slice(0,start),el('mark',item.body.slice(start,end)),item.body.slice(end));
+          block.append(el("strong",item.role==="user"?"User":"Assistant"),prose);
           fragment.append(block);
         }
-        messages.replaceChildren(data.count?fragment:el("p","No messages have been imported."));
+        messages.replaceChildren(data.count?fragment:el("p","No retained messages."));
         if(turn){
           const cited=messages.querySelector('[data-citation="true"]');
           if(cited){cited.focus({preventScroll:true});cited.scrollIntoView({block:"center"});}
@@ -282,7 +321,9 @@
       if ((!token && !openUi) || busy) return;
       busy = true;
       try {
-        const data = await api("catalog");
+        const [data,databases]=await Promise.all([api("catalog"),api("databases")]);
+        updateDatabasePicker(databases.runs);
+        updateRunReview(data,databases.runs);
         const scopes=[...data.projects,...data.chats,...data.documentScopes];
         const accounts=[...new Set([...scopes,...data.feeds].map(r=>r.account))].sort();
         function options(select,values,preferred){
@@ -290,6 +331,8 @@
             select.replaceChildren(...values.map(v=>new Option(v,v)));
           if(values.includes(preferred))select.value=preferred;
         }
+        const inspectorAccount=document.querySelector("#inspector-account");
+        options(inspectorAccount,accounts,inspectorAccount.value);
         options(knowledgeAccount,accounts,knowledgeAccount.value);
         for(const f of document.querySelectorAll('#evidence-search,#analysis-review form')){
           const a=f.elements.account,p=f.elements.project;
@@ -395,15 +438,7 @@
         busy = false;
       }
     }
-    const form = document.querySelector("form");
-    const openUi = form.dataset.openUi === "true";
-    if (openUi) { form.remove(); refresh(); refreshGpu(); }
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      token = e.target.querySelector("input").value;
-      e.target.querySelector("input").value = "";
-      refresh();refreshGpu();openCitation();document.dispatchEvent(new Event('cortex-connected'));
-    };
+    const openUi=true;refresh();refreshGpu();
     function openCitation(){
       const ref=new URLSearchParams(location.hash.slice(1));
       if(ref.has("chat") && ref.has("turn") && (openUi||token))
@@ -431,4 +466,5 @@
   </script>
   <script src="/navigator.js"></script>
   <script src="/evidence-ui.js"></script>
+  <script src="/review-tabs.js"></script>
 </html>

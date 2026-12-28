@@ -35,11 +35,12 @@ async function api(path, body) {
   const r = await fetch(new URL("/api/" + path, url), {
     method: body ? "POST" : "GET",
     headers: {
+      ...(conf.database && {"x-cortex-database":conf.database}),
       Authorization: "Bearer " + process.env.WORKER_TOKEN,
       "Content-Type": "application/json",
     },
     body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(35000),
+    signal: AbortSignal.timeout(path==='import'?180000:35000),
   });
   if (!r.ok) {
     const detail=r.status===503 && path==='import' ? (await r.json().catch(()=>({}))).error : null;
@@ -129,6 +130,7 @@ async function upload(chat,account,revision,feed,policy){
   const manifest=new Map((policy.manifest??[]).map(r=>[r.turn,r]));
   for(const [position,message] of chat.turns.entries()){
     const {attachments,...fields}=message,turn={...fields,position};
+    if(message.role==='assistant' && attachments?.length)turn.hasOutputs=true;
     const id=JSON.stringify(message.id),saved=manifest.get(message.id);
     const signature=hash(JSON.stringify(turn));
     if(saved && !policy.replay_pending && saved.hash===hash(turn.text) && saved.role===turn.role && saved.position===position &&
@@ -142,7 +144,7 @@ async function upload(chat,account,revision,feed,policy){
       if(predecessor)turn.previousHash=predecessor;
       const n=Buffer.byteLength(JSON.stringify(turn));
       if(n>1900000)throw Error("Turn exceeds upload limit");
-      if(batch.length>=400||bytes+n>1900000)await flush(false);
+      if(batch.length>=12||bytes+n>1900000)await flush(false);
       batch.push({key:id,turn,signature,body});bytes+=n;
     }else skipped++;
     if(attachments?.length)pendingFiles.push({id,message,attachments});
@@ -232,7 +234,7 @@ async function cycle() {
           const receipt=await upload(chat,feed.account,policy.revision,feed,policy);
           uploadedTurns+=receipt.uploaded;skippedTurns+=receipt.skipped;
           if(receipt.pending)pendingPaths.add(attachmentSource.source);
-        }catch(error){if(error.analysisPending)await spoolChat(feed,chat);throw error;}
+        }catch(error){if(!error.analysisPending)throw error;await spoolChat(feed,chat);pendingPaths.add(attachmentSource.source);errors++;}
       }
     } catch (e) {
       errors++;

@@ -1,0 +1,80 @@
+import {createHash} from 'node:crypto';
+import {graph} from './knowledge.mjs';
+
+export async function acceptanceSnapshot(pool,account,policyQuery) {
+  const db=await pool.connect();
+
+  try {
+    await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const {nodes,links,files}=await graph(db,account);
+    const records=new Map();
+    function add(id,label,location,metadata={}) {
+      records.set(id,{id,label,location,metadata});
+    }
+    function edge(subject,predicate,object,status='Stored reference') {
+      if(!links.some(e=>e.subject===subject && e.predicate===predicate && e.object===object))links.push({subject,predicate,object,status});
+    }
+    for(const [id,label] of Object.entries(nodes)) add(id,label,id.startsWith('artifact:')?'artifact_knowledge':files[id]?'chat_files / attachment_blobs':'Cortex knowledge graph',files[id]||{});
+    const rows=async sql=>(await db.query(sql,[account])).rows;
+    const eligible=async sql=>rows(sql+" AND id IN(SELECT id FROM ("+policyQuery+") policy WHERE account=$1 AND effective='include')");
+    for(const r of await eligible("SELECT id,title,project,feed_kind,imported,points,to_jsonb(chats)->'source_archive' AS archive FROM chats LEFT JOIN chat_research_digests USING(account,id) WHERE account=$1"))
+      add('chat:'+r.id,r.title,'chats / chat_research_digests',r);
+    for(const r of await eligible('SELECT id,turn,decision FROM import_decisions WHERE account=$1')){
+      const record=records.get('chat:'+r.id);
+      if(record)(record.metadata.classifications??=[]).push({turn:r.turn,...r.decision});
+    }
+    const turns=await eligible('SELECT id,turn,role,body FROM turns WHERE account=$1');
+    const byTurn=new Map(turns.map(r=>[JSON.stringify([r.id,r.turn]),r]));
+    const grouped=new Set();
+    for(const r of await eligible("SELECT id,to_jsonb(d)->'knowledge_groups' AS groups FROM chat_research_digests d WHERE account=$1")){
+      if(!Array.isArray(r.groups))continue;
+      grouped.add(r.id);
+      for(const g of r.groups){
+        const citations=g.citations.map(c=>({...c,chat:r.id,excerpt:byTurn.get(JSON.stringify([r.id,c.turn]))?.body.slice(c.start,c.end)}));
+        if(!citations.length || citations.some(c=>!c.excerpt || (c.spanHash && c.spanHash!==createHash('sha256').update(JSON.stringify(c.excerpt)).digest('hex'))))continue;
+        const id='knowledge:'+JSON.stringify([r.id,citations[0].turn,citations[0].start,...(g.method?[g.category,g.label]:[])]);
+        add(id,g.label,'Grouped chat knowledge',{category:g.category,method:g.method,citations});
+        edge('chat:'+r.id,'contains',id);
+      }
+    }
+    for(const r of turns) {
+      if(grouped.has(r.id))continue;
+      const id='turn:'+JSON.stringify([r.id,r.turn]);
+      add(id,r.turn+' · '+r.role,'turns',r);
+      edge('chat:'+r.id,'contains',id);
+    }
+    for(const r of await eligible('SELECT id,turn,reason FROM research_import_skips WHERE account=$1')) {
+      const id='skip:'+JSON.stringify([r.id,r.turn]);
+      add(id,r.reason,'research_import_skips',r);
+      edge('chat:'+r.id,'skipped',id);
+    }
+    const hasDrive=(await db.query("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='documents'::regclass AND attname='drive' AND NOT attisdropped) AS ok")).rows[0].ok;
+    for(const r of await rows(`SELECT d.id,title,url,kind,CASE WHEN kind='google-drive' THEN '[]'::jsonb ELSE pages END AS pages,${hasDrive?'d.drive':'NULL::jsonb'} AS drive,original_sha256,k.bucket,k.id AS object_id FROM documents d LEFT JOIN attachment_blobs b ON (b.account,b.sha256)=(d.account,d.original_sha256) LEFT JOIN file_objects k ON k.id=b.object_id WHERE d.account=$1`)) {
+      const {pages,...meta}=r;
+      add('doc:'+r.id,r.title,'documents',meta);
+      if(r.drive?.parent)edge('doc:'+r.drive.parent,'contains','doc:'+r.id);
+      pages.forEach((text,i)=>{
+        const id='page:'+r.id+':'+(i+1);
+        add(id,r.title+' · page '+(i+1),'documents.pages',{page:i+1,text});
+        edge('doc:'+r.id,'contains',id);
+      });
+    }
+    const key=(p,s,id)=>JSON.stringify([p,s,id]);
+    for(const {project} of await rows('SELECT project FROM projects WHERE account=$1 ORDER BY project')) {
+      add('project:'+project,project,'projects',{project});
+      await db.query("SELECT set_config('cortex.account',$1,true),set_config('cortex.project',$2,true)",[account,project]);
+      const {rows:versions}=await db.query('SELECT r.source,r.native_id,v.version,v.payload,v.content_hash FROM source_records r JOIN source_versions v ON v.version=r.current_version WHERE r.account=$1 AND r.project=$2 AND r.visible',[account,project]);
+      for(const r of versions) {
+        const id=key(project,r.source,r.native_id);
+        add(id,r.payload.title,'source_records / source_versions',{project,...r});
+        edge('project:'+project,'contains',id);
+        const run=r.payload.run_reference || r.payload.run;
+        if(run && versions.some(v=>v.source==='mlflow-runs' && v.native_id===run))
+          edge(id,'references',key(project,'mlflow-runs',run));
+      }
+    }
+    await db.query('COMMIT');
+    return {records:[...records.values()],links};
+  } catch(error) {await db.query('ROLLBACK');throw error;}
+  finally {db.release();}
+}

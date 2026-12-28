@@ -1,3 +1,4 @@
+import {groupChat} from './group-chat.mjs';
 const subjects = [
   ["Findings", /\b(?:replicat(?:ed|ion)|observed|outperform\w*|found that|showed that|failed to generalize|no significant|accuracy|transfer rate|confidence interval|effect size)\b/i],
   ["Methods", /\b(?:control group|baseline|disjoint|held[- ]out|evaluation split|randomi[sz]\w*|sample size|measure[ds]?|protocol|ablation|unseen donors?)\b/i],
@@ -16,6 +17,7 @@ export function skipReason(body) {
   if(uiOps.test(body)&&debug.test(body))return "UI troubleshooting";
   return null;
 }
+export function knowledgeGroup(text){return subjects.find(([,pattern])=>pattern.test(text))?.[0];}
 export function digest(turns) {
   const groups=new Map(subjects.map(([name])=>[name,[]]));
   const seen=new Set();
@@ -25,7 +27,7 @@ export function digest(turns) {
     for(const part of prose.split(/(?<=[.!?])\s+|\n+/)){
       const text=part.trim().replace(/^[-*#>]+\s*/,"");
       if(text.length<16||seen.has(text))continue;
-      const group=subjects.find(([,pattern])=>pattern.test(text))?.[0];
+      const group=knowledgeGroup(text);
       if(!group)continue;
       seen.add(text);
       const score=(t.role==="assistant"?2:0)+(/\d/.test(text)?2:0)+(scientific.test(text)?1:0);
@@ -37,7 +39,7 @@ export function digest(turns) {
     return points.sort((a,b)=>b.score-a.score||b.index-a.index).filter(p=>!picked.has(p.turn)&&picked.add(p.turn)).slice(0,2).map(({group,turn,text})=>({group,turn,text}));
   });
 }
-export async function refreshDigest(db,account,id){
+export async function refreshDigest(db,account,id,model=false){
   const {rows}=await db.query("SELECT turn,role,body FROM turns WHERE account=$1 AND id=$2 ORDER BY position NULLS LAST,source_time NULLS LAST,turn",[account,id]);
-  await db.query("INSERT INTO chat_research_digests VALUES($1,$2,$3::jsonb) ON CONFLICT(account,id) DO UPDATE SET points=excluded.points",[account,id,JSON.stringify(digest(rows))]);
+  await db.query("INSERT INTO chat_research_digests(account,id,points,knowledge_groups) VALUES($1,$2,$3::jsonb,$4::jsonb) ON CONFLICT(account,id) DO UPDATE SET points=excluded.points,knowledge_groups=CASE WHEN $5 THEN chat_research_digests.knowledge_groups ELSE excluded.knowledge_groups END,grouping_key=CASE WHEN $5 THEN chat_research_digests.grouping_key END",[account,id,JSON.stringify(digest(rows)),model?null:JSON.stringify(groupChat(rows)),model]);
 }

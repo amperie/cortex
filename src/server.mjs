@@ -1,21 +1,27 @@
 import { digest,refreshDigest,skipReason } from "./research.mjs";
 import http from "node:http";
+import {open} from "node:fs/promises";
 import {log} from './logging.mjs';
 import {gpuStatus,setGpu} from "./gpu-control.mjs";
 import {evidenceRequest,investigateNext} from "./evidence.mjs";
 import {explainSelection} from "./evidence-model.mjs";
+import {groupImportedChat} from './durable-groups.mjs';
+import {deleteIngest} from './delete-ingest.mjs';
 import {classifyBatch} from "./selective-import.mjs";
 import {validate as validateLlmConfig} from "./llm-config.mjs";
-import { readFile } from "node:fs/promises";
+import { readFile,writeFile } from "node:fs/promises";
 import { createHash,timingSafeEqual } from "node:crypto";
 import {importDocument} from "./document-import.mjs";
 import {inventory,importControl} from "./import-inventory.mjs";
 import pg from "pg";
+import {databaseUrl,ingestName,canBrowse} from "./ingest-databases.mjs";
 import { recall, reconcile } from "./hindsight.mjs";
 import { zipSync } from "fflate";
 import { reserve,storeOriginal,readOriginal,collectOrphans } from "./file-store.mjs";
 import { migrate } from "./migrate.mjs";
 import { graph, editLink } from "./knowledge.mjs";
+import {artifactFormat,extractArtifact} from './artifact-knowledge.mjs';
+import {acceptanceSnapshot} from './acceptance.mjs';
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
 if (!DATABASE_URL || !ADMIN_TOKEN || !WORKERS)
@@ -29,17 +35,23 @@ if (
   throw Error("Use distinct secrets of at least 24 characters");
 const llmConfig=process.env.CORTEX_LLM_CONFIG && validateLlmConfig(JSON.parse(await readFile(process.env.CORTEX_LLM_CONFIG,"utf8")));
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
+const controlPool=pool;
+const runProfiles=process.env.CORTEX_RUN_PROFILES?JSON.parse(await readFile(process.env.CORTEX_RUN_PROFILES,"utf8")):[];
 const analysisProfiles=process.env.CORTEX_ANALYSIS_PROFILES?JSON.parse(await readFile(process.env.CORTEX_ANALYSIS_PROFILES,'utf8')):[];
 await migrate(pool);
-let investigationRunning=false;
-async function runInvestigations(){
-  if(investigationRunning)return;
-  investigationRunning=true;
+const investigations=new Set();
+async function runInvestigations(database){
+  const key=database||'live';
+  if(investigations.has(key))return;
+  investigations.add(key);
+  const target=database?new pg.Pool({connectionString:databaseUrl(DATABASE_URL,database),max:4}):pool;
+  const profiles=database?runProfiles:analysisProfiles;
   const explain=llmConfig && process.env.CORTEX_EVIDENCE_SYNTHESIS==='1'
-    ? (job,result)=>explainSelection(pool,llmConfig,job,result,process.env.CORTEX_LEASED_CHAT_URL) : undefined;
-  try {while(await investigateNext(pool,explain)) {}}
+    ? (job,result)=>explainSelection(target,llmConfig,job,result,process.env.CORTEX_LEASED_CHAT_URL,controlPool,
+      profiles.find(p=>p.account===job.account && p.project===job.project)) : undefined;
+  try {while(await investigateNext(target,explain)) {}}
   catch {log.warn('investigation.retry_pending');}
-  finally {investigationRunning=false;}
+  finally {investigations.delete(key);if(database)await target.end();}
 }
 setInterval(runInvestigations,15000).unref();
 if(llmConfig) await pool.query("INSERT INTO llm_gpu_control(gpu_uuid) VALUES($1) ON CONFLICT DO NOTHING",[llmConfig.gpu]);
@@ -79,7 +91,7 @@ const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS 
  WHEN c.choice='include' OR p.choice='include' THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
-const apiRoutes=new Set(('watch health policy local-inference catalog inventory import-control graph link document passage original recall conversation '+
+const apiRoutes=new Set(('watch health policy local-inference remote-inference databases replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
   'analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
   'evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
@@ -102,9 +114,14 @@ http
       });
       res.end(JSON.stringify(data));
     };
-    let db;
+    let db, scopedPool, bank, pool=controlPool, profiles=analysisProfiles;
     try {
-      const path = req.url;
+      const url=new URL(req.url,"http://localhost");
+      const path=["/","/imports"].includes(url.pathname)?url.pathname:req.url;
+      if(req.method==='GET' && ['/inspector.js','/database-picker.js','/review-tabs.js','/document-rank.mjs'].includes(path)){
+        res.writeHead(200,{'Content-Type':'text/javascript'});
+        return res.end(await readFile(new URL('.'+path,import.meta.url)));
+      }
       if(req.method==='GET' && path==='/imports'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
         return res.end(inventoryPage);
@@ -132,22 +149,49 @@ http
       }
       const auth = req.headers.authorization || "";
       const openBrowser = openUi && !auth && req.headers.host === openUi.host && (
-        (req.method === "GET" && ["/api/catalog","/api/local-inference"].includes(path) &&
+        (req.method === "GET" && ["/api/catalog","/api/local-inference","/api/remote-inference","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
          (!req.headers.origin || req.headers.origin===openUi.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
         (req.method === "POST" && (path.startsWith("/api/evidence/") ||
-         ["/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference",
-          "/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === openUi.origin &&
+         ["/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference",
+          "/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === openUi.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
       const admin = openBrowser || eq(auth, "Bearer " + ADMIN_TOKEN);
-      const device = Object.entries(devices).find(([, d]) =>
+      let device = Object.entries(devices).find(([, d]) =>
         eq(auth, "Bearer " + d.token),
       );
+      const selected=req.headers['x-cortex-database'];
+      if(selected && !['/api/databases','/api/delete-ingest','/api/replay','/api/replay-status','/api/local-inference','/api/remote-inference'].includes(path)){
+        if(!ingestName.test(selected) || (!admin && !auth.startsWith('Bearer ')))fail(403);
+        const {rows:[run]}=await controlPool.query('SELECT account,status,writer_hash FROM ingest_runs WHERE name=$1',[selected]);
+        if(!run || run.status==='deleting')fail(404);
+        const secret=req.headers['x-cortex-run-key']||auth.slice(7);
+        const writer=run.status==='loading' && run.writer_hash && eq(createHash('sha256').update(secret).digest('hex'),run.writer_hash);
+        if(!writer && !admin)fail(403);
+        const conversation=req.method==='POST' && ['/api/evidence/select','/api/evidence/ask'].includes(route);
+        if(!writer && !conversation && !canBrowse(req.method,route))fail(403);
+        if(writer && !admin)device=['ingest-worker',{accounts:[run.account]}];
+        const opts={connectionString:databaseUrl(DATABASE_URL,selected),max:4};
+        if(!writer && !conversation)opts.options='-c default_transaction_read_only=on';
+        pool=scopedPool=new pg.Pool(opts);
+        bank=selected;profiles=runProfiles;
+      }
       if (!admin && !device) fail(401);
+      if(req.method==='GET' && path==='/api/databases' && admin){
+        const {rows}=await controlPool.query('SELECT name,release,status,started,finished,corpus_hash FROM ingest_runs ORDER BY started DESC');
+        return send(200,{runs:rows});
+      }
+      const replayDir=process.env.CORTEX_REPLAY_CONTROL;
+      if(req.method==='GET' && path==='/api/replay-status' && admin){
+        if(!replayDir)return send(200,{phase:'Unavailable'});
+        try{return send(200,JSON.parse(await readFile(replayDir+'/status.json','utf8')));}
+        catch(e){if(e.code==='ENOENT')return send(200,{phase:'Ready'});throw e;}
+      }
       if(req.method==='GET' && path.split('?')[0]==='/api/inventory'){
-        if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
+        if(!admin)fail(403);
         return send(200,await inventory(pool,new URL(path,'http://localhost').searchParams,query));
       }
+      if(path==="/api/remote-inference" && req.method==="GET" && admin)return send(200,(await controlPool.query("SELECT enabled FROM llm_remote_setting WHERE singleton")).rows[0]);
       if(path==="/api/local-inference"){
         if(!admin) fail(403);
         if(!llmConfig) fail(404);
@@ -192,7 +236,7 @@ http
         });
       }
       if (req.method !== "POST") fail(404);
-      const knowledge = ["/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path);
+      const knowledge = ["/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path);
       if (knowledge && !admin && !(path === "/api/document" && device?.[1].documentImport === true)) fail(403);
       let size = 0,
         parts = [];
@@ -207,10 +251,24 @@ http
       } catch {
         fail(400);
       }
+      if(path==="/api/remote-inference"){
+        if(!admin)fail(403);
+        if(typeof b?.enabled!=='boolean')fail(400);
+        return send(200,(await controlPool.query("UPDATE llm_remote_setting SET enabled=$1 WHERE singleton RETURNING enabled",[b.enabled])).rows[0]);
+      }
       if(path==="/api/local-inference" && b) return send(200,await setGpu(pool,llmConfig,b));
       if (!b || !str(b.account)) fail(400);
+      if(path==='/api/delete-ingest' && req.method==='POST' && admin)return send(200,await deleteIngest(controlPool,DATABASE_URL,b));
+      if(path==='/api/replay' && req.method==='POST'){
+        if(!admin)fail(403);
+        if(!replayDir || b.confirm!=='CREATE INGEST')fail(400);
+        try{await writeFile(replayDir+'/request','replay\n',{flag:'wx',mode:0o600});}
+        catch(e){if(e.code==='EEXIST')fail(409);throw e;}
+        return send(202,{phase:'Queued'});
+      }
+      if(path==='/api/inspect' && admin)return send(200,await acceptanceSnapshot(pool,b.account,query));
       if(path==='/api/import-control'){
-        if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
+        if(!admin)fail(403);
         if(['pdf','website'].includes(b.kind) && b.action==='replay' && str(b.id))
           return send(200,await importDocument(pool,{account:b.account},b.id));
         const receipt=await importControl(pool,b,query);
@@ -221,6 +279,7 @@ http
         if(!admin)fail(403);
         if(!str(b.project))fail(400);
         if(b.action){
+          if(selected)fail(403);
           if(!['keep','skip'].includes(b.action)||!str(b.id)||!str(b.turn)||!str(b.jobKey,64))fail(400);
           const decision=b.action==='keep'?{decision:'retain',reason:'operator'}:{decision:'skip',reason:'operator'};
           const {rowCount}=await pool.query(`UPDATE import_decisions d SET decision=$6 FROM (${query}) q
@@ -240,8 +299,8 @@ http
       if(path.startsWith('/api/evidence/')){
         if(!admin) fail(403);
         const operation=path.slice('/api/evidence/'.length);
-        const result=await evidenceRequest(pool,operation,b);
-        if(operation==='ask') void runInvestigations();
+        const result=await evidenceRequest(pool,operation,b,bank);
+        if(operation==='ask'||(operation==='result' && ['queued','synthesizing'].includes(result.state))) void runInvestigations(bank);
         return send(operation==='ask'?202:200,result);
       }
       if (!admin && !device[1].accounts.includes(b.account)) fail(403);
@@ -252,6 +311,14 @@ http
           LEFT JOIN file_objects k ON k.id=o.object_id WHERE d.account=$1 AND d.id=$2` :
           select+`FROM chat_files f JOIN attachment_blobs o USING(account,sha256) JOIN (${query}) c USING(account,id)
           LEFT JOIN file_objects k ON k.id=o.object_id WHERE f.account=$1 AND f.file_key=$2 AND c.effective='include'`,[b.account,b.documentId || b.fileKey]);
+        if(!rows.length && b.documentId){
+          const d=(await pool.query("SELECT to_jsonb(d)->'drive'->>'sha256' AS sha FROM documents d WHERE account=$1 AND id=$2",[b.account,b.documentId])).rows[0];
+          if(/^[a-f0-9]{64}$/.test(d?.sha)){
+            const file=await open('/var/lib/cortex-drive/blobs/'+d.sha);
+            res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+            const stream=file.createReadStream();res.on('close',()=>stream.destroy());stream.on('error',()=>res.destroy());stream.pipe(res);return;
+          }
+        }
         if(!rows.length) fail(404);
         const original=await readOriginal(rows[0]);
         res.writeHead(200,{"Content-Type":"application/octet-stream","Content-Disposition":"attachment","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
@@ -266,26 +333,50 @@ http
       if (path === "/api/recall") {
         if (!admin || b.account !== "codex-w11") fail(403);
         if (!str(b.query,1000)) fail(400);
-        try { return send(200,{hits:await recall(pool,b.query.trim())}); }
+        try { return send(200,{hits:await recall(pool,b.query.trim(),bank)}); }
         catch {return send(503,{error:"Hindsight search unavailable"});}
       }
       if (path === "/api/conversation") {
         if (!admin) fail(403);
         if (!str(b.id)) fail(400);
         const {rows} = await pool.query(
-          `SELECT c.title,t.turn,t.role,t.body FROM chats c
+          `SELECT c.title,to_jsonb(c)->'source_archive' AS archive,t.turn,t.role,t.body FROM chats c
            LEFT JOIN turns t USING(account,id)
            WHERE c.account=$1 AND c.id=$2 AND NOT c.erased
            ORDER BY t.position NULLS LAST,t.source_time NULLS LAST,t.turn`,
           [b.account,b.id]);
         if (!rows.length) fail(404);
         const messages=rows.filter(r=>r.turn!==null).map(({turn,role,body})=>({turn,role,body}));
+        const archive=rows[0].archive;
+        if(b.original===true){
+          if(!archive || !/^[0-9a-f]{64}$/.test(archive.sha256))fail(404);
+          if(!(await pool.query("SELECT 1 FROM ("+query+") q WHERE account=$1 AND id=$2 AND effective='include'",[b.account,b.id])).rowCount)fail(403);
+          const bytes=await readFile('/var/lib/cortex-chats/'+archive.sha256);
+          if(createHash('sha256').update(bytes).digest('hex')!==archive.sha256)throw Error('Source archive changed');
+          const retained=new Map(messages.map(t=>[t.turn,t.body])),offsets=new Map();
+          const decisions=await pool.query("SELECT turn,decision FROM import_decisions WHERE account=$1 AND id=$2 AND decision->>'decision'='retain'",[b.account,b.id]);
+          for(const {turn,decision} of decisions.rows)if(Number.isSafeInteger(decision.start)){
+            const known=offsets.get(turn)||new Set();known.add(decision.start);offsets.set(turn,known);
+          }
+          const original=bytes.toString('utf8').trimEnd().split(/\r?\n/).slice(1).map(line=>{
+            const item=JSON.parse(line).payload.item;
+            const body=item.content.map(c=>c.text).join('\n'),excerpt=retained.get(item.id);
+            let offset=null;
+            if(excerpt){
+              const known=[...(offsets.get(item.id)||[])].filter(i=>body.startsWith(excerpt,i));
+              if(known.length===1)offset=known[0];
+              else if(body.includes(excerpt)&&body.indexOf(excerpt)===body.lastIndexOf(excerpt))offset=body.indexOf(excerpt);
+            }
+            return {turn:item.id,role:item.type==='UserMessage'?'user':'assistant',body,offset};
+          });
+          return send(200,{title:rows[0].title,messages:original,count:original.length,original:true,archive});
+        }
         const saved=await pool.query("SELECT points FROM chat_research_digests WHERE account=$1 AND id=$2",[b.account,b.id]);
-        return send(200,{title:rows[0].title,messages,count:messages.length,summary:saved.rows[0]?.points ?? digest(messages)});
+        return send(200,{fixture:Boolean(selected && ["canopy-review","transit-review","estuary-review"].includes(b.id)),title:rows[0].title,archive,messages,count:messages.length,summary:saved.rows[0]?.points ?? digest(messages)});
       }
       if(path==="/api/document")return send(200,await importDocument(pool,b));
       const decisions=path==='/api/import' && device && Array.isArray(b.turns) && b.turns.length<=500 ?
-        await classifyBatch(pool,llmConfig,analysisProfiles,b,query) : null;
+        await classifyBatch(pool,llmConfig,profiles,b,query,controlPool,bank) : null;
       db = await pool.connect();
       const objectId=(path==="/api/attachment" && device && b.status==="stored") ? await reserve(db) : null;
       await db.query(path === "/api/graph" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
@@ -298,6 +389,7 @@ http
       const rev = (
         await db.query("SELECT revision FROM state WHERE id=1 FOR UPDATE")
       ).rows[0].revision;
+      let groupProfile;
       let result = { revision: rev };
       if(path==="/api/attachment" && device) {
         if(b.revision!==rev) fail(409);
@@ -319,6 +411,12 @@ http
           sha256=coalesce(chat_files.sha256,excluded.sha256),size_bytes=coalesce(chat_files.size_bytes,excluded.size_bytes)
           RETURNING status,sha256`,[b.account,b.id,b.turn,b.ref,b.name,b.status,hash,length]);
         if(hash && stored.rows[0].sha256!==hash) await db.query("DELETE FROM attachment_blobs o WHERE account=$1 AND sha256=$2 AND NOT EXISTS(SELECT 1 FROM chat_files f WHERE f.account=o.account AND f.sha256=o.sha256) AND NOT EXISTS(SELECT 1 FROM documents d WHERE d.account=o.account AND d.original_sha256=o.sha256)",[b.account,hash]);
+        const format=artifactFormat(b.name);
+        if(format && hash && stored.rows[0].sha256===hash &&
+          !(await db.query('SELECT 1 FROM artifact_knowledge WHERE account=$1 AND sha256=$2 AND format=$3',[b.account,hash,format])).rowCount){
+          const points=extractArtifact(Buffer.from(b.base64,'base64'),format);
+          await db.query('INSERT INTO artifact_knowledge VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[b.account,hash,format,JSON.stringify(points)]);
+        }
         result={status:stored.rows[0].status};
       } else if (path === "/api/link") {
         await editLink(db,b);
@@ -399,7 +497,7 @@ http
         ).rows[0];
         if (row?.effective !== "include") fail(403);
         if (!Array.isArray(b.turns) || b.turns.length > 500) fail(400);
-        if(b.turns.length && row.import_mode==='research' && analysisProfiles.some(p=>p.account===b.account&&p.project===row.project)
+        if(b.turns.length && row.import_mode==='research' && profiles.some(p=>p.account===b.account&&p.project===row.project)
           && decisions?.project!==row.project) fail(409);
         if(decisions && decisions.project!==row.project)fail(409);
         const skipped=[];
@@ -413,8 +511,11 @@ http
           const originalText=t.text;
           if(row.import_mode==="research"){
             const d=decisions?.items.get(t.id);
+            if(d?.decision==='review'){skipped.push(t.id);continue;}
             const reason=d?(d.decision==='skip'?d.reason:null):skipReason(t.text);
-            if(reason){
+            if(reason && t.role==='assistant' && t.hasOutputs===true){
+              t.text='[Generated file]';
+            }else if(reason){
               const receipt=await db.query("INSERT INTO research_import_skips SELECT $1,$2,$3,$4 WHERE NOT EXISTS(SELECT FROM turns WHERE account=$1 AND id=$2 AND turn=$3) ON CONFLICT(account,id,turn) DO UPDATE SET reason=excluded.reason RETURNING turn",[b.account,b.id,t.id,reason]);
               if(receipt.rowCount) skipped.push(t.id);
               continue;
@@ -444,7 +545,10 @@ http
           );
         }
         result.skipped=skipped;
-        if(b.complete===true) await refreshDigest(db,b.account,b.id);
+        if(b.complete===true){
+          groupProfile=row.import_mode==='research' && profiles.find(p=>p.account===b.account&&p.project===row.project);
+          await refreshDigest(db,b.account,b.id,Boolean(groupProfile));
+        }
         if (b.complete === true)
           await db.query(
             "UPDATE chats SET imported=now(),replay_pending=false WHERE account=$1 AND id=$2",
@@ -479,6 +583,7 @@ http
           );
       } else fail(404);
       await db.query("COMMIT");
+      if(groupProfile){db.release();db=null;await groupImportedChat(pool,controlPool,llmConfig,groupProfile,b,query,bank)}
       if (["/api/rule","/api/import-mode"].includes(path)) for (const wake of waiters) wake();
       send(200, result);
     } catch (e) {
@@ -488,6 +593,7 @@ http
       });
     } finally {
       db?.release();
+      if(scopedPool)await scopedPool.end();
     }
   })
   .listen(Number(process.env.PORT || 8080), process.env.HOST || "127.0.0.1",()=>log.info('api.listening'));

@@ -31,6 +31,7 @@ export async function withJob(pool, job, profile, run) {
     let attempt = prior?.attempt ?? 0;
     return await run({
       defer,
+      async remoteEnabled(){return (await db.query("SELECT enabled FROM llm_remote_setting WHERE singleton")).rows[0]?.enabled===true;},
       async override() {
         const {rows} = await db.query('SELECT routes,revision FROM llm_route_overrides WHERE workspace=$1 AND task=$2 ORDER BY revision DESC LIMIT 1',[job.workspace,job.task]);
         return rows[0];

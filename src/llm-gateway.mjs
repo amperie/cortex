@@ -36,8 +36,9 @@ export function createGateway({pool, config, environment=process.env, localEndpo
       if (!routes.length || new Set(routes).size!==routes.length || routes.some(r=>!profile.routes.includes(r))
           || routes.some((r,i)=>i>0 && config.routes[r].provider==='local')) throw Error('Invalid task override');
       let attempts=0, reason='no eligible route';
-      for (const name of routes) {
-        if (attempts>=profile.maxAttempts || Date.now()>=deadline) break;
+      const queue=[...routes];let repair=false;
+      for (const [index,name] of queue.entries()) {
+        if (attempts>=profile.maxAttempts+Number(repair) || Date.now()>=deadline) break;
         const route=config.routes[name], local=route.provider==='local';
         const state=await readState(job);
         const lease=state.allocation?.lease;
@@ -45,6 +46,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
         const candidate=preview(config,task,{...state,remainingUsd:state.workspaceDailyUsd,
           credentials:Object.values(config.routes).map(r=>r.credential).filter(k=>k && environment[k])}).find(r=>r.name===name);
         if (!candidate.eligible) { reason=candidate.reason; continue; }
+        if(!local && !await ledger.remoteEnabled()){reason='remote inference disabled';continue;}
         const endpoint=local ? localEndpoint : cloud[route.provider];
         if (!endpoint) { reason='runtime unavailable'; continue; }
         const circuitKey=route.provider+'/'+route.model;
@@ -65,13 +67,13 @@ export function createGateway({pool, config, environment=process.env, localEndpo
           remainingUsd:latest.workspaceDailyUsd,credentials:[route.credential]}).find(r=>r.name===name).eligible;
         let value, usage;
         try {
-          if (!stillAllowed || (local && (!lease || lease!==latest.allocation.lease))) throw Error('admission changed');
+          if (!stillAllowed || (!local && !await ledger.remoteEnabled()) || (local && (!lease || lease!==latest.allocation.lease))) throw Error('admission changed');
           // The runtime validates the live lease on admission and drains admitted work on Off.
           const remaining=Math.min(deadline-Date.now(),attemptTimeoutMs);
           if (remaining<=0) throw Error('deadline exceeded');
           const anthropic=route.provider==='anthropic';
           const headers={'content-type':'application/json'};
-          const body={model:route.model,messages:[{role:'user',content:prompt}],max_tokens:profile.maxOutputTokens,stream:false};
+          const body={model:route.model,messages:[{role:'user',content:repair&&local?'The previous response failed schema validation. Follow the requested JSON format exactly.\n'+prompt:prompt}],max_tokens:profile.maxOutputTokens,stream:false};
           if (local) {
             // The dedicated runtime must validate this lease without loading a model.
             if (!latest.allocation.lease) throw Error('admission changed');
@@ -91,15 +93,17 @@ export function createGateway({pool, config, environment=process.env, localEndpo
             await res.body?.cancel();
             throw Error('provider HTTP '+res.status);
           }
-          const data=await res.json();
-          const content=anthropic ? data.content?.filter(x=>x.type==='text').map(x=>x.text).join('') : data.choices?.[0]?.message?.content;
+          let data;
+          try{data=await res.json();}catch{throw Error("invalid output");}
+          const content=anthropic ? data?.content?.filter(x=>x.type==='text').map(x=>x.text).join('') : data?.choices?.[0]?.message?.content;
           // Some instruction models wrap an otherwise exact JSON document in one Markdown fence.
           const fenced=typeof content==='string' && /^\s*```json\s*\n([\s\S]*?)\n```\s*$/i.exec(content);
-          value=JSON.parse(fenced ? fenced[1] : content);
+          try{value=JSON.parse(fenced ? fenced[1] : content);}catch{throw Error('invalid output');}
           if (!await accept(value)) throw Error('invalid output');
           usage=Object.fromEntries(Object.entries(data.usage??{}).filter(([k,v])=>['input_tokens','output_tokens','prompt_tokens','completion_tokens','total_tokens'].includes(k) && Number.isSafeInteger(v) && v>=0));
         } catch (error) {
           reason=/^(provider HTTP \d{3}|invalid output|admission changed|deadline exceeded)$/.test(error.message) ? error.message : 'provider or output failure';
+          if(local && !repair && reason==='invalid output'){repair=true;queue.splice(index+1,0,name);}
           await ledger.finish('failed',reason,null);
           log.warn('gateway.attempt_failed',{task,provider:route.provider,attempt:attempts,reason});
           continue;

@@ -1,19 +1,16 @@
 const $ = id => document.getElementById(id);
 (async()=>{
   const settings=await chrome.storage.local.get(["server","account"]);
-  const session=await chrome.storage.session.get(["credential","credentialOrigin"]);
-  if(session.credentialOrigin!==settings.server) delete session.credential;
-  delete session.credentialOrigin;
-  for(const [key,value] of Object.entries({...settings,...session})) $(key).value=value;
+  for(const [key,value] of Object.entries(settings)) $(key).value=value;
+  await chrome.storage.session.remove(['credential','credentialOrigin']);
 })();
-$("server").oninput=()=>{ $("credential").value=""; };
 $("capture").onclick=async()=>{
   const button=$("capture"); button.disabled=true;
   try {
-    const server=new URL($("server").value).origin, account=$("account").value.trim(), credential=$("credential").value;
+    const server=new URL($("server").value).origin, account=$("account").value.trim();
     const u=new URL(server);
     if(u.protocol!=="https:" && !(u.protocol==="http:" && ["localhost","127.0.0.1"].includes(u.hostname))) throw Error("Use HTTPS or localhost.");
-    if(!account || !credential) throw Error("Enter an account and import token.");
+    if(!account) throw Error("Choose a source workspace.");
     if(!await chrome.permissions.request({origins:[server+"/*"]})) throw Error("Server access was declined.");
     const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
     if(!/^https?:\/\//.test(tab.url)) throw Error("Open a webpage first.");
@@ -34,12 +31,18 @@ $("capture").onclick=async()=>{
       const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(",")[1]);r.onerror=reject;r.readAsDataURL(blob);});
       page={kind:"pdf",url:tab.url,title:tab.title,base64};
     } else if(!page.text || page.text.length>1500000) throw Error("No readable text or page exceeds the limit.");
-    const response=await fetch(server+"/api/document",{method:"POST",credentials:"omit",redirect:"error",
-      headers:{Authorization:"Bearer "+credential,"Content-Type":"application/json"},
-      body:JSON.stringify({account,...page})});
-    if(!response.ok) throw Error("Import failed ("+response.status+").");
-    await chrome.storage.local.set({server,account}); await chrome.storage.session.set({credential,credentialOrigin:server});
-    const result=await response.json();
+    const target=await chrome.tabs.create({url:server,active:false});
+    let result;
+    try{
+      for(let i=0;i<100;i++){if((await chrome.tabs.get(target.id)).status==='complete')break;await new Promise(r=>setTimeout(r,100))}
+      const [reply]=await chrome.scripting.executeScript({target:{tabId:target.id},args:[server,{account,...page}],func:async(origin,body)=>{
+        if(location.origin!==origin)return {error:'Unexpected Cortex origin'};
+        const r=await fetch('/api/document',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        return r.ok?await r.json():{error:'Import failed ('+r.status+')'};
+      }});
+      result=reply.result;if(!result||result.error)throw Error(result?.error||'Import unavailable');
+    }finally{await chrome.tabs.remove(target.id)}
+    await chrome.storage.local.set({server,account});
     $("status").textContent=(result.skipped==='paused'?'Import paused: ':result.extracted===false?'Reused archived PDF: ':'Imported ')+page.title;
   } catch(e) { $("status").textContent=e.message; }
   finally {button.disabled=false;}

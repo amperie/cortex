@@ -4,8 +4,15 @@ import {createGateway} from './llm-gateway.mjs';
 import {liveAllocation} from './gpu-control.mjs';
 import {analysisPrompt,decisionFor} from './shadow.mjs';
 
+export function importGateway(pool,config,authorized,profile={},control=pool,local=true,attemptTimeoutMs=15000){
+  const destinations=profile.cloudDestinations?.includes("openai")?["openai"]:[];
+  return createGateway({pool:control,config,attemptTimeoutMs,cloudCostBounds:{openai:0.05},localEndpoint:process.env.CORTEX_LEASED_CHAT_URL,
+    readState:async job=>({authorized:await authorized(pool),allocation:local?await liveAllocation(control,config.gpu):null,
+      workspaceDailyUsd:destinations.length?config.tasks[job.task].dailyCloudUsd:0,policies:[destinations]})});
+}
+
 // Explicit enrollment follows canary review. Existing projects keep their configured import mode.
-export async function classifyBatch(pool,config,profiles,body,effectiveQuery) {
+export async function classifyBatch(pool,config,profiles,body,effectiveQuery,control=pool,database) {
   if(!profiles?.length || !body.turns?.length)return null;
   const state=async db=>(await db.query(`SELECT effective,import_mode,project,(SELECT revision FROM state WHERE id=1) AS revision
     FROM (${effectiveQuery}) q WHERE account=$1 AND id=$2`,[body.account,body.id])).rows[0];
@@ -18,9 +25,7 @@ export async function classifyBatch(pool,config,profiles,body,effectiveQuery) {
   };
   if(!await authorized(pool)) throw Object.assign(Error('Selection changed'),{code:409});
   if(!config)throw Object.assign(Error('Awaiting import analysis'),{code:503});
-  const gateway=createGateway({pool,config,localEndpoint:process.env.CORTEX_LEASED_CHAT_URL,
-    readState:async()=>({authorized:await authorized(pool),allocation:await liveAllocation(pool,config.gpu),
-      workspaceDailyUsd:0,policies:[[]]})});
+  const gateway=importGateway(pool,config,authorized,profile,control);
   const decisions=new Map(),byId=new Map(body.turns.map(t=>[t.id,t]));
   const missing=[...new Set(body.turns.map(t=>t.parent||t.previousTurn).filter(id=>id&&!byId.has(id)))];
   if(missing.length){
@@ -43,15 +48,26 @@ export async function classifyBatch(pool,config,profiles,body,effectiveQuery) {
       decision=await lookup();
     }
     if(!decision){
-      const result=await gateway({workspace:body.account,id:'import:'+key+':'+body.revision,sourceVersion:key,task:'import_relevance',prompt,
-        accept:v=>Boolean(decisionFor(v,t.text)),commit:async(db,v)=>{
+      const result=await gateway({workspace:body.account,id:(database?database+':':'')+'import:'+key+':'+body.revision,sourceVersion:key,task:'import_relevance',prompt,
+        accept:v=>Boolean(decisionFor(v,t.text)),commit:async(ledgerDb,v)=>{
+          const db=pool===control?ledgerDb:await pool.connect();
+          try{
+          if(db!==ledgerDb)await db.query("BEGIN");
           await db.query('SELECT revision FROM state WHERE id=1 FOR SHARE');
           if(!await authorized(db))throw Error('Source changed');
           await db.query('INSERT INTO import_decisions VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',[...args,decisionFor(v,t.text)]);
+          if(db!==ledgerDb)await db.query("COMMIT");
+          }catch(e){if(db!==ledgerDb)await db.query("ROLLBACK");throw e;}
+          finally{if(db!==ledgerDb)db.release();}
         }});
       if(result.status==='completed')decision=await lookup();
     }
-    if(!decision || decision.decision==='review')throw Object.assign(Error(decision?'Import needs review':'Awaiting import analysis'),{code:503});
+    if(!profile.queueUnresolved && (!decision || decision.decision==='review'))throw Object.assign(Error(decision?'Import needs review':'Awaiting import analysis'),{code:503});
+    if(!decision){
+      if(!await authorized(pool))throw Object.assign(Error('Selection changed'),{code:409});
+      await pool.query('INSERT INTO import_decisions(account,id,turn,job_key,decision) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',[...args,{decision:'review',reason:'No validated model response'}]);
+      decision=await lookup();
+    }
     decisions.set(t.id,decision);
   }
   log.info('import.classified',{turns:decisions.size});

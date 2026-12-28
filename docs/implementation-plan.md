@@ -121,6 +121,8 @@ Backfill retained sources and enqueue new versions through the archive outbox. M
 
 ### 2C. Build hierarchy and relationships during ingestion
 
+Implement [domain classification at ingestion](memory-system-technical-architecture.md#domain-classification-at-ingestion) for retained items. Qualify filing separately from relationship extraction. Verify a broad parent match, a cross-domain link and restricted-inbox review. Replay an unchanged item, edit its source after a human correction and revoke source access. Check that all authorized consumers see the same effective filing, the correction survives and revoked content is inaccessible through domain and source views.
+
 On backfill and each committed source revision, enqueue relationship extraction in the same transaction as the archive write. A worker resolves references within the authorized scope using native IDs, explicit references, and unambiguous aliases. Keep ambiguous identities separate. Retry unresolved references when their targets arrive, so importing a chat before its referenced run gives the same result as importing the run first. See the [architecture’s relationship inference rules](memory-system-technical-architecture.md#53-continuous-reconciliation).
 
 Build the hierarchy from direct containment records such as project → chat → turn and solicitation → document. Allow multiple valid memberships and reject containment cycles. Keep other relationships typed and directional: a turn can cite a run, a run can use a dataset, and an amendment can revise a document while belonging to the same package. Store each record once and reference it from its different contexts.

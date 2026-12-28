@@ -1,0 +1,10 @@
+export const ingestName=/^ingest_[a-z0-9_]{1,56}$/;
+export function databaseUrl(base,name){
+  if(!ingestName.test(name))throw Error('Invalid ingest database');
+  const url=new URL(base);url.pathname='/'+name;return url.href;
+}
+export function canBrowse(method,path){
+  return method==='GET'?['/api/catalog','/api/inventory'].includes(path):
+    method==='POST'&&['analysis-review','inspect','graph','original','passage','conversation','recall',
+      'evidence/search','evidence/get','evidence/passages','evidence/passage','evidence/members','evidence/result'].includes(path.replace(/^\/api\//,''));
+}
