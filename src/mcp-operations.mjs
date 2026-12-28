@@ -19,6 +19,13 @@ const doc={kind:z.enum(['website','pdf']),title:str,url:opt,text:opt,base64:opt,
 // Non-project APIs retain their native authorization and scope. Enable them only on
 // explicitly configured account-admin or worker MCP instances.
 export const operations=[
+  ['admin','drive_status','GET','drive','Read Google Drive setup and enrollment status.',none],
+  ['admin','drive_setup','POST','drive','Configure the Google OAuth web client for this Cortex origin.',{clientId:str,secret:str}],
+  ['admin','drive_start','GET','drive','Open the Cortex Drive sign-in page. After consent, choose Create one-time code for MCP folder selection.',none],
+  ['admin','drive_claim','POST','drive','Claim the one-time folder selection code from Cortex Imports.',{code:str.length(43)}],
+  ['admin','drive_folders','POST','drive','List or search authorized Drive folders after pairing.',{search:opt,page:opt}],
+  ['admin','drive_connect','POST','drive','Import the selected Drive folder into the configured Cortex account.',{folder:str}],
+  ['admin','drive_disconnect','POST','drive','Stop syncing the Drive connection for the configured Cortex account.',none],
   ['admin','watched_folders','GET','watched-folders','List watched export folders and eligible workspace workers.',none],
   ['admin','save_watched_folder','POST','watched-folders','Configure a workspace export folder under the worker inbox.',{id:opt,device:str,folder:str,kind:z.enum(['claude-export','chatgpt-export']),enabled:z.boolean()}],
   ['admin','databases','GET','databases','List preserved ingest databases and releases.',none],
@@ -26,7 +33,7 @@ export const operations=[
   ['admin','replay_status','GET','replay-status','Read the production replay status.',none],
   ['admin','replay','POST','replay','Create a new production ingest database from the enrolled corpus.',{confirm:z.literal('CREATE INGEST')}],
   ['admin','inspect','POST','inspect','Inspect records and relationships for this account.',none],
-  ['admin','maintenance','POST','maintenance','Read maintenance proposals for the configured scope.',{status:opt,action:opt,after:opt}],
+  ['admin','maintenance','POST','maintenance','List proposals, inspect or start a sweep, or review a proposal in the configured scope.',{status:opt,action:opt,after:opt,scopes:z.literal(true).optional(),run:z.literal(true).optional(),runStatus:z.literal(true).optional(),decision:z.enum(['approve','deny','reverse']).optional(),fingerprint:opt}],
   ['admin','catalog','GET','catalog','Read the deployment catalog.',none],
   ['admin','inventory','GET','inventory','Browse importable sources, documents, chats and structured datasets.',{kind:opt,q:opt,offset:z.number().int().nonnegative().optional()}],
   ['admin','import_control','POST','import-control','Pause, enable or replay an import. Use memory_rule to select or deselect chats.',{kind:str,id:str,action:z.enum(['pause','enable','replay'])}],
@@ -55,16 +62,34 @@ export const operations=[
 export function registerOperations(server,profile,{url,token,account,project}){
   if(!['project','admin','worker'].includes(profile))throw Error('Unknown MCP profile');
   if(profile==='project')return;
+  let driveCookie;
   for(const [role,name,method,path,description,inputSchema] of operations){
     if(role!==profile && role!=='both')continue;
     server.registerTool('memory_'+name,{description,inputSchema},async input=>{
       const target=new URL('/api/'+path,url);
+      const headers={authorization:'Bearer '+token,'content-type':'application/json'};
+      const body={...input,account,project};
+      if(path==='drive'){
+        if(driveCookie)headers.cookie=driveCookie;
+        if(method==='POST')body.action=name.slice('drive_'.length);
+        if(name==='drive_setup')headers.origin=target.origin;
+      }
+      if(path==='maintenance' && process.env.CORTEX_DATABASE)headers['x-cortex-database']=process.env.CORTEX_DATABASE;
       if(name==='watch')target.searchParams.set('revision',input.revision);
       if(name==='inventory')for(const [key,value] of Object.entries(input))target.searchParams.set(key,String(value));
       const response=await callApi('memory_'+name,target,{method,redirect:'error',signal:AbortSignal.timeout(name==='watch'?35000:60000),
-        headers:{authorization:'Bearer '+token,'content-type':'application/json'},
-        body:method==='POST'?JSON.stringify({...input,account,project}):undefined});
+        headers,body:method==='POST'?JSON.stringify(body):undefined});
       if(!response.ok)return {isError:true,content:[{type:'text',text:'API request failed ('+response.status+')'}]};
+      if(name==='drive_claim'){
+        const cookie=/^(cortex_drive=[\w-]+);/.exec(response.headers.get('set-cookie')||'');
+        if(!cookie)throw Error('Missing Drive session');
+        driveCookie=cookie[1];
+      }
+      if(name==='drive_connect')driveCookie=undefined;
+      if(name==='drive_start'){
+        const state=await response.json();
+        return {content:[{type:'text',text:JSON.stringify({configured:state.configured,signInPage:new URL('/imports#drive-panel',state.callback||url).href})}]};
+      }
       const text=name==='original'?JSON.stringify({base64:Buffer.from(await response.arrayBuffer()).toString('base64')}):await response.text();
       return {content:[{type:'text',text}]};
     });

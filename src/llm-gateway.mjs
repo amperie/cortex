@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {log} from './logging.mjs';
 import {preview, validate} from './llm-config.mjs';
 import {withJob} from './llm-ledger.mjs';
+import {setTimeout as wait} from 'node:timers/promises';
 
 const cloud = {
   openai:'https://api.openai.com/v1/chat/completions',
@@ -29,13 +30,14 @@ export function createGateway({pool, config, environment=process.env, localEndpo
     // A conservative UTF-8 bound also leaves room for the provider message wrapper.
     const job={workspace,id,task,sourceVersion,inputKey:digest([task,sourceVersion,prompt])};
     const deadline=Date.now()+profile.timeoutSeconds*1000;
-    return withJob(pool,job,profile,async ledger=>{
+    const classifier=task==='import_relevance';
+    const dispatchOnce=()=>withJob(pool,job,profile,async ledger=>{
       if (Buffer.byteLength(prompt)+64 > profile.maxInputTokens) return ledger.defer('input budget exceeded');
       const override=await ledger.override();
       const routes=override?.routes ?? profile.routes;
       if (!routes.length || new Set(routes).size!==routes.length || routes.some(r=>!profile.routes.includes(r))
           || routes.some((r,i)=>i>0 && config.routes[r].provider==='local')) throw Error('Invalid task override');
-      let attempts=0, reason='no eligible route';
+      let attempts=0, reason='no eligible route', localUnavailable=false;
       const queue=[...routes];let repair=false;
       for (const [index,name] of queue.entries()) {
         if (attempts>=profile.maxAttempts+Number(repair) || Date.now()>=deadline) break;
@@ -45,12 +47,19 @@ export function createGateway({pool, config, environment=process.env, localEndpo
         if (state.authorized!==true) return ledger.defer('source unavailable');
         const candidate=preview(config,task,{...state,remainingUsd:state.workspaceDailyUsd,
           credentials:Object.values(config.routes).map(r=>r.credential).filter(k=>k && environment[k])}).find(r=>r.name===name);
-        if (!candidate.eligible) { reason=candidate.reason; continue; }
+        if (!candidate.eligible) {
+          reason=candidate.reason;
+          if(local && reason==='local unavailable')localUnavailable=true;
+          continue;
+        }
         if(!local && !await ledger.remoteEnabled()){reason='remote inference disabled';continue;}
         const endpoint=local ? localEndpoint : cloud[route.provider];
         if (!endpoint) { reason='runtime unavailable'; continue; }
         const circuitKey=route.provider+'/'+route.model;
-        if (cooling.get(circuitKey)>Date.now()) { reason='provider cooling down'; continue; }
+        if (cooling.get(circuitKey)>Date.now()) {
+          if(classifier && local)return ledger.defer('local inference busy');
+          reason='provider cooling down'; continue;
+        }
         const cost=local ? 0 : cloudCostBounds[name];
         if (!local && !(Number.isFinite(cost) && cost>0)) { reason='missing cost bound'; continue; }
         if (!await ledger.start(name,route.model,revision+':'+(override?.revision??0),cost,state.workspaceDailyUsd)) {
@@ -88,7 +97,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
             if (res.status===429 || res.status>=500) {
               const h=res.headers.get('retry-after');
               const until=h && /^\d+$/.test(h) ? Date.now()+Number(h)*1000 : Date.parse(h);
-              cooling.set(circuitKey,Math.max(Date.now()+1000,until || Date.now()+30000));
+              cooling.set(circuitKey,Math.max(Date.now()+1000,until || Date.now()+(local && res.status===503?1000:30000)));
             }
             await res.body?.cancel();
             throw Error('provider HTTP '+res.status);
@@ -106,6 +115,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
           if(local && !repair && reason==='invalid output'){repair=true;queue.splice(index+1,0,name);}
           await ledger.finish('failed',reason,null);
           log.warn('gateway.attempt_failed',{task,provider:route.provider,attempt:attempts,reason});
+          if(classifier && local && reason==='provider HTTP 503')return ledger.defer('local inference busy');
           continue;
         }
         if ((await readState(job)).authorized!==true) {
@@ -117,9 +127,16 @@ export function createGateway({pool, config, environment=process.env, localEndpo
         log.info('gateway.completed',{task,provider:route.provider,attempts});
         return {status:'completed',route:name,value};
       }
-      const deferred=await ledger.defer(reason);
+      const deferred=await ledger.defer(classifier && localUnavailable && !attempts?'local unavailable':reason);
       log.warn('gateway.deferred',{task,attempts});
       return {...deferred,attempts};
     });
+    for(let delay=1000;;delay=Math.min(delay*2,5000)){
+      const result=await dispatchOnce();
+      if(!classifier || !['local inference busy','local unavailable','task busy','job busy'].includes(result.reason))return result;
+      // Release all job/slot locks before waiting. The worker can resume this ID after the deadline.
+      if(Date.now()+delay>=deadline)return {...result,retryable:true};
+      await wait(delay);
+    }
   };
 }

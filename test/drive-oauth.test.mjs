@@ -21,9 +21,14 @@ test('a delayed duplicate folder confirmation cannot reuse a completed Google si
   };
   const d=driveConnector(db,'a-test-only-key',{http});
   await d.setup({clientId:'fixture.apps.googleusercontent.com',secret:'secret'},'http://localhost');
-  const {cookie,url}=await d.start();
+  const {cookie:browser,url}=await d.start();
+  assert.throws(()=>d.pairing(browser));
   const params=new URL(url).searchParams;params.set('code','code');
-  await d.callback(cookie,params);
+  await d.callback(browser,params);
+  const {code}=d.pairing(browser);
+  const cookie=d.claim(code);
+  assert.throws(()=>d.claim(code));
+  await assert.rejects(d.choose(browser,{action:'folders'}));
   const first=d.choose(cookie,{action:'connect',folder:'folder',account:'one'});
   await d.choose(cookie,{action:'connect',folder:'folder',account:'two'});
   release();await assert.rejects(first);assert.equal(connections,1);

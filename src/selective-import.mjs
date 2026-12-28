@@ -60,6 +60,7 @@ export async function classifyBatch(pool,config,profiles,body,effectiveQuery,con
           }catch(e){if(db!==ledgerDb)await db.query("ROLLBACK");throw e;}
           finally{if(db!==ledgerDb)db.release();}
         }});
+      if(result.retryable)throw Object.assign(Error('Awaiting import analysis'),{code:503});
       if(result.status==='completed')decision=await lookup();
     }
     if(!profile.queueUnresolved && (!decision || decision.decision==='review'))throw Object.assign(Error(decision?'Import needs review':'Awaiting import analysis'),{code:503});

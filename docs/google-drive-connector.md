@@ -14,6 +14,10 @@ The browser receives a temporary sign-in cookie. Cortex stores the client secret
 
 The folder browser uses Google's read-only Drive scope. Google authorizes access at the Google-account level. The folder selection limits what Cortex imports. [Google web-server OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server)
 
+## MCP access
+
+The admin MCP profile advertises `memory_drive_status`, `memory_drive_setup`, `memory_drive_start`, `memory_drive_claim`, `memory_drive_folders`, `memory_drive_connect`, and `memory_drive_disconnect`. Configure the MCP client's Cortex URL with the public HTTPS origin for OAuth setup. Use the sign-in page returned by `memory_drive_start` for Google consent. After signing in, choose **Create one-time code for MCP folder selection** and pass the code to `memory_drive_claim`. The same MCP session can then browse folders and enroll one in its configured Cortex account. The code expires with the folder-selection session and can be claimed once. Google access and refresh tokens stay in the backend.
+
 ## Service account and command-line import
 
 Use a dedicated Google service account with the Drive and Docs APIs enabled. Share only the enrolled files or folders with that account as a Viewer. Everyone with access to the destination Cortex account can potentially read the imported text. The connector does not replicate individual Google user permissions.

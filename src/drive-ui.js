@@ -65,6 +65,7 @@
     id('config').reset();message('Google sign-in is ready.');await load();
   });
   id('start').onclick=handle(async()=>location.assign((await request({action:'start'})).url));
+  id('pair').onclick=handle(async()=>message('Use this code with memory_drive_claim before this sign-in expires: '+(await request({action:'pair'})).code));
   id('search').onsubmit=handle(()=>folders());
   id('more').onclick=handle(()=>folders(true));
   id('folders').onchange=preview;

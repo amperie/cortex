@@ -318,6 +318,12 @@ http
       }
       if(path==='/api/drive'){
         if(!admin || !b)fail(403);
+        if(b.action==='pair')return send(200,drive.pairing(driveCookie));
+        if(b.action==='claim'){
+          if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
+          res.setHeader('Set-Cookie','cortex_drive='+drive.claim(b.code)+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=600');
+          return send(200,{choosing:true});
+        }
         if(b.action==='setup'){
           const origin=req.headers.origin;
           if(!origin || new URL(origin).host!==req.headers.host || (openUi && origin!==openUi.origin))fail(403);

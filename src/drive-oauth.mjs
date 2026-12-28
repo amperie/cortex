@@ -136,5 +136,19 @@ export function driveConnector(db,master,{http=fetch,importer=runImporter}={}){
   async function disconnect(account){
     await db.query('UPDATE drive_connections SET credential=NULL WHERE account=$1',[account]);return {disconnected:true};
   }
-  return {status,setup,start,callback,choose,disconnect,tick};
+  function pairing(cookie){
+    const f=flow(cookie);if(!f.token || f.claimed)reject(409,'Finish Google sign-in first.');
+    f.pairing=random();
+    return {code:f.pairing};
+  }
+  function claim(code){
+    if(typeof code!=='string'||code.length!==43)reject(400,'Invalid pairing code.');
+    for(const [cookie,f] of flows){
+      if(f.pairing!==code || f.until<=Date.now() || f.claimed)continue;
+      delete f.pairing;flows.delete(cookie);
+      const next=random();flows.set(next,f);return next;
+    }
+    reject(400,'Pairing code expired or already used.');
+  }
+  return {status,setup,start,callback,choose,disconnect,tick,pairing,claim};
 }
