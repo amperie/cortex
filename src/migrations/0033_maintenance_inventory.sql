@@ -1,8 +1,11 @@
 -- Scope the source archive's RLS settings for the duration of this function.
 CREATE FUNCTION maintenance_inventory(a text,p text,wanted jsonb DEFAULT NULL)
 RETURNS TABLE(account text,project text,chat text,slot integer,item jsonb,revision text,bodies jsonb)
-LANGUAGE plpgsql STABLE SET cortex.account = '' SET cortex.project = '' AS $$
+LANGUAGE plpgsql STABLE AS $$
 #variable_conflict use_column
+DECLARE
+  prior_account text := current_setting('cortex.account',true);
+  prior_project text := current_setting('cortex.project',true);
 BEGIN
   PERFORM set_config('cortex.account',a,true),set_config('cortex.project',p,true);
   RETURN QUERY
@@ -41,5 +44,7 @@ BEGIN
     md5(jsonb_build_array(kind,identity,label,body)::text),jsonb_build_object(kind,left(body,400))
   FROM evidence WHERE wanted IS NULL OR jsonb_build_array(kind,identity)::text IN
     (SELECT x->>'chat' FROM jsonb_array_elements(wanted) x WHERE x->>'slot'='0');
+  PERFORM set_config('cortex.account',coalesce(prior_account,''),true),
+          set_config('cortex.project',coalesce(prior_project,''),true);
 END $$;
 
