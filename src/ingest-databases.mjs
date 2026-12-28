@@ -5,6 +5,6 @@ export function databaseUrl(base,name){
 }
 export function canBrowse(method,path){
   return method==='GET'?['/api/catalog','/api/inventory'].includes(path):
-    method==='POST'&&['analysis-review','inspect','graph','original','passage','conversation','recall',
+    method==='POST'&&['analysis-review','inspect','topics','graph','original','passage','conversation','recall',
       'evidence/search','evidence/get','evidence/passages','evidence/passage','evidence/members','evidence/result'].includes(path.replace(/^\/api\//,''));
 }

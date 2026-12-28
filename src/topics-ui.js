@@ -1,0 +1,80 @@
+const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text||''});
+export function topicsView(root,status,account,records,signal){
+  const form=el('form'),label=el('label','Project '),projects=document.createElement('select'),go=el('button','Discover topics');
+  const cards=el('div');cards.id='topic-cards';
+  const choices=new Set(records.filter(r=>r.id.startsWith('project:')).map(r=>r.metadata.project||r.id.slice(8)));
+  if(records.some(r=>r.id.startsWith('doc:')))choices.add('Unassigned');
+  for(const p of [...choices].sort())projects.add(new Option(p,p));
+  label.append(projects);form.append(label,go);root.replaceChildren(form,cards);
+  status.textContent='Choose a project to discover topics across its sources.';
+  go.disabled=!projects.length;
+  let generation=0;
+  projects.onchange=()=>{generation++;cards.replaceChildren();go.disabled=false;status.textContent='Choose Discover topics to load this project.'};
+  async function request(op,body){
+    const res=await fetch('/api/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
+    const data=await res.json();if(!res.ok)throw Error(data.error||'Request failed ('+res.status+')');return data;
+  }
+  form.onsubmit=async event=>{
+    event.preventDefault();const epoch=++generation,scope={account,project:projects.value};
+    const active=()=>!signal.aborted && epoch===generation;
+    go.disabled=true;cards.replaceChildren();status.textContent='Comparing project evidence…';
+    try{
+      const result=await request('topics',scope);if(!active())return;
+      const missing=[];
+      for(const t of result.topics){
+        const card=el('article'),title=el('h3',t.name||'Topic awaiting name'),summary=el('p',t.summary||'Waiting for the LLM description.');
+        const count=new Set(t.members.map(m=>m.source)).size;
+        const details=el('details');details.append(el('summary',count+' independent sources · '+t.members.length+' members'));
+        for(const m of t.members){
+          const section=el('section');section.append(el('strong',m.label),el('small',m.sourceLabel));
+          for(const c of m.evidence){
+            const q=el('blockquote',c.excerpt);section.append(q);
+            if(c.chat){
+              const a=el('a','Open source passage');a.href='#'+new URLSearchParams({account,chat:c.chat,turn:c.turn,start:c.start,end:c.end});section.append(a);
+            }else{
+              const btn=el('button',c.version?'Open source version':'Open source passage');
+              btn.onclick=async()=>{
+                try{
+                  const x=await request(c.version?'evidence/get':'evidence/passage',{...scope,...(c.version?{version:c.version}:{passage:c.passage})});
+                  q.replaceChildren(el('pre',c.version?JSON.stringify(x.record.payload,null,2):x.excerpt));
+                  if(!c.version)q.append(el('small','Part '+x.part+' · characters '+x.first_char+'–'+(x.first_char+x.char_count)));
+                }catch(e){if(active())q.textContent=e.message}
+              };section.append(btn);
+            }
+          }
+          details.append(section);
+        }
+        const edit=el('details');edit.append(el('summary','Edit topic'));
+        const editForm=el('form'),action=document.createElement('select'),name=document.createElement('input'),other=document.createElement('select'),members=el('fieldset');
+        action.setAttribute('aria-label','Topic action');name.setAttribute('aria-label','Topic name');name.maxLength=42;
+        other.setAttribute('aria-label','Merge with');members.append(el('legend','Move selected members into a separate topic'));
+        for(const m of t.members){const l=el('label'),box=document.createElement('input');box.type='checkbox';box.value=m.id;l.append(box,m.label);members.append(l)}
+        for(const a of ['rename','dismiss','merge','split'])action.add(new Option(a[0].toUpperCase()+a.slice(1),a));
+        for(const o of result.topics.filter(x=>x.id!==t.id))other.add(new Option(o.name||o.members[0].label,o.id));
+        name.value=t.name||'';
+        action.onchange=()=>{name.hidden=action.value!=='rename';other.hidden=action.value!=='merge';members.hidden=action.value!=='split'};
+        action.onchange();editForm.append(action,name,other,members,el('button','Save topic edit'));edit.append(editForm);
+        editForm.onsubmit=async e=>{
+          e.preventDefault();
+          try{
+            await request('topics',{...scope,action:'curate',edit:action.value,id:t.id,name:name.value,other:other.value,
+              revision:result.revision,members:[...members.querySelectorAll(':checked')].map(x=>x.value)});
+            if(active())form.requestSubmit();
+          }catch(err){if(active())status.textContent=err.message}
+        };
+        card.append(title,summary,details,edit);cards.append(card);
+        if(!t.summary)missing.push({t,title,summary});
+      }
+      const coverage=result.topics.length+' topics · '+result.items+' evidence items · '+result.unclustered+' outside cross-source topics.';
+      status.textContent=coverage;
+      for(const [i,{t,title,summary}] of missing.entries()){
+        if(!active())return;
+        status.textContent=coverage+' Describing '+(i+1)+' of '+missing.length+'…';
+        const description=await request('topics',{...scope,action:'describe',id:t.id});if(!active())return;
+        title.textContent=description.name;summary.textContent=description.summary;
+      }
+      status.textContent=coverage;
+    }catch(e){if(active())status.textContent=e.message+' Use Discover topics to retry.'}
+    finally{if(active())go.disabled=false}
+  };
+}

@@ -1,5 +1,6 @@
 
 import {graphHierarchy,knowledgeHierarchy} from './graph-hierarchy.mjs';
+import {topicsView} from './topics-ui.js';
 const el=id=>document.getElementById("inspector-"+id);
 const make=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
 let data={records:[],links:[]}, mode='records',selected;
@@ -114,13 +115,21 @@ function render(){
  if(mode==='graph')return drawGraph(rows,root);
  for(const r of rows){const b=button(r.label,()=>inspect(r));b.append(make('small',r.location));root.append(b)}
 }
-let sequence=0;
+let sequence=0,topicsController;
 async function refresh(){const generation=++sequence,account=el('account').value;
+ topicsController?.abort();
+ el('filter').hidden=mode==='topics';el('details').hidden=mode==='topics';
+ el('topics').setAttribute('aria-pressed',mode==='topics');
  hierarchy=null;el('level-control').hidden=true;
  data={records:[],links:[]};el('plot').replaceChildren();el('details').textContent='';el('status').textContent='Loading…';
  if(!account){el('status').textContent='Choose an account';return}
- try{const snapshot=await api('inspect',{account,view:mode});if(generation!==sequence)return;data=snapshot;if(mode==='graph'){setupLevels();el('level-control').hidden=false}render();const current=data.records.find(r=>r.id===selected);if(current)inspect(current);else el('details').textContent='Select a record to inspect its storage and relationships.'}catch(e){if(generation!==sequence)return;el('status').textContent='Refresh failed · '+e.message}}
-for(const id of ['records','graph'])el(id).onclick=()=>{if(mode!==id){mode=id;focus='';neighborPage=0;refresh()}};
+ try{const snapshot=await api('inspect',{account,view:mode==='topics'?'graph':mode});if(generation!==sequence)return;data=snapshot;
+ if(mode==='topics'){
+   topicsController=new AbortController();for(const id of ['records','graph'])el(id).setAttribute('aria-pressed','false');
+   return topicsView(el('plot'),el('status'),account,data.records,topicsController.signal);
+ }
+ if(mode==='graph'){setupLevels();el('level-control').hidden=false}render();const current=data.records.find(r=>r.id===selected);if(current)inspect(current);else el('details').textContent='Select a record to inspect its storage and relationships.'}catch(e){if(generation!==sequence)return;el('status').textContent='Refresh failed · '+e.message}}
+for(const id of ['records','graph','topics'])el(id).onclick=()=>{if(mode!==id){mode=id;focus='';neighborPage=0;refresh()}};
 el('filter').oninput=render;el('refresh').onclick=refresh;el('account').onchange=refresh;el('panel').ontoggle=()=>{if(el('panel').open)refresh()};
 
 const status=document.querySelector('#replay-status');

@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {discover,groupItems,unit} from '../src/topic-clusters.mjs';
+const item=(id,angle,source=id)=>({id,source,vector:unit([Math.cos(angle),Math.sin(angle)])});
+test('exact cross-source clusters reject outliers, duplicate sources, and chains',()=>{
+ const data=[item('a',0),item('b',0.4),item('c',0.8),item('d',2,'same'),item('e',2.01,'same')];
+ const topics=discover(data,0.9);
+ assert.equal(topics.length,1);assert.equal(topics[0].length,2);
+ assert.deepEqual(discover(data.reverse(),0.9),topics);
+ assert.equal(unit([0,0]),null);assert.equal(unit([NaN]),null);
+ assert.deepEqual(discover([item('a',0),item('b',0)].map(i=>({...i,evidence:[{excerpt:'identical boilerplate'}]}))),[]);
+});
+test('project and citation ownership are checked before embedding',()=>{
+ const group={id:'knowledge:one',label:'x',metadata:{citations:[{chat:'one',excerpt:'ok'},{chat:'two',excerpt:'private'}]}};
+ const snap={records:[group,{id:'chat:one',label:'A',metadata:{id:'one',project:'demo'}}],links:[{subject:'chat:one',predicate:'contains',object:group.id}]};
+ assert.equal(groupItems(snap,'other').length,0);assert.equal(groupItems(snap,'demo')[0].evidence.length,1);
+});
+
+test('short UI copy bounds include Unicode, whitespace, and long single words',async()=>{
+ const {copy}=await import('../src/topics.mjs');
+ assert.equal(copy({name:' ',summary:'x'}),null);
+ const result=copy({name:'one two three four five six seven',summary:'🌱'.repeat(300)});
+ assert.equal(result.name,'one two three four five six');assert.equal(Array.from(result.summary).length,180);
+ assert.ok(Array.from(copy({name:'x'.repeat(200),summary:'A topic.'}).name).length<=42);
+});
+test('label prompt takes representatives from different original sources',async()=>{
+ const {representatives}=await import('../src/topics.mjs');
+ const members=['A','A','B','C','D','E'].map(source=>({source,label:source,evidence:[{excerpt:'X'.repeat(1000)}]}));
+ const samples=representatives(members);assert.deepEqual(samples.map(x=>x.label),['A','B','C','D']);
+ assert.ok(samples.every(x=>x.excerpt.length<=220));
+});
+test('a label is specific to the saved ingest, active scope, model profile and exact evidence',async()=>{
+ const {topicKey}=await import('../src/topics.mjs');
+ const scope=['bank','started','account','project','revision'];
+ const member={id:'a',label:'sample',source:'chat:1',evidence:[{turn:'t',start:2,end:4,excerpt:'ok'}]};
+ const key=topicKey(scope,null,[member]);
+ assert.notEqual(topicKey(['other',...scope.slice(1)],null,[member]),key);
+ assert.notEqual(topicKey(scope,null,[{...member,evidence:[]}]),key);
+ assert.notEqual(topicKey(scope,{routes:{local:{model:'new'}}},[member]),key);
+});
+test('curated topics survive reordering and dismissed members stay out of discovery',async()=>{
+ const {applyEdits}=await import('../src/topic-edits.mjs');
+ const data=['a','b','c','d'].map((id,i)=>({...item(id,i/100),stamp:id,evidence:[{excerpt:id}]}));
+ const edits={byMember:new Map([['a',{bucket:'ab',name:'Named'}],['b',{bucket:'ab',name:'Named'}],['c',{bucket:null}]])};
+ assert.deepEqual(applyEdits(data.reverse(),edits).map(g=>[g.custom,g.members.map(m=>m.id)]),[['Named',['a','b']]]);
+ assert.deepEqual(applyEdits(data.filter(m=>m.id!=='a'),edits),[]);
+});

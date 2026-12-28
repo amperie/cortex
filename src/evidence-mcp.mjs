@@ -22,6 +22,16 @@ function register(name,op,description,inputSchema,defaults={}){
 const version=z.string().regex(/^[1-9][0-9]{0,17}$/);
 register('memory_search_passages','passages','Search current project passages using full-text, pgvector and enrolled Hindsight recall. Returns ranked excerpts, matched channels, channel availability and passage IDs for memory_get_passage.',{query:z.string().trim().min(1).max(1000)});
 register('memory_get_passage','passage','Open an exact cited passage by its passage ID. Returns the excerpt, native record and turn or page, character offsets and current-version flag.',{passage:version});
+if(process.env.CORTEX_MCP_PROFILE!=='worker')server.registerTool('memory_topics',{
+  description:'Discover, describe or curate topics in the configured project and database. List before describing or editing. Edits require the returned revision.',
+  inputSchema:{action:z.enum(['list','describe','curate']),id:z.string().optional(),revision:z.string().optional(),
+    edit:z.enum(['rename','dismiss','merge','split']).optional(),name:z.string().optional(),other:z.string().optional(),members:z.array(z.string()).optional()}
+},async input=>{
+  const r=await callApi('memory_topics',new URL('/api/topics',url),{method:'POST',
+    headers:{authorization:'Bearer '+CORTEX_TOKEN,'content-type':'application/json',...(process.env.CORTEX_DATABASE&&{'x-cortex-database':process.env.CORTEX_DATABASE})},
+    body:JSON.stringify({...input,account,project}),signal:AbortSignal.timeout(120000)});
+  return {isError:!r.ok,content:[{type:'text',text:await r.text()}]};
+});
 const cutoff=z.string().regex(/^(0|[1-9][0-9]{0,17})$/).optional();
 const filter={cutoff,query:z.string().max(512).optional(),kind:z.enum(['state','metric','run']).optional(),status:z.string().max(64).optional(),asOf:z.string().datetime({offset:true}).optional()};
 register('memory_search','search','Search enrolled source records in this project.',{...filter,freeze:z.boolean().optional(),cursor:z.string().optional(),limit:z.number().int().min(1).max(100).optional()});

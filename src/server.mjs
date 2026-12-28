@@ -24,6 +24,7 @@ import { migrate } from "./migrate.mjs";
 import { graph, editLink } from "./knowledge.mjs";
 import {artifactFormat,extractArtifact} from './artifact-knowledge.mjs';
 import {acceptanceSnapshot} from './acceptance.mjs';
+import {topicRequest} from './topics.mjs';
 import {actions,maintenanceStep} from './maintenance.mjs';
 import {reviewRequest} from './maintenance-review.mjs';
 
@@ -129,7 +130,7 @@ const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS 
  WHEN c.choice='include' OR p.choice='include' THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
-const apiRoutes=new Set(('drive watch health policy local-inference remote-inference databases replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
+const apiRoutes=new Set(('topics drive watch health policy local-inference remote-inference databases replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
   'maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
   'evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
@@ -156,7 +157,7 @@ http
     try {
       const url=new URL(req.url,"http://localhost");
       const path=["/","/imports","/original-viewer"].includes(url.pathname)?url.pathname:req.url;
-      if(req.method==='GET' && ['/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
+      if(req.method==='GET' && ['/topics-ui.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
         res.writeHead(200,{'Content-Type':'text/javascript'});
         return res.end(await readFile(new URL('.'+path,import.meta.url)));
       }
@@ -205,7 +206,7 @@ http
          (!req.headers.origin || req.headers.origin===openUi.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
         (req.method === "POST" && (path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
          ["/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference",
-          "/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === openUi.origin &&
+          "/api/topics","/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === openUi.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
       const admin = openBrowser || eq(auth, "Bearer " + ADMIN_TOKEN);
@@ -381,6 +382,11 @@ http
         return send(202,{phase:'Queued'});
       }
       if(path==='/api/inspect' && admin)return send(200,await acceptanceSnapshot(pool,b.account,query,b.view==='graph'));
+      if(path==='/api/topics'){
+        if(!admin)fail(403);
+        return send(200,await topicRequest(pool,controlPool,b,{policy:query,config:llmConfig,bank,started:bankStarted,
+          profile:profiles.find(p=>p.account===b.account && p.project===b.project)}));
+      }
       if(path==='/api/import-control'){
         if(!admin)fail(403);
         if(['pdf','website'].includes(b.kind) && b.action==='replay' && str(b.id))
