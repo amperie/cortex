@@ -374,7 +374,7 @@ http
         catch(e){if(e.code==='EEXIST')fail(409);throw e;}
         return send(202,{phase:'Queued'});
       }
-      if(path==='/api/inspect' && admin)return send(200,await acceptanceSnapshot(pool,b.account,query));
+      if(path==='/api/inspect' && admin)return send(200,await acceptanceSnapshot(pool,b.account,query,b.view==='graph'));
       if(path==='/api/import-control'){
         if(!admin)fail(403);
         if(['pdf','website'].includes(b.kind) && b.action==='replay' && str(b.id))

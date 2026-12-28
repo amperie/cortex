@@ -2,7 +2,24 @@ import {createHash} from 'node:crypto';
 import {graph} from './knowledge.mjs';
 import {applyReviews} from './maintenance-review.mjs';
 
-export async function acceptanceSnapshot(pool,account,policyQuery) {
+// Fold attachment-turn relationships after applying user edits. Keep their source locators.
+export function conversationGraph(records,links){
+  const parents=new Map();
+  for(const id of records.keys())if(id.startsWith('turn:')){
+    parents.set(id,'chat:'+JSON.parse(id.slice(5))[0]);records.delete(id);
+  }
+  const edges=new Map();
+  for(const e of links){
+    const subject=parents.get(e.subject)??e.subject,object=parents.get(e.object)??e.object;
+    if(subject===object || !records.has(subject) || !records.has(object))continue;
+    const key=JSON.stringify([subject,e.predicate,object]),prior=edges.get(key);
+    if(prior){if(e.evidence)prior.evidence.push(...e.evidence)}
+    else edges.set(key,{...e,subject,object,evidence:[...(e.evidence||[])]});
+  }
+  return {records:[...records.values()],links:[...edges.values()]};
+}
+
+export async function acceptanceSnapshot(pool,account,policyQuery,groupMessages=false) {
   const db=await pool.connect();
 
   try {
@@ -20,11 +37,14 @@ export async function acceptanceSnapshot(pool,account,policyQuery) {
     const eligible=async sql=>rows(sql+" AND id IN(SELECT id FROM ("+policyQuery+") policy WHERE account=$1 AND effective='include')");
     for(const r of await eligible("SELECT id,title,project,feed_kind,imported,points,to_jsonb(chats)->'source_archive' AS archive FROM chats LEFT JOIN chat_research_digests USING(account,id) WHERE account=$1"))
       add('chat:'+r.id,r.title,'chats / chat_research_digests',r);
-    for(const r of await eligible('SELECT id,turn,decision FROM import_decisions WHERE account=$1')){
+    if(!groupMessages)for(const r of await eligible('SELECT id,turn,decision FROM import_decisions WHERE account=$1')){
       const record=records.get('chat:'+r.id);
       if(record)(record.metadata.classifications??=[]).push({turn:r.turn,...r.decision});
     }
-    const turns=await eligible('SELECT id,turn,role,body FROM turns WHERE account=$1');
+    const turns=await eligible('SELECT id,turn,role,body FROM turns WHERE account=$1'+(groupMessages?` AND (id,turn) IN (
+      SELECT d.id,c->>'turn' FROM chat_research_digests d
+      CROSS JOIN LATERAL jsonb_array_elements(NULLIF(to_jsonb(d)->'knowledge_groups','null'::jsonb)) g
+      CROSS JOIN LATERAL jsonb_array_elements(g->'citations') c WHERE d.account=$1)`:''));
     const byTurn=new Map(turns.map(r=>[JSON.stringify([r.id,r.turn]),r]));
     const grouped=new Set();
     for(const r of await eligible("SELECT id,to_jsonb(d)->'knowledge_groups' AS groups FROM chat_research_digests d WHERE account=$1")){
@@ -38,13 +58,13 @@ export async function acceptanceSnapshot(pool,account,policyQuery) {
         edge('chat:'+r.id,'contains',id);
       }
     }
-    for(const r of turns) {
+    if(!groupMessages)for(const r of turns) {
       if(grouped.has(r.id))continue;
       const id='turn:'+JSON.stringify([r.id,r.turn]);
       add(id,r.turn+' · '+r.role,'turns',r);
       edge('chat:'+r.id,'contains',id);
     }
-    for(const r of await eligible('SELECT id,turn,reason FROM research_import_skips WHERE account=$1')) {
+    if(!groupMessages)for(const r of await eligible('SELECT id,turn,reason FROM research_import_skips WHERE account=$1')) {
       const id='skip:'+JSON.stringify([r.id,r.turn]);
       add(id,r.reason,'research_import_skips',r);
       edge('chat:'+r.id,'skipped',id);
@@ -76,7 +96,7 @@ export async function acceptanceSnapshot(pool,account,policyQuery) {
     }
     const reviewedLinks=await applyReviews(db,account,records,links);
     await db.query('COMMIT');
-    return {records:[...records.values()],links:reviewedLinks};
+    return groupMessages?conversationGraph(records,reviewedLinks):{records:[...records.values()],links:reviewedLinks};
   } catch(error) {await db.query('ROLLBACK');throw error;}
   finally {db.release();}
 }
