@@ -20,6 +20,8 @@ const doc={kind:z.enum(['website','pdf']),title:str,url:opt,text:opt,base64:opt,
 // explicitly configured account-admin or worker MCP instances.
 export const operations=[
   ['admin','catalog','GET','catalog','Read the deployment catalog.',none],
+  ['admin','inventory','GET','inventory','Browse importable sources, documents, chats and structured datasets.',{kind:opt,q:opt,offset:z.number().int().nonnegative().optional()}],
+  ['admin','import_control','POST','import-control','Pause, enable or replay an import. Use memory_rule to select or deselect chats.',{kind:str,id:str,action:z.enum(['pause','enable','replay'])}],
   ['admin','gpu_status','GET','local-inference','Inspect local inference allocation.',none],
   ['admin','gpu_set','POST','local-inference','Change local inference allocation.',{generation:z.union([str,z.number().int()]),enabled:z.boolean()}],
   ['admin','graph','POST','graph','Read the account knowledge graph.',none],
@@ -33,8 +35,8 @@ export const operations=[
   ['admin','import_mode','POST','import-mode','Set project import mode.',{mode:z.enum(['full','research'])}],
   ['admin','rule','POST','rule','Change an import rule, including erasure.',{id:str,scope:z.enum(['project','chat']),action:z.enum(['include','skip','erase'])}],
   ['worker','watch','GET','watch','Wait for a policy revision change.',{revision:str}],
-  ['worker','discover','POST','discover','Report a discovered chat.',{id:str,title:str,projectName:opt}],
-  ['worker','import','POST','import','Upload an eligible turn batch.',{id:str,revision:str,turns:z.array(z.object({id:str,role:z.enum(['user','assistant']),text:str,at:opt,parent:opt,position:z.number().int().optional()})),complete:z.boolean().optional()}],
+  ['worker','discover','POST','discover','Report a discovered chat.',{id:str,title:str,projectName:opt,feedKind:opt,needsManifest:z.boolean().optional()}],
+  ['worker','import','POST','import','Upload an eligible turn batch.',{id:str,revision:str,turns:z.array(z.object({id:str,role:z.enum(['user','assistant']),text:str,at:opt,parent:opt,previousTurn:opt,previousHash:opt,position:z.number().int().optional()})),complete:z.boolean().optional()}],
   ['worker','attachment','POST','attachment','Upload attachment status or bytes.',{id:str,turn:str,name:str,ref:str,status:str,revision:str,base64:opt}],
   ['worker','health','POST','health','Report feed health.',{kind:str,errors:z.number().int()}],
   ['worker','policy','POST','policy','Read or acknowledge the policy revision.',{ack:opt}]
@@ -48,6 +50,7 @@ export function registerOperations(server,profile,{url,token,account,project}){
     server.registerTool('memory_'+name,{description,inputSchema},async input=>{
       const target=new URL('/api/'+path,url);
       if(name==='watch')target.searchParams.set('revision',input.revision);
+      if(name==='inventory')for(const [key,value] of Object.entries(input))target.searchParams.set(key,String(value));
       const response=await callApi('memory_'+name,target,{method,redirect:'error',signal:AbortSignal.timeout(name==='watch'?35000:60000),
         headers:{authorization:'Bearer '+token,'content-type':'application/json'},
         body:method==='POST'?JSON.stringify({...input,account,project}):undefined});

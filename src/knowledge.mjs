@@ -4,7 +4,7 @@ const bad = (message, code = 400) => { throw Object.assign(Error(message), { cod
 const validText = (value, max) => typeof value === "string" && value.trim() && value.length <= max && !value.includes("\0");
 export const predicates = ["contains", "builds on", "responds to", "revises", "mentions"];
 
-export async function prepareDocument(b) {
+export async function prepareDocument(b,lookupPdf) {
   if (!validText(b.title, 512)) bad("A title is required");
   let url = null;
   if (b.url) {
@@ -34,6 +34,9 @@ export async function prepareDocument(b) {
     const bytes = Buffer.from(b.base64, "base64");
     if (!bytes.subarray(0, 1024).includes(Buffer.from("%PDF-")) || bytes.length > 10_000_000) bad("Invalid or oversized PDF");
     identity = bytes;
+    const id=createHash("sha256").update("pdf").update(bytes).digest("hex");
+    const cached=await lookupPdf?.(id);
+    if(cached)return {id,bytes,cached,url:url?.href||null};
     const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const task = getDocument({data: new Uint8Array(bytes), isEvalSupported: false, useSystemFonts: false});
     try {
@@ -51,17 +54,18 @@ export async function prepareDocument(b) {
       if (!pages.some(s => s.trim())) bad("No extractable text; OCR is required");
     } catch (e) { if (e.code === 400) throw e; bad("Unreadable or encrypted PDF"); }
     finally { await task.destroy(); }
+    return {id,bytes,pages,links,url:url?.href||null};
   } else bad("Unknown document type");
   return {id:createHash("sha256").update(b.kind).update(identity).digest("hex"), pages, links:[...new Set(links)], url:url?.href || null};
 }
 
-export async function saveDocument(db,b,doc) {
+export async function saveDocument(db,b,doc,force=false) {
   const key = [b.account,doc.id];
   const {rowCount}=await db.query(`INSERT INTO documents(account,id,title,url,kind,pages,links) VALUES($1,$2,$3,$4,$5,$6,$7)
     ON CONFLICT(account,id) DO UPDATE SET title=excluded.title,url=coalesce(excluded.url,documents.url),pages=excluded.pages,links=excluded.links,updated=now()
-    WHERE (documents.title,documents.url,documents.pages,documents.links) IS DISTINCT FROM
+    WHERE $8 OR (documents.title,documents.url,documents.pages,documents.links) IS DISTINCT FROM
     (excluded.title,coalesce(excluded.url,documents.url),excluded.pages,excluded.links)`,
-    [...key,b.title,doc.url,b.kind,JSON.stringify(doc.pages),JSON.stringify(doc.links)]);
+    [...key,b.title,doc.url,b.kind,JSON.stringify(doc.pages),JSON.stringify(doc.links),force]);
   if(!rowCount)return;
   await db.query("DELETE FROM document_links WHERE account=$1 AND id=$2",key);
   await db.query(`INSERT INTO document_links SELECT account,id,ordinality,f.* FROM documents

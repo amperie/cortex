@@ -106,55 +106,69 @@ async function drain(account, policy, feed) {
     if (check.revision !== policy.revision)
       throw Error("Policy changed during spool replay");
     if (check.effective === "include")
-      await upload(item.chat, account, policy.revision,feed);
+      await upload(item.chat,account,policy.revision,feed,check);
     await unlink(path);
   }
 }
-async function upload(chat, account, revision,feed) {
-  let batch = [],
-    size = 0;
-  const skipped=new Set();
-  const flush = async (complete) => {
-    const receipt=await api("import", {
-      account,
-      id: chat.id,
-      revision,
-      turns: batch,
-      complete,
-    });
-    for(const id of receipt?.skipped || []) skipped.add(id);
-    batch = [];
-    size = 0;
-  };
-  for (const [position, message] of chat.turns.entries()) {
-    const {attachments,...fields}=message;
-    const t = { ...fields, position };
-    const n = Buffer.byteLength(JSON.stringify(t));
-    if (n > 1900000) throw Error("Turn exceeds upload limit");
-    if (batch.length >= 400 || size + n > 1900000) await flush(false);
-    batch.push(t);
-    size += n;
+const hash=value=>createHash("sha256").update(value).digest("hex");
+async function upload(chat,account,revision,feed,policy){
+  const key=JSON.stringify([account,chat.id]);
+  const generation=JSON.stringify([chat.project,policy.import_mode,policy.replay_generation??revision]);
+  const previous=cache[key]?.turns;
+  if(cache[key]?.generation!==generation)cache[key]={generation,turns:{},dirty:true};
+  const state=cache[key],pendingFiles=[];
+  let batch=[],bytes=0,uploaded=0,skipped=0,pending=false;
+  async function flush(complete){
+    const receipt=await api("import",{account,id:chat.id,revision,complete,turns:batch.map(x=>x.turn)});
+    const omitted=new Set(receipt.skipped);
+    for(const x of batch){
+      state.turns[x.key]={signature:x.signature,body:x.body,omitted:omitted.has(x.turn.id)};
+    }
+    uploaded+=batch.length;batch=[];bytes=0;state.dirty=!complete;
   }
-  if(!chat.turns.some(m=>m.attachments?.length)) {await flush(true);return true;}
-  await flush(false);
-  let pending=false;
-  for(const message of chat.turns) for(const ref of message.attachments || []) {
-    if(skipped.has(message.id)) continue;
-    const {spoolBase64,...identity}=ref;
-    const data=spoolBase64!==undefined?{bytes:Buffer.from(spoolBase64,"base64")}:await original(identity,chat.attachmentSource,feed);
-    const key=createHash("sha256").update(JSON.stringify(identity)).digest("hex");
-    const receipt=await api("attachment",{account,id:chat.id,turn:message.id,revision,ref:key,name:ref.name,
-      status:data.bytes?"stored":data.status,base64:data.bytes?.toString("base64")});
-    if(receipt.status==="unavailable") pending=true;
+  const manifest=new Map((policy.manifest??[]).map(r=>[r.turn,r]));
+  for(const [position,message] of chat.turns.entries()){
+    const {attachments,...fields}=message,turn={...fields,position};
+    const id=JSON.stringify(message.id),saved=manifest.get(message.id);
+    const signature=hash(JSON.stringify(turn));
+    if(saved && !policy.replay_pending && saved.hash===hash(turn.text) && saved.role===turn.role && saved.position===position &&
+      (saved.parent_id??null)===(turn.parent??null) && (saved.source_time?Date.parse(saved.source_time):null)===(turn.at?Date.parse(turn.at):null))
+      state.turns[id]={signature,body:saved.hash};
+    const prior=state.turns[id];
+    if(prior?.signature!==signature){
+      const body=hash(turn.text);
+      if(position>0)turn.previousTurn=chat.turns[position-1].id;
+      const predecessor=prior?.body??saved?.hash??previous?.[id]?.body;
+      if(predecessor)turn.previousHash=predecessor;
+      const n=Buffer.byteLength(JSON.stringify(turn));
+      if(n>1900000)throw Error("Turn exceeds upload limit");
+      if(batch.length>=400||bytes+n>1900000)await flush(false);
+      batch.push({key:id,turn,signature,body});bytes+=n;
+    }else skipped++;
+    if(attachments?.length)pendingFiles.push({id,message,attachments});
   }
-  await api("import",{account,id:chat.id,revision,turns:[],complete:true});
-  return !pending;
+  if(batch.length||state.dirty)await flush(!pendingFiles.length);
+  for(const {id,message,attachments} of pendingFiles){
+    const entry=state.turns[id];
+    if(entry.omitted)continue;
+    for(const ref of attachments){
+      const {spoolBase64,...identity}=ref,refKey=hash(JSON.stringify(identity));
+      if(entry.files?.includes(refKey))continue;
+      const data=spoolBase64!==undefined?{bytes:Buffer.from(spoolBase64,"base64")}:await original(identity,chat.attachmentSource,feed);
+      const receipt=await api("attachment",{account,id:chat.id,turn:message.id,revision,ref:refKey,name:ref.name,
+        status:data.bytes?"stored":data.status,base64:data.bytes?.toString("base64")});
+      if(receipt.status==="unavailable")pending=true;
+      else (entry.files??=[]).push(refKey);
+    }
+  }
+  if(state.dirty)await flush(true);
+  return {pending,uploaded,skipped};
 }
 async function cycle() {
   let revision;
   const applied=new Map();
   for (const feed of conf.feeds) {
-    let chats = 0,
+    let uploadedTurns=0, skippedTurns=0, chats = 0,
       turns = 0,
       errors = 0;
     try {
@@ -201,7 +215,7 @@ async function cycle() {
         const { turns: messages, attachmentSource, ...metadata } = chat;
         const policy = await api("discover", {
           account: feed.account,
-          ...metadata,
+          ...metadata,feedKind:feed.kind,needsManifest:!cache[JSON.stringify([feed.account,chat.id])]?.generation,
         });
         const key = JSON.stringify([feed.account, chat.id]);
         const rules = [chatRules.get(chat.id), projectRules.get(chat.project)];
@@ -214,19 +228,11 @@ async function cycle() {
           delete cache[key];
           continue;
         }
-        const signature =
-          createHash("sha256").update(JSON.stringify(messages)).digest("hex") +
-          ":" +
-          policy.revision;
-        if (cache[key] !== signature) {
-          try {
-            if(await upload(chat, feed.account, policy.revision,feed)) cache[key] = signature;
-            else { delete cache[key];pendingPaths.add(attachmentSource.source); }
-          }catch(error){
-            if(error.analysisPending)await spoolChat(feed,chat);
-            throw error;
-          }
-        }
+        try{
+          const receipt=await upload(chat,feed.account,policy.revision,feed,policy);
+          uploadedTurns+=receipt.uploaded;skippedTurns+=receipt.skipped;
+          if(receipt.pending)pendingPaths.add(attachmentSource.source);
+        }catch(error){if(error.analysisPending)await spoolChat(feed,chat);throw error;}
       }
     } catch (e) {
       errors++;
@@ -243,7 +249,7 @@ async function cycle() {
       JSON.stringify({
         feed: feed.kind,
         chats,
-        visibleMessages: turns,
+        visibleMessages: turns,uploadedTurns,skippedTurns,
         errors,
       }),
     );

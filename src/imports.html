@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import inventory · Cortex</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#20322c;background:#f5f7f3}main{max-width:64rem;margin:2rem auto;padding:0 1rem}h1{margin:.5rem 0}h2{font-size:1.1rem}form,article,nav{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}article{padding:1rem 0;border-bottom:1px solid #cbd5cd}article div{flex:1;min-width:12rem}small{display:block;color:#435a50;overflow-wrap:anywhere}button,input,select{font:inherit;padding:.35rem .6rem}button{cursor:pointer}label{display:inline-flex;gap:.4rem;align-items:center}a{color:#18543d}summary{cursor:pointer}output{display:block;margin:1rem 0;min-height:1.5em}[hidden]{display:none}
+</style>
+<main><a href="/">Cortex</a><h1>Import inventory</h1>
+<form id="login"><label>Administrator token <input type="password" autocomplete="off" required></label><button>Connect</button></form>
+<output id="status" aria-live="polite"></output>
+<section id="content" hidden><details><summary>Connected feeds and import methods</summary><ul id="feeds"></ul></details>
+<form id="filters"><label>Source <select name="kind"><option value="">All sources</option><option value="chat">Chats</option><option value="attachment">Chat attachments</option><option value="dataset">Experiment datasets</option><option value="pdf">PDFs</option><option value="website">Web pages</option></select></label>
+<label>Find <input type="search" name="q" maxlength="256" placeholder="Title, account, project or ID"></label><button>Search</button></form>
+<div id="items"></div><nav><button id="prev">Previous</button><button id="next">Next</button></nav></section></main>
+<script>
+const $=id=>document.getElementById(id),el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text??''});
+let token='',offset=0,next=null,epoch=0;
+async function api(path,body){
+  const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:body&&JSON.stringify(body)});
+  const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed ('+r.status+')');return data;
+}
+function handle(fn){return async e=>{e?.preventDefault();try{await fn();}catch(err){$('status').textContent=err.message;}};}
+async function show(message=''){
+  const request=++epoch,params=new URLSearchParams(new FormData($('filters')));params.set('offset',offset);
+  const data=await api('inventory?'+params);if(request!==epoch)return;
+  $('content').hidden=false;$('login').hidden=true;next=data.next;$('prev').disabled=!offset;$('next').disabled=next===null;
+  $('feeds').replaceChildren(...[...data.feeds.map(f=>f.account+' · '+f.kind+' · '+f.device+(f.errors?' · scan errors':'')),
+    'PDF and web page submissions · navigator or browser extension',
+    ...data.datasets.map(d=>d.account+' · '+d.project+' · '+d.source)].map(v=>el('li',v)));
+  $('items').replaceChildren();$('status').textContent=message||(!data.items.length?'No matching imports.':'');
+  for(const item of data.items){
+    const row=el('article'),info=el('div'),name=el('strong',item.title),meta=el('small',[item.account,item.project,item.source].join(' · '));
+    const state=item.pending?'Re-import queued':item.checked?'Last import or check '+new Date(item.checked).toLocaleString():'Awaiting source check';
+    info.append(name,meta,el('small',state+(item.records!=null?' · '+item.records+' records':'')));row.append(info);
+    if(item.kind==='attachment'){row.append(el('small','Follows chat import selection'));$('items').append(row);continue;}
+    const label=el('label'),box=el('input');box.type='checkbox';box.checked=item.enabled;
+    box.setAttribute('aria-label','Enable import for '+item.title);label.append(box,' Import');row.append(label);
+    const control=(action)=>api('import-control',{account:item.account,project:item.project,kind:item.kind,id:item.id,action});
+    box.onchange=async()=>{box.disabled=true;try{
+      if(item.kind==='chat')await api('rule',{account:item.account,id:item.id,scope:'chat',action:box.checked?'include':'skip'});
+      else await control(box.checked?'enable':'pause');
+      await show('Import selection saved.');
+    }catch(err){box.checked=item.enabled;box.disabled=false;$('status').textContent=err.message;}};
+    const replay=el('button','Re-import');replay.disabled=!item.enabled||item.pending;
+    replay.onclick=handle(async()=>{replay.disabled=true;try{const r=await control('replay');
+      await show(r.queued?'Queued for the next source run.':'Re-imported from the archived source.');
+    }finally{replay.disabled=!item.enabled||item.pending;}});row.append(replay);
+    if(item.kind==='dataset'){
+      const records=el('button','View records'),list=el('ul');let cursor='0';
+      records.onclick=handle(async()=>{const r=await api('evidence/search',{account:item.account,project:item.project,
+        kind:{'mlflow-runs':'run','mlflow-metrics':'metric','mongo-states':'state'}[item.id],cursor,limit:25});
+        for(const hit of r.hits){const li=el('li'),a=el('a',hit.title||hit.native_id);
+          a.href='/#'+new URLSearchParams({account:item.account,project:item.project,source:hit.version});li.append(a);list.append(li);}
+        cursor=r.next;records.textContent=cursor?'More records':r.count+' records';records.disabled=!cursor;});
+      row.append(records);info.append(list);
+    }
+    $('items').append(row);
+  }
+}
+$('login').onsubmit=handle(async()=>{token=$('login').querySelector('input').value;await show();$('login').reset();});
+$('filters').onsubmit=handle(()=>{offset=0;return show();});
+$('prev').onclick=handle(()=>{offset=Math.max(0,offset-50);return show();});$('next').onclick=handle(()=>{offset=next;return show();});
+</script></html>

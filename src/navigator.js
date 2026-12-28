@@ -2,7 +2,6 @@
   const get = id => document.getElementById(id);
   const status = get("graphStatus"), account = get("knowledgeAccount"), tools = get("graphTools");
   let data, scope, selected, previous, labels;
-  if (openUi) get("unlockLabel").hidden = false;
   function action(button, work) {
     button.onclick = async () => {
       button.disabled = true;
@@ -26,7 +25,7 @@
     if(file) {
       panel.append(el("small",file.status==="stored"?file.size+" bytes · SHA-256 "+file.sha256:"Original "+file.status));
       if(file.status==="stored") panel.append(btn("Download original",async()=>{
-        const r=await fetch("/api/original",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({account:scope,fileKey:file.key,documentId:file.documentId})});
+        const r=await fetch("/api/original",{method:"POST",headers:{"Content-Type":"application/json",...(token && {Authorization:"Bearer "+token})},body:JSON.stringify({account:scope,fileKey:file.key,documentId:file.documentId})});
         if(!r.ok) throw Error("Original unavailable ("+r.status+")");
         const href=URL.createObjectURL(await r.blob()),a=el("a");
         a.href=href;a.download=data.nodes[selected];a.click();setTimeout(()=>URL.revokeObjectURL(href),60000);
@@ -62,7 +61,6 @@
   async function load() {
     const requested=account.value.trim();
     if(!requested) throw Error("Enter an account.");
-    if(get("unlockGraph").value) { token=get("unlockGraph").value;get("unlockGraph").value=""; }
     const result=await api("graph",{account:requested});
     if(account.value.trim()!==requested) return;
     scope=requested;data=result; clearEditor(); tools.hidden=false;
@@ -91,8 +89,9 @@
     const target=scope;
     const r=await api("document",{account:target,...body});
     if(scope!==target) return;
+    if(r.skipped==='paused'){status.textContent='Import paused for '+body.title;return;}
     selected="doc:"+r.id; await load();
-    status.textContent="Imported "+body.title+" · "+r.pages+" page(s)";
+    status.textContent=(r.extracted===false?'Reused archived PDF: ':'Imported ')+body.title+" · "+r.pages+" page(s)";
   }
   action(get("importPdf"),async()=>{
     const file=get("pdfFile").files[0];

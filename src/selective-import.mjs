@@ -22,9 +22,14 @@ export async function classifyBatch(pool,config,profiles,body,effectiveQuery) {
     readState:async()=>({authorized:await authorized(pool),allocation:await liveAllocation(pool,config.gpu),
       workspaceDailyUsd:0,policies:[[]]})});
   const decisions=new Map(),byId=new Map(body.turns.map(t=>[t.id,t]));
+  const missing=[...new Set(body.turns.map(t=>t.parent||t.previousTurn).filter(id=>id&&!byId.has(id)))];
+  if(missing.length){
+    const {rows}=await pool.query('SELECT turn AS id,right(body,512) AS text FROM turns WHERE account=$1 AND id=$2 AND turn=ANY($3)',[body.account,body.id,missing]);
+    for(const row of rows)byId.set(row.id,row);
+  }
   for(const [i,t] of body.turns.entries()){
     if(typeof t.text!=='string'||typeof t.id!=='string'||!['assistant','user'].includes(t.role)) throw Object.assign(Error('Invalid turn'),{code:400});
-    const prev=t.parent?byId.get(t.parent):body.turns[i-1];
+    const prev=t.parent||t.previousTurn?byId.get(t.parent||t.previousTurn):body.turns[i-1];
     const prompt=analysisPrompt(profile.goals,prev&&{turn:prev.id,text:prev.text.slice(-512)},{turn:t.id,text:t.text});
     const key=createHash('sha256').update(JSON.stringify([body.id,t.id,t.at,prompt,config.tasks.import_relevance,config.routes])).digest('hex');
     const args=[body.account,body.id,t.id,key];

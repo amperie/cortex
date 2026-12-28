@@ -39,7 +39,8 @@ $("capture").onclick=async()=>{
       body:JSON.stringify({account,...page})});
     if(!response.ok) throw Error("Import failed ("+response.status+").");
     await chrome.storage.local.set({server,account}); await chrome.storage.session.set({credential,credentialOrigin:server});
-    $("status").textContent="Imported "+page.title;
+    const result=await response.json();
+    $("status").textContent=(result.skipped==='paused'?'Import paused: ':result.extracted===false?'Reused archived PDF: ':'Imported ')+page.title;
   } catch(e) { $("status").textContent=e.message; }
   finally {button.disabled=false;}
 };

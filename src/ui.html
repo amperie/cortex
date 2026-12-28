@@ -93,6 +93,7 @@
   <main>
     <header>
       <h1>Chat imports</h1>
+      <a href="/imports">Import inventory</a>
       <b class="row"><img src="/cortex-icon.png" alt="" width="32" height="32" style="border-radius: 7px" />cortex</b>
     </header>
     <form data-open-ui="false">
@@ -113,13 +114,13 @@
     </section>
     <div id="workers"></div>
     <details id="analysis-review"><summary>Import decisions</summary>
-      <form><label>Account <input name="account" required></label><label>Project <input name="project" required></label><button>Review decisions</button></form>
+      <form><label>Account <select name="account" required></select></label><label>Project <select name="project" required></select></label><button>Review decisions</button></form>
       <div role="status"></div><ul></ul>
     </details>
     <section id="source-evidence">
       <h2>Experiment evidence</h2>
-      <form id="evidence-search"><label>Account <input name="account" required></label>
-        <label>Project <input name="project" required></label>
+      <form id="evidence-search"><label>Account <select name="account" required></select></label>
+        <label>Project <select name="project" required></select></label>
         <label>Find <input name="query" placeholder="Run ID or words"></label>
         <select name="kind" aria-label="Record type"><option value="">All records</option><option value="run">Runs</option><option value="metric">Metric histories</option><option value="state">Mongo publications</option></select>
         <button>Search evidence</button> <button type="button" id="evidence-passages">Find source passages</button></form>
@@ -133,10 +134,8 @@
     </section>
     <section id="knowledge">
       <h2>Knowledge navigator</h2>
-      <label>Account <input id="knowledgeAccount" list="knownAccounts" /></label>
-      <datalist id="knownAccounts"></datalist>
+      <label>Account <select id="knowledgeAccount"></select></label>
       <button id="loadGraph">Explore</button>
-      <label id="unlockLabel" hidden>Administrator token <input type="password" id="unlockGraph" autocomplete="off" /></label>
       <p id="graphStatus" role="status"></p>
       <div id="graphTools" hidden>
         <label>Find a record <input type="search" id="nodeSearch" /></label>
@@ -190,7 +189,7 @@
     const gpuPanel=document.querySelector('#gpu-panel'), gpuSwitch=document.querySelector('#local-inference');
     let gpuState, gpuBusy=false;
     async function refreshGpu(change=false) {
-      if (!token || gpuBusy) return;
+      if ((!openUi && !token) || gpuBusy) return;
       gpuBusy=true; gpuSwitch.disabled=true;
       try {
         gpuState=await api('local-inference',change ? {generation:gpuState.generation,enabled:gpuSwitch.checked} : undefined);
@@ -284,9 +283,23 @@
       busy = true;
       try {
         const data = await api("catalog");
-        const accounts = [...new Set([...data.chats,...data.feeds,...data.projects].map(r=>r.account))];
-        knownAccounts.replaceChildren(...accounts.map(value=>Object.assign(el("option"),{value})));
-        if (!knowledgeAccount.value && accounts.length) knowledgeAccount.value = accounts[0];
+        const scopes=[...data.projects,...data.chats,...data.documentScopes];
+        const accounts=[...new Set([...scopes,...data.feeds].map(r=>r.account))].sort();
+        function options(select,values,preferred){
+          if(select.length!==values.length || values.some((v,i)=>select.options[i].value!==v))
+            select.replaceChildren(...values.map(v=>new Option(v,v)));
+          if(values.includes(preferred))select.value=preferred;
+        }
+        options(knowledgeAccount,accounts,knowledgeAccount.value);
+        for(const f of document.querySelectorAll('#evidence-search,#analysis-review form')){
+          const a=f.elements.account,p=f.elements.project;
+          const hash=new URLSearchParams(location.hash.slice(1));
+          const initial=!a.length && f.id==='evidence-search';
+          options(a,accounts,initial?hash.get('account'):a.value);
+          const projects=preferred=>options(p,[...new Set(scopes.filter(r=>r.account===a.value).map(r=>r.project))].sort(),preferred);
+          projects(initial?hash.get('project'):p.value);
+          a.onchange=()=>projects(null);
+        }
         msg.textContent = "";
         workers.textContent = data.workers
           .map(
@@ -384,7 +397,7 @@
     }
     const form = document.querySelector("form");
     const openUi = form.dataset.openUi === "true";
-    if (openUi) { form.hidden = true; refresh(); }
+    if (openUi) { form.remove(); refresh(); refreshGpu(); }
     form.onsubmit = (e) => {
       e.preventDefault();
       token = e.target.querySelector("input").value;

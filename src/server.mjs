@@ -7,13 +7,15 @@ import {explainSelection} from "./evidence-model.mjs";
 import {classifyBatch} from "./selective-import.mjs";
 import {validate as validateLlmConfig} from "./llm-config.mjs";
 import { readFile } from "node:fs/promises";
-import { timingSafeEqual } from "node:crypto";
+import { createHash,timingSafeEqual } from "node:crypto";
+import {importDocument} from "./document-import.mjs";
+import {inventory,importControl} from "./import-inventory.mjs";
 import pg from "pg";
 import { recall, reconcile } from "./hindsight.mjs";
 import { zipSync } from "fflate";
 import { reserve,storeOriginal,readOriginal,collectOrphans } from "./file-store.mjs";
 import { migrate } from "./migrate.mjs";
-import { graph, editLink, prepareDocument, saveDocument } from "./knowledge.mjs";
+import { graph, editLink } from "./knowledge.mjs";
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
 if (!DATABASE_URL || !ADMIN_TOKEN || !WORKERS)
@@ -59,6 +61,7 @@ const ui = (await readFile(new URL("./ui.html", import.meta.url),"utf8")).replac
 const icon = await readFile(new URL("./cortex-icon.png", import.meta.url));
 const navigatorScript = await readFile(new URL("./navigator.js", import.meta.url));
 const evidenceScript = await readFile(new URL("./evidence-ui.js",import.meta.url));
+const inventoryPage=await readFile(new URL("./imports.html",import.meta.url));
 const extensionZip = zipSync(Object.fromEntries(await Promise.all(
   ["manifest.json","popup.html","popup.js","icon16.png","icon48.png","icon128.png"].map(async name=>[name,await readFile(new URL("../extension/"+name,import.meta.url))])
 )));
@@ -76,7 +79,7 @@ const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS 
  WHEN c.choice='include' OR p.choice='include' THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
-const apiRoutes=new Set(('watch health policy local-inference catalog graph link document passage original recall conversation '+
+const apiRoutes=new Set(('watch health policy local-inference catalog inventory import-control graph link document passage original recall conversation '+
   'analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
   'evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
@@ -102,6 +105,10 @@ http
     let db;
     try {
       const path = req.url;
+      if(req.method==='GET' && path==='/imports'){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
+        return res.end(inventoryPage);
+      }
       if(req.method==='GET' && path==='/evidence-ui.js'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(evidenceScript);}
       if (req.method === "GET" && path === "/cortex-web-import.zip") {
         res.writeHead(200, {"Content-Type":"application/zip","Content-Disposition":"attachment; filename=cortex-web-import.zip"});
@@ -124,18 +131,25 @@ http
         return res.end(ui);
       }
       const auth = req.headers.authorization || "";
-      const openCatalog = openUi && !auth && req.headers.host === openUi.host && (
-        (req.method === "GET" && path === "/api/catalog") ||
-        (req.method === "POST" && ["/api/import-mode","/api/rule","/api/conversation","/api/recall"].includes(path) && req.headers.origin === openUi.origin &&
+      const openBrowser = openUi && !auth && req.headers.host === openUi.host && (
+        (req.method === "GET" && ["/api/catalog","/api/local-inference"].includes(path) &&
+         (!req.headers.origin || req.headers.origin===openUi.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
+        (req.method === "POST" && (path.startsWith("/api/evidence/") ||
+         ["/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference",
+          "/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === openUi.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
-      const admin = openCatalog || eq(auth, "Bearer " + ADMIN_TOKEN);
+      const admin = openBrowser || eq(auth, "Bearer " + ADMIN_TOKEN);
       const device = Object.entries(devices).find(([, d]) =>
         eq(auth, "Bearer " + d.token),
       );
       if (!admin && !device) fail(401);
+      if(req.method==='GET' && path.split('?')[0]==='/api/inventory'){
+        if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
+        return send(200,await inventory(pool,new URL(path,'http://localhost').searchParams,query));
+      }
       if(path==="/api/local-inference"){
-        if(!eq(auth,"Bearer "+ADMIN_TOKEN)) fail(403);
+        if(!admin) fail(403);
         if(!llmConfig) fail(404);
         if(req.method==="GET") return send(200,await gpuStatus(pool,llmConfig));
       }
@@ -174,6 +188,7 @@ http
             await pool.query("SELECT * FROM feeds ORDER BY device,account")
           ).rows,
           projects: (await pool.query("SELECT * FROM projects")).rows,
+          documentScopes: (await pool.query("SELECT DISTINCT account,'Unassigned' AS project FROM documents")).rows,
         });
       }
       if (req.method !== "POST") fail(404);
@@ -194,8 +209,16 @@ http
       }
       if(path==="/api/local-inference" && b) return send(200,await setGpu(pool,llmConfig,b));
       if (!b || !str(b.account)) fail(400);
-      if(path==='/api/analysis-review'){
+      if(path==='/api/import-control'){
         if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
+        if(['pdf','website'].includes(b.kind) && b.action==='replay' && str(b.id))
+          return send(200,await importDocument(pool,{account:b.account},b.id));
+        const receipt=await importControl(pool,b,query);
+        if(b.kind==='chat')for(const wake of waiters)wake();
+        return send(200,receipt);
+      }
+      if(path==='/api/analysis-review'){
+        if(!admin)fail(403);
         if(!str(b.project))fail(400);
         if(b.action){
           if(!['keep','skip'].includes(b.action)||!str(b.id)||!str(b.turn)||!str(b.jobKey,64))fail(400);
@@ -215,7 +238,7 @@ http
         return send(200,{counts,review});
       }
       if(path.startsWith('/api/evidence/')){
-        if(!eq(auth,'Bearer '+ADMIN_TOKEN)) fail(403);
+        if(!admin) fail(403);
         const operation=path.slice('/api/evidence/'.length);
         const result=await evidenceRequest(pool,operation,b);
         if(operation==='ask') void runInvestigations();
@@ -260,11 +283,11 @@ http
         const saved=await pool.query("SELECT points FROM chat_research_digests WHERE account=$1 AND id=$2",[b.account,b.id]);
         return send(200,{title:rows[0].title,messages,count:messages.length,summary:saved.rows[0]?.points ?? digest(messages)});
       }
-      const document = path === "/api/document" ? await prepareDocument(b) : null;
+      if(path==="/api/document")return send(200,await importDocument(pool,b));
       const decisions=path==='/api/import' && device && Array.isArray(b.turns) && b.turns.length<=500 ?
         await classifyBatch(pool,llmConfig,analysisProfiles,b,query) : null;
       db = await pool.connect();
-      const objectId=(path==="/api/attachment" && device && b.status==="stored") || (document && b.kind==="pdf") ? await reserve(db) : null;
+      const objectId=(path==="/api/attachment" && device && b.status==="stored") ? await reserve(db) : null;
       await db.query(path === "/api/graph" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
       if (path === "/api/graph") {
         const data = await graph(db,b.account);
@@ -297,13 +320,6 @@ http
           RETURNING status,sha256`,[b.account,b.id,b.turn,b.ref,b.name,b.status,hash,length]);
         if(hash && stored.rows[0].sha256!==hash) await db.query("DELETE FROM attachment_blobs o WHERE account=$1 AND sha256=$2 AND NOT EXISTS(SELECT 1 FROM chat_files f WHERE f.account=o.account AND f.sha256=o.sha256) AND NOT EXISTS(SELECT 1 FROM documents d WHERE d.account=o.account AND d.original_sha256=o.sha256)",[b.account,hash]);
         result={status:stored.rows[0].status};
-      } else if (path === "/api/document") {
-        await saveDocument(db,b,document);
-        if(objectId) {
-          const bytes=Buffer.from(b.base64,"base64"), hash=await storeOriginal(db,b.account,bytes,objectId);
-          await db.query("UPDATE documents SET original_sha256=$3,original_size=$4 WHERE account=$1 AND id=$2",[b.account,document.id,hash,bytes.length]);
-        }
-        result = { id:document.id, pages:document.pages.length };
       } else if (path === "/api/link") {
         await editLink(db,b);
       } else if(path==="/api/import-mode" && admin){
@@ -341,7 +357,7 @@ http
             [account, id],
           );
           await db.query(
-            `UPDATE chats SET erased=true,title='',choice='skip',imported=NULL WHERE account=$1 AND ${col}=$2`,
+            `UPDATE chats SET erased=true,replay_generation=replay_generation+1,title='',choice='skip',imported=NULL WHERE account=$1 AND ${col}=$2`,
             [account, id],
           );
           await db.query("DELETE FROM attachment_blobs o WHERE account=$1 AND NOT EXISTS(SELECT 1 FROM chat_files f WHERE f.account=o.account AND f.sha256=o.sha256) AND NOT EXISTS(SELECT 1 FROM documents d WHERE d.account=o.account AND d.original_sha256=o.sha256)",[account]);
@@ -354,20 +370,23 @@ http
       } else if (path === "/api/discover" && device) {
         if (!str(b.id) || !str(b.project) || !str(b.title, 1024)) fail(400);
         await db.query(
-          `INSERT INTO chats(account,id,project,title,project_name) VALUES($1,$2,$3,$4,$5)
- ON CONFLICT(account,id) DO UPDATE SET observed=now(), title=CASE WHEN chats.erased THEN '' ELSE excluded.title END,
+          `INSERT INTO chats(account,id,project,title,project_name,feed_kind) VALUES($1,$2,$3,$4,$5,$6)
+ ON CONFLICT(account,id) DO UPDATE SET observed=now(),feed_kind=coalesce(excluded.feed_kind,chats.feed_kind), title=CASE WHEN chats.erased THEN '' ELSE excluded.title END,
  project=CASE WHEN excluded.project='Unassigned' THEN chats.project ELSE excluded.project END,
  project_name=CASE WHEN excluded.project='Unassigned' THEN chats.project_name WHEN chats.project=excluded.project THEN coalesce(excluded.project_name,chats.project_name) ELSE excluded.project_name END`,
-          [b.account, b.id, b.project, b.title, str(b.projectName) ? b.projectName : null],
+          [b.account, b.id, b.project, b.title, str(b.projectName) ? b.projectName : null,str(b.feedKind,64)?b.feedKind:null],
         );
         result = (
           await db.query(
-            "SELECT effective,$3::text AS revision FROM (" +
+            "SELECT effective,import_mode,replay_generation,replay_pending,imported,$3::text AS revision FROM (" +
               query +
               ") q WHERE account=$1 AND id=$2",
             [b.account, b.id, rev],
           )
         ).rows[0];
+        if(b.needsManifest && result.effective==='include' && result.import_mode==='full' && result.imported){
+          result.manifest=(await db.query("SELECT turn,role,encode(sha256(convert_to(body,'UTF8')),'hex') AS hash,source_time,parent_id,position FROM turns WHERE account=$1 AND id=$2",[b.account,b.id])).rows;
+        }
       } else if (path === "/api/import" && device) {
         if (b.revision !== rev) fail(409);
         const row = (
@@ -391,6 +410,7 @@ http
             !str(t.text, 1500000)
           )
             fail(400);
+          const originalText=t.text;
           if(row.import_mode==="research"){
             const d=decisions?.items.get(t.id);
             const reason=d?(d.decision==='skip'?d.reason:null):skipReason(t.text);
@@ -403,12 +423,13 @@ http
           }
           await db.query("DELETE FROM research_import_skips WHERE account=$1 AND id=$2 AND turn=$3",[b.account,b.id,t.id]);
           await db.query(
-            `INSERT INTO turns(account,id,turn,role,body,source_time,parent_id,position)
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(account,id,turn)
+            `INSERT INTO turns(account,id,turn,role,body,source_time,parent_id,position,source_hash)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(account,id,turn)
              DO UPDATE SET role=excluded.role,body=excluded.body,source_time=excluded.source_time,
-             parent_id=excluded.parent_id,position=excluded.position
+             parent_id=excluded.parent_id,position=excluded.position,source_hash=excluded.source_hash
              WHERE excluded.source_time IS NOT NULL AND
-             (turns.source_time IS NULL OR excluded.source_time>turns.source_time)`,
+             (turns.source_time IS NULL OR excluded.source_time>turns.source_time) OR
+               (excluded.source_time IS NOT DISTINCT FROM turns.source_time AND $10::bytea=coalesce(turns.source_hash,sha256(convert_to(turns.body,'UTF8'))))`,
             [
               b.account,
               b.id,
@@ -417,7 +438,8 @@ http
               t.text,
               t.at || null,
               t.parent || null,
-              t.position ?? null,
+              t.position ?? null,t.text===originalText?null:createHash("sha256").update(originalText).digest(),
+              /^[0-9a-f]{64}$/.test(t.previousHash)?Buffer.from(t.previousHash,"hex"):null,
             ],
           );
         }
@@ -425,7 +447,7 @@ http
         if(b.complete===true) await refreshDigest(db,b.account,b.id);
         if (b.complete === true)
           await db.query(
-            "UPDATE chats SET imported=now() WHERE account=$1 AND id=$2",
+            "UPDATE chats SET imported=now(),replay_pending=false WHERE account=$1 AND id=$2",
             [b.account, b.id],
           );
       } else if (path === "/api/health" && device) {

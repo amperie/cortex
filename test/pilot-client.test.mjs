@@ -24,10 +24,13 @@ test('NURESA pilot: MCP search and evidence, browser selection, follow-up and na
   const browser=await chromium.launch();t.after(()=>browser.close());
   const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(env.CORTEX_URL);
-  await page.locator('form').first().locator('input').fill(env.ADMIN_TOKEN);
-  await page.getByRole('button',{name:'Connect',exact:true}).click();
+  const login=page.getByRole('button',{name:'Connect',exact:true});
+  if(await login.isVisible()){
+    await page.locator('input[type=password]').fill(env.ADMIN_TOKEN);
+    await login.click();
+  }
   const search=page.locator('#evidence-search');
-  await search.locator('[name=account]').fill('nuresa');await search.locator('[name=project]').fill('blind-6-2');
+  await search.locator('[name=account]').selectOption('nuresa');await search.locator('[name=project]').selectOption('blind-6-2');
   await search.locator('[name=kind]').selectOption('run');
   const begin=performance.now();await search.getByRole('button',{name:'Search evidence'}).click();
   await page.locator('#evidence-list button').first().waitFor();
@@ -43,7 +46,8 @@ test('NURESA pilot: MCP search and evidence, browser selection, follow-up and na
     if(question.startsWith('How many'))assert.ok(answer.includes(runs.count+' accessible records'));
     else assert.match(answer,/adjacent\.D-real in mlflow-runs: \d+ numeric observations, range .+, mean [-\d.e+]+/);
   }
-  await page.locator('#evidence-answer button').first().click();
+  await page.locator('#evidence-answer details summary').first().click();
+  await page.locator('#evidence-answer details button').first().click();
   await page.locator('#evidence-detail pre').waitFor();
   assert.ok(page.url().includes('source='));
   const cited=await call('memory_get_evidence',{version:new URLSearchParams(new URL(page.url()).hash.slice(1)).get('source')});

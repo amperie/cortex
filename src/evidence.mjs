@@ -151,6 +151,8 @@ async function structuredAnswer(db,job){
   const question=job.question.toLowerCase();
   const metricNames=(await db.query(`SELECT DISTINCT jsonb_object_keys(v.payload->'metrics') AS name ${members}`,args)).rows.map(r=>r.name);
   let metrics=metricNames.filter(k=>question.includes(k.toLowerCase()));
+  const overview=/\b(interesting|summari[sz]e|summary|highlights?|standouts?|notable|insights?|overview)\b/.test(question);
+  if(overview && !metrics.length)metrics=metricNames.sort().slice(0,8);
   if(!metrics.length && /\b(those|these|them|same)\b/.test(question)){
     const previous=(await db.query("SELECT result->'metrics' AS metrics FROM evidence_questions WHERE selection=$1 AND state='completed' AND created<(SELECT created FROM evidence_questions WHERE id=$2) ORDER BY created DESC LIMIT 1",[job.selection,job.id])).rows[0];
     metrics=(previous?.metrics||[]).filter(k=>metricNames.includes(k));
@@ -169,7 +171,23 @@ async function structuredAnswer(db,job){
     ORDER BY v.version LIMIT 20`,args)).rows;
   const counts=groups.map(g=>g.count+' '+g.source+(g.status?' ('+g.status+')':'')).join(', ');
   let answer=`The selection contains ${total} accessible records${counts?': '+counts:''}.`;
-  for(const r of summaries) answer+=` ${r.metric} in ${r.source}: ${r.n} numeric observations, range ${r.minimum} to ${r.maximum}, mean ${r.mean}.`;
+  const highlights=[];
+  if(overview && metrics.length){
+    const pairs=(await db.query(`SELECT v.version::text AS version,v.payload->>'title' AS title,k AS metric,
+      (v.payload->'metrics'->>k)::float8 AS actual,(v.payload->'metrics'->>(left(k,-5)||'-shuffle'))::float8 AS shuffled
+      FROM (SELECT v.version,v.source,v.payload ${members}) v CROSS JOIN LATERAL jsonb_object_keys(v.payload->'metrics') k
+      WHERE v.source='mlflow-runs' AND k=ANY($2) AND right(k,5)='-real'
+        AND jsonb_typeof(v.payload->'metrics'->k)='number' AND jsonb_typeof(v.payload->'metrics'->(left(k,-5)||'-shuffle'))='number'
+      ORDER BY abs((v.payload->'metrics'->>k)::float8-(v.payload->'metrics'->>(left(k,-5)||'-shuffle'))::float8) DESC,v.version,k LIMIT 4`,[...args,metrics])).rows;
+    for(const p of pairs)highlights.push({text:`In ${p.title}, ${p.metric} was ${p.actual} versus ${p.shuffled} for ${p.metric.replace(/-real$/,'-shuffle')} (difference ${Number((p.actual-p.shuffled).toPrecision(6))}).`,version:p.version});
+  }
+  if(highlights.length){
+    const runs=groups.filter(g=>g.source==='mlflow-runs').reduce((n,g)=>n+g.count,0);
+    const coverage=summaries.filter(s=>s.source==='mlflow-runs').map(s=>s.n);
+    answer=highlights.map(h=>h.text).join(' ');
+    if(coverage.length && coverage.every(n=>n===1) && runs>1)
+      answer+=` Each reported metric has a value in only one of the ${runs} selected runs. These are within-run comparisons; they do not establish replication.`;
+  }else for(const r of summaries) answer+=` ${r.metric} in ${r.source}: ${r.n} numeric observations, range ${r.minimum} to ${r.maximum}, mean ${r.mean}.`;
   if(!summaries.length && !/\b(count|how many|summary|summarize|inventory)\b/.test(question)) answer+=' The available structured checks do not settle this question.';
   const replication=/\breplicat(?:e|ed|ion)\b/.test(question);
   let checks;
@@ -190,7 +208,7 @@ async function structuredAnswer(db,job){
     required:replication?['original protocol','distinct native runs','donor and split manifests','comparable metric definition']:metrics.length?['metric key','scope','numeric observations']:['source inventory','run status'],
     operations:['resolve selection','group native records',...(metrics.length?['aggregate selected metrics']:[]),'check publication references'],
     stopReason:replication&&!checks?.length?'required manifest checks unavailable':'bounded structured checks completed'};
-  return {answer,plan,checks,metrics,summaries,groups,citations:refs,unresolvedReferences:missing,coverage:total+' accessible selected records',status:'partial',
+  return {answer,plan,checks,metrics,summaries,groups,highlights,citations:refs,unresolvedReferences:missing,coverage:total+' accessible selected records',status:'partial',
     gap:'Inventory counts and native references are verified. Scientific conclusions require cited protocol and control evidence.'};
 }
 

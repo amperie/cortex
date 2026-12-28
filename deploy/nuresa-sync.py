@@ -32,7 +32,18 @@ def number(value):
     return value if math.isfinite(value) else str(value)
 
 
-def collect(config):
+def collect(config, enabled=None):
+    if enabled is None:
+        enabled = {"mlflow-runs","mlflow-metrics","mongo-states"}
+    inventory = {}
+    if enabled & {"mlflow-runs","mlflow-metrics"}:
+        inventory.update(collect_mlflow(config, enabled))
+    if "mongo-states" in enabled:
+        inventory["mongo-states"] = collect_mongo(config)
+    return inventory
+
+
+def collect_mlflow(config, enabled):
     client = MlflowClient(tracking_uri=config["tracking_uri"])
     experiment = client.get_experiment(config["experiment_id"])
     if experiment.name != config["experiment_name"]:
@@ -46,6 +57,9 @@ def collect(config):
             "params": {k: run.data.params[k] for k in config["params"] if k in run.data.params},
             "metrics": {k: number(v) for k, v in run.data.metrics.items() if k in config["metrics"]},
         }
+    inventory = {"mlflow-runs":runs} if "mlflow-runs" in enabled else {}
+    if "mlflow-metrics" not in enabled:
+        return inventory
     histories = {}
     for run_id, run in runs.items():
         for metric in run["metrics"]:
@@ -54,6 +68,10 @@ def collect(config):
                 "kind": "metric", "title": metric, "run": run_id,
                 "samples": sorted([[m.timestamp, m.step, number(m.value)] for m in values], key=lambda s:(s[0],s[1],str(s[2]))),
             }
+    return {**inventory,"mlflow-metrics":histories}
+
+
+def collect_mongo(config):
     states = {}
     with MongoClient(os.environ["CORTEX_NURESA_MONGO_URI"], serverSelectionTimeoutMS=5000) as mongo:
         db = mongo[config["mongo_db"]]
@@ -69,7 +87,7 @@ def collect(config):
                 "collection":config["mongo_db"]+"."+config["collection"],"reference_field":"mlflow."+config["mongo_tracking_key"],
                 "campaign":row.get("campaign"),"run_reference":run_id,
                 "metrics":{k:number(metrics[k]) for k in config["metrics"] if isinstance(metrics.get(k),(int,float))}}
-    return {"mlflow-runs":runs,"mlflow-metrics":histories,"mongo-states":states}
+    return states
 
 
 def sync(config, connection):
@@ -83,8 +101,14 @@ def sync(config, connection):
         db.execute("INSERT INTO source_enrollment VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",(*scope,enrollment))
         if db.execute("SELECT connector_config_hash FROM source_enrollment WHERE account=%s AND project=%s",scope).fetchone()[0] != enrollment:
             raise ValueError("Source enrollment changed; use a distinct project or migrate the existing enrollment")
+        db.execute("INSERT INTO projects(account,project) VALUES(%s,%s) ON CONFLICT DO NOTHING",scope)
         cutoff = datetime.now(timezone.utc)
-        inventory = collect(config)
+        for source,label in [("mlflow-runs",config["experiment_name"]),("mlflow-metrics",config["experiment_name"]),("mongo-states",config["mongo_db"]+"."+config["collection"])]:
+            db.execute("""INSERT INTO source_import_settings(account,project,source,label) VALUES(%s,%s,%s,%s)
+                ON CONFLICT(account,project,source) DO UPDATE SET label=excluded.label
+                WHERE source_import_settings.label IS DISTINCT FROM excluded.label""",(*scope,source,label))
+        enabled = {row[0] for row in db.execute("SELECT source FROM source_import_settings WHERE account=%s AND project=%s AND enabled",scope)}
+        inventory = collect(config,enabled)
         for source, rows in inventory.items():
             partition = (*scope, source)
             current = {k:(v,h,vis) for k,v,h,vis in db.execute("""
@@ -114,6 +138,7 @@ def sync(config, connection):
                     counts["withdrawn"] += 1
             db.execute("""INSERT INTO source_coverage VALUES(%s,%s,%s,%s,%s) ON CONFLICT(account,project,source)
                 DO UPDATE SET cutoff=excluded.cutoff,records=excluded.records""",(*partition,cutoff,len(rows)))
+            db.execute("UPDATE source_import_settings SET replay_requested=NULL WHERE account=%s AND project=%s AND source=%s AND replay_requested IS NOT NULL",partition)
     return dict(counts)
 
 
