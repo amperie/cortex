@@ -5,21 +5,49 @@ export function topicsView(root,status,account,records,signal){
   const choices=new Set(records.filter(r=>r.id.startsWith('project:')).map(r=>r.metadata.project||r.id.slice(8)));
   if(records.some(r=>r.id.startsWith('doc:')))choices.add('Unassigned');
   for(const p of [...choices].sort())projects.add(new Option(p,p));
-  label.append(projects);form.append(label,go);root.replaceChildren(form,cards);
+  const threshold=document.createElement('input'),value=el('output'),setting=el('label','Similarity threshold ');
+  Object.assign(threshold,{type:'range',min:'0',max:'1',step:'0.01',disabled:true});
+  threshold.setAttribute('aria-label','Similarity threshold');
+  threshold.setAttribute('aria-describedby','topic-threshold-help');
+  const help=el('small','Lower values group more loosely. Higher values require closer matches. Curated topics stay together.');
+  help.id='topic-threshold-help';
+  const display=n=>{threshold.value=n;value.textContent=Number(n).toFixed(2)};
+  threshold.oninput=()=>{value.textContent=Number(threshold.value).toFixed(2)};
+  label.append(projects);setting.append(threshold,' ',value);form.append(label,setting,go,help);root.replaceChildren(form,cards);
   status.textContent='Choose a project to discover topics across its sources.';
   go.disabled=!projects.length;
   let generation=0;
-  projects.onchange=()=>{generation++;cards.replaceChildren();go.disabled=false;status.textContent='Choose Discover topics to load this project.'};
+  async function loadSetting(){
+    const epoch=++generation;cards.replaceChildren();go.disabled=threshold.disabled=true;value.textContent='';
+    if(!projects.length)return;
+    try{
+      const data=await request('topics',{account,project:projects.value,action:'settings'});
+      if(signal.aborted||epoch!==generation)return;
+      display(data.threshold);go.disabled=threshold.disabled=false;status.textContent='Choose Discover topics or adjust the threshold.';
+    }catch(e){if(!signal.aborted&&epoch===generation){go.disabled=false;status.textContent=e.message}}
+  }
+  projects.onchange=loadSetting;
   async function request(op,body){
     const res=await fetch('/api/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
     const data=await res.json();if(!res.ok)throw Error(data.error||'Request failed ('+res.status+')');return data;
   }
+  threshold.onchange=async()=>{
+    const epoch=++generation;cards.replaceChildren();projects.disabled=threshold.disabled=go.disabled=true;
+    status.textContent='Saving threshold…';
+    try{
+      await request('topics',{account,project:projects.value,action:'set_threshold',threshold:Number(threshold.value)});
+      if(!signal.aborted&&epoch===generation){projects.disabled=threshold.disabled=false;form.requestSubmit()}
+    }catch(e){
+      if(!signal.aborted&&epoch===generation){projects.disabled=false;await loadSetting();if(!signal.aborted)status.textContent=e.message}
+    }
+  };
   form.onsubmit=async event=>{
     event.preventDefault();const epoch=++generation,scope={account,project:projects.value};
     const active=()=>!signal.aborted && epoch===generation;
     go.disabled=true;cards.replaceChildren();status.textContent='Comparing project evidence…';
     try{
       const result=await request('topics',scope);if(!active())return;
+      display(result.threshold);threshold.disabled=false;
       const missing=[];
       for(const t of result.topics){
         const card=el('article'),title=el('h3',t.name||'Topic awaiting name'),summary=el('p',t.summary||'Waiting for the LLM description.');
@@ -77,4 +105,5 @@ export function topicsView(root,status,account,records,signal){
     }catch(e){if(active())status.textContent=e.message+' Use Discover topics to retry.'}
     finally{if(active())go.disabled=false}
   };
+  void loadSetting();
 }

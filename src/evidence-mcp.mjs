@@ -24,7 +24,7 @@ register('memory_search_passages','passages','Search current project passages us
 register('memory_get_passage','passage','Open an exact cited passage by its passage ID. Returns the excerpt, native record and turn or page, character offsets and current-version flag.',{passage:version});
 if(process.env.CORTEX_MCP_PROFILE!=='worker')server.registerTool('memory_topics',{
   description:'Discover, describe or curate topics in the configured project and database. List before describing or editing. Edits require the returned revision.',
-  inputSchema:{action:z.enum(['list','describe','curate']),id:z.string().optional(),revision:z.string().optional(),
+  inputSchema:{action:z.enum(['list','describe','curate','settings','set_threshold']),threshold:z.number().min(0).max(1).optional(),id:z.string().optional(),revision:z.string().optional(),
     edit:z.enum(['rename','dismiss','merge','split']).optional(),name:z.string().optional(),other:z.string().optional(),members:z.array(z.string()).optional()}
 },async input=>{
   const r=await callApi('memory_topics',new URL('/api/topics',url),{method:'POST',

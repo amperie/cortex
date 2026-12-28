@@ -26,7 +26,10 @@ class Model(BaseHTTPRequestHandler):
         body=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path=="/embed":
             vector=[0.0]*384
-            vector[1 if "unrelated" in body["text"] else 0]=1.0
+            if '"drift"' in body["text"]:
+                vector[:2]=[0.8,0.6]
+            else:
+                vector[2 if "unrelated" in body["text"] else 0]=1.0
             result={"model":"fixture-encoder","values":vector}
         else:
             self.server.calls+=1
@@ -90,6 +93,18 @@ class TopicsBrowser(unittest.TestCase):
                         card.get_by_text("Sensor drift measurements",exact=True).wait_for()
                         self.assertEqual(card.count(),1)
                         self.assertIn("Both records",card.locator("p").first.inner_text())
+                        threshold=page.get_by_role("slider",name="Similarity threshold")
+                        def adjust(n):
+                            threshold.evaluate("(s,n)=>{s.value=n;s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'))}",n)
+                        adjust("0.90")
+                        page.locator("#inspector-status").get_by_text("0 topics",exact=False).wait_for()
+                        self.assertEqual(card.count(),0)
+                        page.reload()
+                        page.locator("#inspector-topics").click()
+                        page.wait_for_function("document.querySelector('#inspector-plot output')?.textContent==='0.90'")
+                        adjust("0.62")
+                        card.get_by_text("Sensor drift measurements",exact=True).wait_for()
+                        self.assertEqual(fake.calls,1)
                         card.get_by_text("2 independent sources",exact=False).click()
                         card.get_by_text("Open source version",exact=True).click()
                         card.locator("blockquote pre").get_by_text("0.03",exact=False).wait_for()

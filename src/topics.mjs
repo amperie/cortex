@@ -1,5 +1,5 @@
 import {acceptanceSnapshot} from './acceptance.mjs';
-import {documentItems,groupItems,hash,unit} from './topic-clusters.mjs';
+import {defaultThreshold,documentItems,groupItems,hash,unit} from './topic-clusters.mjs';
 import {applyEdits,curate,readEdits} from './topic-edits.mjs';
 import {embedQuery} from './passage-search.mjs';
 import {importGateway} from './selective-import.mjs';
@@ -56,16 +56,27 @@ export function topicKey(scope,config,members){
 }
 export async function topicRequest(pool,control,b,{policy,config,profile,bank,started,embed=embedQuery}){
   const {account,project,action='list'}=b;
-  if(![account,project].every(v=>typeof v==='string'&&v.length&&v.length<=512)||!['list','describe','curate'].includes(action))throw error(400,'Select a project.');
+  if(![account,project].every(v=>typeof v==='string'&&v.length&&v.length<=512)||!['list','describe','curate','settings','set_threshold'].includes(action))throw error(400,'Select a project.');
+  const location=[bank||'live',started||'',account,project],editScope=hash(location);
+  if(action==='set_threshold'){
+    const n=b.threshold,percent=Math.round(n*100);
+    if(!Number.isFinite(n)||n<0||n>1||percent/100!==n)throw error(400,'Use a similarity threshold from 0.00 to 1.00 in steps of 0.01.');
+    await control.query(`INSERT INTO topic_settings VALUES($1,$2) ON CONFLICT(scope_key)
+      DO UPDATE SET similarity_percent=excluded.similarity_percent`,[editScope,percent]);
+    return {threshold:n};
+  }
+  const setting=(await control.query('SELECT similarity_percent FROM topic_settings WHERE scope_key=$1',[editScope])).rows[0];
+  const threshold=setting?setting.similarity_percent/100:defaultThreshold;
+  if(action==='settings')return {threshold};
   const has=(await pool.query("SELECT to_regclass('passage_embeddings') IS NOT NULL AS ok")).rows[0].ok;
   const revisions=has?(await pool.query('SELECT DISTINCT model FROM passage_embeddings LIMIT 2')).rows:[];
   if(!process.env.CORTEX_EMBED_REVISION && revisions.length>1)throw error(409,'Configure the active embedding revision before building topics.');
   const model=process.env.CORTEX_EMBED_REVISION||revisions[0]?.model||(await embed('Cortex topic discovery'))?.model;
   if(!model)throw error(503,'The local embedding model is unavailable.');
-  const scope=[bank||'live',started||'',account,project,model];
-  const editScope=hash(scope.slice(0,-1)),edits=await readEdits(control,editScope);
+  const scope=[...location,model],edits=await readEdits(control,editScope);
+  const revision=hash([edits.version,threshold]);
   const cached=action==='describe'?manifests.get(b.id):null;
-  if(action==='describe' && (!cached||cached.scope!==hash(scope)||cached.revision!==edits.version))throw error(409,'Refresh topics before requesting a description.');
+  if(action==='describe' && (!cached||cached.scope!==hash(scope)||cached.revision!==revision))throw error(409,'Refresh topics before requesting a description.');
   const items=await evidence(pool,account,project,policy,model,cached?.ids);
   if(items.length>512)throw error(422,'This project exceeds the 512-item discovery limit.');
   for(const m of items){
@@ -81,22 +92,25 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
     }
     m.vector=vectors.get(key);
   }
-  const clusters=(cached?[{members:items.sort((a,b)=>a.id.localeCompare(b.id)),custom:cached.custom}]:applyEdits(items,edits))
+  const clusters=(cached?[{members:items.sort((a,b)=>a.id.localeCompare(b.id)),custom:cached.custom}]:applyEdits(items,edits,threshold))
     .map(c=>({...c,id:topicKey(scope,config,c.members)}));
   const saved=await control.query('SELECT topic_key,name,summary FROM topic_descriptions WHERE topic_key=ANY($1::text[])',[clusters.map(c=>c.id)]);
   const descriptions=new Map(saved.rows.map(({topic_key,name,summary})=>[topic_key,{name,summary}]));
   if(action==='list'){
     for(const c of clusters){
       if(manifests.size>=2048)manifests.delete(manifests.keys().next().value);
-      manifests.set(c.id,{scope:hash(scope),revision:edits.version,custom:c.custom,ids:c.members.map(m=>m.id)});
+      manifests.set(c.id,{scope:hash(scope),revision,custom:c.custom,ids:c.members.map(m=>m.id)});
     }
     log.info('topics.discovered',{items:items.length,clusters:clusters.length});
-    return {model,revision:edits.version,items:items.length,unclustered:items.length-clusters.reduce((n,c)=>n+c.members.length,0),
+    return {model,revision,threshold,items:items.length,unclustered:items.length-clusters.reduce((n,c)=>n+c.members.length,0),
       topics:clusters.map(({id,members,custom})=>({id,...descriptions.get(id),...(custom&&{name:custom}),members:members.map(({id,label,source,sourceLabel,evidence})=>({id,label,source,sourceLabel,evidence}))}))};
   }
   const topic=clusters.find(c=>c.id===b.id);
   if(!topic)throw error(409,'Topic membership changed. Refresh topics.');
-  if(action==='curate')return curate(control,editScope,edits.version,b,topic,clusters);
+  if(action==='curate'){
+    if(b.revision!==revision)throw error(409,'Topic settings changed. Refresh before editing.');
+    return curate(control,editScope,edits.version,{...b,revision:edits.version},topic,clusters);
+  }
   if(descriptions.has(b.id))return {...descriptions.get(b.id),...(topic.custom&&{name:topic.custom})};
   if(!config)throw error(503,'Configure the LLM gateway to name topics.');
   const allowed=async()=>{

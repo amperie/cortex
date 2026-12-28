@@ -6,7 +6,7 @@ export async function readEdits(db,scope){
     WHERE scope_key=$1 ORDER BY member_key`,[scope]);
   return {version:hash(rows),byMember:new Map(rows.map(r=>[r.member_key,r]))};
 }
-export function applyEdits(items,edits){
+export function applyEdits(items,edits,threshold){
   const untouched=[],buckets=new Map();
   for(const m of items){
     const edit=edits.byMember.get(m.stamp);
@@ -16,7 +16,7 @@ export function applyEdits(items,edits){
       buckets.get(edit.bucket).members.push(m);
     }
   }
-  return [...discover(untouched).map(members=>({members})),
+  return [...discover(untouched,threshold).map(members=>({members})),
     ...[...buckets.values()].filter(b=>independent(b.members)).map(b=>({...b,members:b.members.sort((a,c)=>a.id.localeCompare(c.id))}))];
 }
 export async function curate(control,scope,version,b,topic,clusters){

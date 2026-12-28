@@ -10,7 +10,8 @@ export function independent(members){
 }
 
 // Exact cosine pilot. Merge only when every pair meets the threshold, preventing similarity chains.
-export function discover(items,threshold=0.62){
+export const defaultThreshold=0.62;
+export function discover(items,threshold=defaultThreshold){
   if(items.length>512)throw Object.assign(Error('Choose a narrower project (512 evidence items per discovery).'),{code:422});
   const sorted=items.filter(x=>x.vector).toSorted((a,b)=>a.id.localeCompare(b.id));
   const sets=sorted.map((_,i)=>[i]),owner=sorted.map((_,i)=>i),pairs=[],similarities=sorted.map(()=>new Float64Array(sorted.length));
