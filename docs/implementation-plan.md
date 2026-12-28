@@ -225,7 +225,9 @@ Start the independent evaluation corpus in Stage 1 while expected turns and sour
 
 Defer a Python service until a specific integration justifies it. Treat LlamaIndex, Graphiti, LangGraph, and DSPy as conditional experiments. Re-estimate after Stage 3 using the observed costs of qualifying a real feed, integrating a deployed scientific source, and keeping an answer correct after its evidence changes.
 
-## 7. Review and remove low-value records
+## 7. Review and maintain stored knowledge
+
+**Implemented in two phases.** The [scheduled maintenance process](memory-system-technical-architecture.md#scheduled-knowledge-maintenance) freezes its inventory and checkpoints assessments. The Maintenance queue supports individual decisions and reversible changes to Explore. The [acceptance tests](acceptance-testing.md#maintenance-review-acceptance) cover the scheduler, review API and browser workflow. Live-model relevance and production-scale performance still need qualification. The user-initiated cleanup and erasure flows below require their own qualification.
 
 ### 7A. Find cleanup candidates
 

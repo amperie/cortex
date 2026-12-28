@@ -8,6 +8,7 @@ import {
 } from "node:fs/promises";
 import { dirname, resolve, join } from "node:path";
 import { createHash } from "node:crypto";
+import {inboxPath} from "./watched-folders.mjs";
 import { scan } from "./sources.mjs";
 import { original } from "./attachments.mjs";
 import {log} from './logging.mjs';
@@ -169,7 +170,15 @@ async function upload(chat,account,revision,feed,policy){
 async function cycle() {
   let revision;
   const applied=new Map();
-  for (const feed of conf.feeds) {
+  const staticFeeds=conf.feeds||[];
+  const inboxRoot=conf.inboxRoot||process.env.CORTEX_INBOX_ROOT||(process.platform==='win32'?null:'/mnt/cortex-inbox');
+  const accounts=new Set([...(conf.inboxAccounts||[]),...staticFeeds.map(f=>f.account)]);
+  const feeds=[...staticFeeds],scheduled=new Set();
+  if(!probe && !conf.database && inboxRoot)for(const account of accounts){
+    if(!feeds.some(f=>f.account===account))feeds.push({account,settingsOnly:true});
+  }
+  for (const configured of feeds) {
+    let feed=configured;
     let uploadedTurns=0, skippedTurns=0, chats = 0,
       turns = 0,
       errors = 0;
@@ -178,9 +187,9 @@ async function cycle() {
       if (!probe) {
         let p;
         try {
-          p = await api("policy", { account: feed.account });
+          p = await api("policy", { account: feed.account,inbox:Boolean(!conf.database && inboxRoot) });
         } catch (e) {
-          if (e instanceof TypeError || e.name === "TimeoutError")
+          if (!feed.settingsOnly && !feed.folderId && (e instanceof TypeError || e.name === "TimeoutError"))
             await spoolOffline(feed, cache["policy:" + feed.account]);
           throw e;
         }
@@ -188,7 +197,15 @@ async function cycle() {
         revision = p.revision;
         chatRules = new Map(p.chats.map((c) => [c.id, c.choice]));
         projectRules = new Map(p.projects.map((p) => [p.project, p.choice]));
-        await drain(feed.account, p,feed);
+        if(!scheduled.has(feed.account)){
+          scheduled.add(feed.account);
+          for(const f of p.folders||[])feeds.push({account:feed.account,folderId:f.id,kind:f.kind,folder:f.folder,revision});
+        }
+        if(feed.settingsOnly){applied.set(feed.account,revision);continue}
+        if(feed.folderId){
+          if(feed.revision!==revision || !p.folders?.some(f=>f.id===feed.folderId))continue;
+          feed={...feed,root:await inboxPath(inboxRoot,feed.folder)};
+        }else await drain(feed.account,p,feed);
         applied.set(feed.account,revision);
       }
       const fileKey = (path) =>
@@ -234,15 +251,15 @@ async function cycle() {
           const receipt=await upload(chat,feed.account,policy.revision,feed,policy);
           uploadedTurns+=receipt.uploaded;skippedTurns+=receipt.skipped;
           if(receipt.pending)pendingPaths.add(attachmentSource.source);
-        }catch(error){if(!error.analysisPending)throw error;await spoolChat(feed,chat);pendingPaths.add(attachmentSource.source);errors++;}
+        }catch(error){if(!error.analysisPending)throw error;if(!feed.folderId)await spoolChat(feed,chat);pendingPaths.add(attachmentSource.source);errors++;}
       }
     } catch (e) {
       errors++;
       log.warn('capture.feed_failed',{feed:feed.kind});
     }
-    if (!probe)
+    if (!probe && !feed.settingsOnly)
       try {
-        await api("health", { account: feed.account, kind: feed.kind, errors });
+        await api("health", { account: feed.account, kind: feed.kind, errors,folderId:feed.folderId,revision });
       } catch {
         errors++;
       }
@@ -262,8 +279,8 @@ async function cycle() {
     await save();
     // A worker acknowledges a workspace-wide revision only after every enrolled
     // account has applied it and the cached policies survive a restart.
-    if (revision && conf.feeds.every(feed=>applied.get(feed.account)===revision)) {
-      try {await api("policy",{account:conf.feeds[0].account,ack:revision});}
+    if (revision && [...accounts].every(account=>applied.get(account)===revision)) {
+      try {await api("policy",{account:accounts.values().next().value,ack:revision});}
       catch(e) {
         log.warn('capture.policy_ack_failed');
         if(process.argv.includes("--once")) process.exitCode=1;

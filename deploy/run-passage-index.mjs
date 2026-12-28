@@ -9,7 +9,7 @@ try{
     UNION SELECT DISTINCT account,'Unassigned' FROM documents`);
   let indexed=0;
   for(const {account,project} of rows){
-    const result=await indexEmbeddings(pool,account,project,CORTEX_EMBED_REVISION);
+    const result=await indexEmbeddings(pool,account,project,CORTEX_EMBED_REVISION,undefined,true);
     indexed+=result.indexed??0;
   }
   console.log(JSON.stringify({scopes:rows.length,indexed}));

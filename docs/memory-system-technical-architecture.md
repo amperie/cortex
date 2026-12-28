@@ -2,7 +2,7 @@
 ## Technical evaluation and implementation specification
 
 **Date:** December 26, 2026 (Pacific time)  
-**Status:** Proposed architecture; read-only repository and documentation review completed; implementation and runtime benchmarks not performed.  
+**Status:** Target architecture, partially implemented. The repository includes a Node server and collectors, PostgreSQL migrations, durable knowledge groups, Hindsight integration, and an LLM gateway. See the [acceptance guide](acceptance-testing.md) for qualification evidence.
 **Audience:** Pablo Salanova and implementation agents.  
 **Scope:** Automated, self-hosted knowledge management for personal projects, organizational work and research. Decisions, requirements, responsibilities, procedures and experimental results share versioned evidence and access controls.
 
@@ -33,6 +33,16 @@ The earlier recommendation to immediately combine LlamaIndex, Graphiti, PostgreS
 Do not run both memory engines permanently, create a second Researcher runtime, introduce Kafka/Airbyte/Prefect by default, or add Chroma/Neo4j merely because they are already used by a source. Reuse interface and evidence contracts rather than share mutable internal tables.
 
 **Non-goals:** replacing MLflow, Mongo, Quorum storage, Researcher memory, or training infrastructure; starting experiments; copying all checkpoints or model activations; accessing third-party chats without permission; promising complete native mobile chat capture; altering the three existing repositories.
+
+### Scheduled knowledge maintenance
+
+At the start of each sweep, freeze the eligible derived record IDs and revisions in each authorized database and scope. Traverse by stable ID, persist per-record outcomes and resume unfinished work on the next scheduled run. Reserve time for full coverage alongside a queue of changed records and affected neighbors. Report the cutoff, coverage, oldest outstanding record and failures. New arrivals enter the next manifest.
+
+The first implementation selects up to three neighbors across the frozen manifest using shared chat identity and label terms, with stable ID tie-breaking. It saves the comparison set and evidence revisions. The local gateway assesses keep, merge, supersede, demote and conflict against scoped goals. Input revisions, candidate set, action definitions, prompt and model configuration determine cache identity. Semantic and graph-based candidate selection are possible future extensions.
+
+Add **Maintenance** beside Overview, Explore and Compare. Default to pending proposals in the selected database and authorized scope. Support filters by status and action. For each proposal show the affected records and revisions, rationale, cited passages, dependent findings and before/after content or visibility. A reviewer can open evidence, return to the same queue position and **Approve** or **Deny** each individual action.
+
+Pending proposals have no retrieval effect. The server checks administrator access, enrollment, policy revision and cited inputs at decision time. Approval and application to the Explore projection are a single database decision. Explore validates the affected revisions again when reading an approval. Denial suppresses repeats on unchanged inputs. Reversal restores the default projection. Permanent erasure remains a separate workflow.
 
 ## 2. Evaluation methodology and upstream snapshot
 
@@ -438,7 +448,9 @@ Configure exact source collections (Researcher canonical records/results, NURESA
 
 ### 6.5 Chat coverage: hard limitation and mitigation
 
-1. Support initial exports from ChatGPT and Claude through supported account export workflows; user authorizes/imports once. OpenAI https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data ; Anthropic https://support.claude.com/en/articles/9450526-export-your-claude-data . Grok/Grokbot's exact account product and supported export/API need confirmation; do not conflate consumer Grok history with xAI API conversations.
+**Watched export folders.** Cortex polls a configured folder for each source and workspace. The Z440 worker can read either a local directory or an SMB share mounted on the host. For example, a user can drop a Claude Team export into the Franki Claude folder from Windows while the worker reads the same folder at `/mnt/cortex-inbox/franki/claude`. With a containerized worker, bind-mount that directory read-only and configure the feed root using its path inside the container. Keep writable checkpoints and the retry spool on persistent local storage. The producing application or user delivers completed files. Cortex handles discovery, policy checks and incremental import. Claude Team updates require another provider export. The snapshot cutoff is the coverage boundary. See the [drop-folder specification](stage-1a-capture.md#watched-export-folder-contract).
+
+1. Support initial exports from ChatGPT and Claude through supported account export workflows; the user supplies an initial snapshot and supplies a fresh export when newer conversations are wanted. OpenAI https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data ; Anthropic https://support.claude.com/en/articles/9450526-export-your-claude-data . Grok/Grokbot's exact account product and supported export/API need confirmation; do not conflate consumer Grok history with xAI API conversations.
 2. Use a permission-limited Chrome/Edge extension on authorized chat domains. Capture visible message IDs/roles, text, title, branch/revision and source URL on completed turns or document mutation. Persistent local queue + dedupe. Avoid hidden system prompts, cookies, credential fields, private browsing, unapproved domains and unrelated personal/corporate chats. Provider UI changes must cause visible adapter degradation, not silent data loss. Opened desktop chats may include mobile-origin history but do not assume all history is enumerated. Automatic UI crawling of histories only if authorized and allowed by provider; no undocumented session API or password collection.
 3. Prefer reviewed Hindsight session hooks for supported coding agent versions when routed through our canonical gateway. Otherwise monitor explicitly approved local session directories using inode/offset checkpoints, rotation/truncation detection and late update handling. Only capture user-visible or authorized substantive turn data, not hidden reasoning. Exclude secret-bearing tool arguments/results unless separately redacted/approved.
 4. For provider API use or optional self-hosted multi-model web chat, capture turns at the application boundary; this is the only predictable way to ensure complete capture of interactions within that application. It may have separate API billing and feature differences.

@@ -19,11 +19,14 @@ const doc={kind:z.enum(['website','pdf']),title:str,url:opt,text:opt,base64:opt,
 // Non-project APIs retain their native authorization and scope. Enable them only on
 // explicitly configured account-admin or worker MCP instances.
 export const operations=[
+  ['admin','watched_folders','GET','watched-folders','List watched export folders and eligible workspace workers.',none],
+  ['admin','save_watched_folder','POST','watched-folders','Configure a workspace export folder under the worker inbox.',{id:opt,device:str,folder:str,kind:z.enum(['claude-export','chatgpt-export']),enabled:z.boolean()}],
   ['admin','databases','GET','databases','List preserved ingest databases and releases.',none],
   ['admin','delete_ingest','POST','delete-ingest','Permanently delete the named saved ingest. Confirmation must equal its exact name.',{name:str,confirm:str}],
   ['admin','replay_status','GET','replay-status','Read the production replay status.',none],
   ['admin','replay','POST','replay','Create a new production ingest database from the enrolled corpus.',{confirm:z.literal('CREATE INGEST')}],
   ['admin','inspect','POST','inspect','Inspect records and relationships for this account.',none],
+  ['admin','maintenance','POST','maintenance','Read maintenance proposals for the configured scope.',{status:opt,action:opt,after:opt}],
   ['admin','catalog','GET','catalog','Read the deployment catalog.',none],
   ['admin','inventory','GET','inventory','Browse importable sources, documents, chats and structured datasets.',{kind:opt,q:opt,offset:z.number().int().nonnegative().optional()}],
   ['admin','import_control','POST','import-control','Pause, enable or replay an import. Use memory_rule to select or deselect chats.',{kind:str,id:str,action:z.enum(['pause','enable','replay'])}],

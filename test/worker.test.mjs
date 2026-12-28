@@ -109,3 +109,35 @@ test("native worker discovers ZIP metadata, uploads selected bodies, applies new
     await rm(dir, { recursive: true, force: true });
   }
 });
+test("managed drop folder imports once, pauses, and resumes after a missing mount",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"cortex-inbox-"));
+  const folder=join(root,"claude");
+  let enabled=true,rev="1";
+  const uploads=[],health=[];
+  const server=createServer(async(req,res)=>{
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    const b=JSON.parse(Buffer.concat(chunks));
+    if(req.url==="/api/import")uploads.push(...b.turns.map(t=>t.id));
+    if(req.url==="/api/health")health.push(b.errors);
+    res.end(JSON.stringify({revision:rev,folders:b.inbox&&enabled?[{id:"1",folder:"claude",kind:"claude-export"}]:[],
+      chats:[{id:"thread",choice:"include"}],projects:[],effective:"include",replay_generation:0}));
+  });
+  try{
+    await new Promise(r=>server.listen(0,"127.0.0.1",r));
+    const config=join(root,"config.json");
+    await writeFile(config,JSON.stringify({inboxRoot:root,inboxAccounts:["workspace"],checkpoint:join(root,"state"),
+      url:"http://127.0.0.1:"+server.address().port}));
+    const run=()=>exec(process.execPath,["src/worker.mjs",config,"--once"],{env:{...process.env,WORKER_TOKEN:"test"}});
+    const snapshot=ids=>zipSync({"conversations.json":strToU8(JSON.stringify([{uuid:"thread",
+      chat_messages:ids.map(id=>({uuid:id,sender:"human",text:id}))}]))});
+    await assert.rejects(run);assert.equal(health.at(-1),1);
+    await mkdir(folder);await writeFile(join(folder,"a.zip.partial"),snapshot(["one"]));await run();
+    assert.deepEqual(uploads,[]);
+    await writeFile(join(folder,"a.zip"),snapshot(["one"]));await run();await run();
+    assert.deepEqual(uploads,["one"]);
+    enabled=false;rev="2";await writeFile(join(folder,"b.zip"),snapshot(["one","two"]));await run();
+    assert.deepEqual(uploads,["one"]);
+    enabled=true;rev="3";await run();
+    assert.deepEqual(uploads,["one","two"]);assert.equal(health.at(-1),0);
+  }finally{server.close();await rm(root,{recursive:true,force:true})}
+});

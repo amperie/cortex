@@ -8,7 +8,9 @@ export async function inventory(pool,params,chatQuery){
       imported AS checked,replay_pending AS pending FROM (${chatQuery}) c WHERE NOT erased
     UNION ALL SELECT f.account,c.project,'attachment',f.file_key::text,f.name,concat(c.title,' · ',f.status),c.effective='include',c.imported,false
       FROM chat_files f JOIN (${chatQuery}) c USING(account,id) WHERE NOT c.erased
-    UNION ALL SELECT account,'Unassigned',kind,id,title,kind,import_enabled,updated,false FROM documents
+    UNION ALL SELECT account,'Unassigned',kind,id,title,
+      CASE WHEN kind='google-drive' AND drive->>'source'='drive-api' THEN 'Google Drive API' ELSE kind END,
+      import_enabled,updated,false FROM documents
     UNION ALL SELECT account,project,'dataset',source,coalesce(label,project),source,enabled,NULL,replay_requested IS NOT NULL FROM source_import_settings)
     SELECT * FROM inventory WHERE ($1='' OR kind=$1) AND ($2='' OR strpos(lower(concat_ws(' ',title,account,project,source,id)),lower($2))>0)
     ORDER BY account,kind,project,id LIMIT 51 OFFSET $3`,[kind,q,offset]);

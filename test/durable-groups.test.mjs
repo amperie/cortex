@@ -10,3 +10,5 @@ test('durable group citations reopen exact spans across speakers',()=>{
   assert.equal(resolveGroups({groups:[{...g,ids:[999]}]},units),null);
   assert.equal(resolveGroups({groups:[{...g,category:'constructor'}]},units),null);
 });
+
+test('an attachment placeholder supplies no durable evidence',()=>assert.deepEqual(evidenceUnits([{turn:'output',role:'assistant',body:'[Generated file]'}]),[]));

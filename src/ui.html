@@ -101,7 +101,26 @@
     </header>
 
     <p id="msg" role="status"></p>
-    <nav id="review-tabs" aria-label="Review views"><button data-view="overview">Overview</button> <button data-view="explore">Explore</button> <button data-view="compare">Compare</button></nav>
+    <nav id="review-tabs" aria-label="Review views"><button data-view="overview">Overview</button> <button data-view="explore">Explore</button> <button data-view="compare">Compare</button> <button data-view="maintenance">Maintenance</button> <button data-view="admin">Admin</button></nav>
+    <section id="maintenance" hidden><h2>Maintenance</h2>
+      <form id="maintenance-login"><label>Administrator token <input type="password" required autocomplete="off"></label> <button>Open review queue</button></form>
+      <form id="maintenance-filters" hidden><label>Scope <select name="scope"></select></label>
+        <label>Status <select name="status"><option>pending</option><option>approved</option><option>denied</option><option>stale</option><option>reversed</option></select></label>
+        <label>Action <select name="action"></select></label> <button>Refresh</button> <button type="button" name="run">Run maintenance now</button></form>
+      <p role="status"></p><div class="proposals"></div><button class="next" hidden>Next page</button>
+    </section>
+    <section id="admin" hidden><h2>Admin</h2>
+      <h3>Watched export folders</h3>
+      <p>Drop completed exports into the selected worker’s inbox. Existing import rules determine which conversations enter Cortex.</p>
+      <div id="folder-list"></div><p id="folder-status" role="status"></p>
+      <form id="folder-settings" hidden><label>Worker <select name="device" required></select></label>
+      <label>Workspace <select name="account" required></select></label>
+      <label>Source <select name="kind"><option value="claude-export">Claude export</option><option value="chatgpt-export">ChatGPT export</option></select></label>
+      <label>Folder under worker inbox <input name="folder" placeholder="franki/claude" required></label>
+      <label><input name="enabled" type="checkbox" checked> Enabled</label>
+      <button>Save folder</button> <button name="cancel" type="button" hidden>Cancel edit</button></form>
+      <p><a href="/imports#drive-panel">Google Drive connections</a></p>
+    </section>
     <section id="overview"><h2>Overview</h2><p id="run-counts" role="status"></p></section>
     <section id="explore" hidden><h2>Explore</h2></section>
     <section id="compare" hidden><h2>Compare runs</h2><p>Compare matching records in two saved imports for the same source workspace.</p>
@@ -128,7 +147,7 @@
       <details><summary>Start a new import run</summary><form id="replay-form">
       <label>Type CREATE INGEST <input name="confirm" required pattern="CREATE INGEST"></label>
       <button>Create ingest</button></form></details>
-      <details id="delete-ingest-panel" hidden><summary>Delete selected ingest database</summary><form id="delete-ingest"><label>Enter the selected ingest database name <input name="confirm" required autocomplete="off"></label><button>Permanently delete ingest</button></form></details>
+      <details id="delete-ingest-panel" hidden><summary>Delete selected ingest database</summary><form id="delete-ingest"><button>Permanently delete ingest</button></form></details>
       <button id="replay-refresh">Check run status</button> <output id="replay-status"></output>
     </details>
     <details id="inspector-panel"><summary>Inspect imported records and relationships</summary><p>Choose the workspace that supplied the data. Select a record to inspect its storage and metadata, or open Graph to follow its relationships.</p>
@@ -467,4 +486,5 @@
   <script src="/navigator.js"></script>
   <script src="/evidence-ui.js"></script>
   <script src="/review-tabs.js"></script>
+  <script src="/maintenance-ui.js"></script>
 </html>

@@ -6,6 +6,7 @@ const guide='Group the evidence below by durable knowledge, combining related ev
 export function evidenceUnits(rows){
   const units=[];
   for(const t of rows){
+    if(t.body==="[Generated file]")continue;
     for(const m of t.body.matchAll(/[^.!?\n]+(?:[.!?]+|$)|[^.!?\n]+/gu)){
       const text=m[0].trim();if(!text)continue;
       let start=m.index+m[0].indexOf(text);

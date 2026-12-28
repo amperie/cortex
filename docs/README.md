@@ -2,7 +2,19 @@
 
 [Technical architecture](memory-system-technical-architecture.md) · [Staged implementation plan](implementation-plan.md) · [Extension listing](store/listing.md) · [Extension privacy policy](store/privacy.md)
 
+## Maintenance
+
+Automatic scheduling defaults to off, including for enrolled scopes. Open **Maintenance**, select an enrolled scope, and choose **Run maintenance now** to start or resume a full sweep. The queue refreshes when the run finishes. Deferred items retain their retry deadlines. To enable the recurring schedule later, set `CORTEX_MAINTENANCE_SCHEDULE=1` and restart the server.
+
+Set `CORTEX_MAINTENANCE_SCOPES` to a JSON array such as `[{"database":"ingest_test","account":"research","project":"NURESA","goals":"Retain findings, decisions and reproducible methods"}]`. Select that ready ingest database in the UI to run maintenance or review its proposals. Live data is excluded. Enroll the account's `Unassigned` scope to include documents. Configure `CORTEX_LLM_CONFIG` and the existing leased local endpoint as described in the [gateway runbook](deploy/llm-gateway.md). Restart Cortex after changing enrollment.
+
+Open **Maintenance**, enter the administrator token, and select the scope. Expand an individual proposal to inspect the source evidence and proposed effect before approving or denying it. The approved filter offers **Reverse**. Decisions affect the default Explore record projection. The source archive, passage search and scientific evidence tools still return original evidence. Historical proposals with withdrawn evidence omit their rationale and excerpts.
+
+Cortex checkpoints a full sweep per scope in PostgreSQL and starts another one day after completion. The hourly changes pass prioritizes revised records and neighbors. Each scheduling cycle reserves up to twelve assessments for the full sweep and four for changes. An unavailable model defers the item for five minutes. The queue reports the last full sweep's coverage and skipped or deferred count.
+
 ## Z440
+
+For Google Drive ingestion, see [Pull files from Google Drive](google-drive-connector.md).
 
 Use the existing PostgreSQL instance and a dedicated owner of the `cortex` database. The server creates its tables on startup. Set these Compose environment variables using your secret manager:
 
@@ -11,7 +23,7 @@ Use the existing PostgreSQL instance and a dedicated owner of the `cortex` datab
 - `WORKERS` is a JSON object mapping device names to distinct bearer tokens and allowed account identifiers, e.g. `{"w11":{"token":"<random device secret>","accounts":["codex-personal","claude-personal"]},"mac":{"token":"<different device secret>","accounts":["codex-personal","claude-personal"]}}`.
 - `CORTEX_TAG` optionally selects a published commit SHA. The default tag is `latest`.
 
-Run `docker compose up -d` and place the loopback listener on port 8080 behind your HTTPS reverse proxy or private tunnel. Open the root URL and enter the administrator token. Project choices apply to discovered and future members of that project. Deselect retains stored messages. Erase removes imported messages and titles from the live archive and leaves exclusion markers. Backups follow the operator's retention policy. This milestone has no Hindsight projection. For an export without project IDs the group is **Unassigned**: inspect its count before applying a group rule.
+Run `docker compose up -d` and place the loopback listener on port 8080 behind your HTTPS reverse proxy or private tunnel. Open the root URL and enter the administrator token. Project choices apply to discovered and future members of that project. Deselect retains stored messages. Erase removes imported messages and titles from the live archive and leaves exclusion markers. Backups follow the operator's retention policy. Enrolled messages can also be projected to Hindsight as described below. For an export without project IDs the group is **Unassigned**: inspect its count before applying a group rule.
 
 ## Workers on Windows and macOS
 
@@ -19,7 +31,7 @@ Install Node 22 or newer and run `npm ci --omit=dev --ignore-scripts` in the che
 
 Run `node src/worker.mjs /path/to/worker.json --probe` for a read-only counts-only parse. For continuous sync provide `WORKER_TOKEN` in the worker environment and omit `--probe`. Use `--once` for a single pass. Keep config and checkpoint private and run one instance per checkpoint. Register the same command under the enrolling user's macOS LaunchAgent or Windows Task Scheduler for logon startup. The Linux worker image also accepts a config path; mount approved sources read-only and a separate writable checkpoint directory. Never mount an entire user profile.
 
-The worker posts catalog metadata first, then only selected visible transcript text. It checkpoints successful files and wakes on policy updates. During network outages it can spool selected chats using the last downloaded policy. On reconnect it refreshes policy before replay, discards excluded items and retries permitted batches idempotently. Spool files contain chat text: keep the checkpoint and its sibling spool directory in an OS-protected user folder. Until the first policy download succeeds, leave source files in place for backfill. Counts printed by incremental runs are for files processed during that pass. ZIP or extracted conversation JSON is supported; extract ZIPs exceeding the 256 MiB limit into the approved folder. Stable provider turn IDs deduplicate overlapping exports. Text ingestion excludes tool payloads and does not import attachments. Project labels come from Codex working directories or supplied export project IDs; path aliases across machines can require separate selection.
+The worker posts catalog metadata first, then only selected visible transcript text. It checkpoints successful files and wakes on policy updates. During network outages it can spool selected chats using the last downloaded policy. On reconnect it refreshes policy before replay, discards excluded items and retries permitted batches idempotently. Spool files contain chat text: keep the checkpoint and its sibling spool directory in an OS-protected user folder. Until the first policy download succeeds, leave source files in place for backfill. Counts printed by incremental runs are for files processed during that pass. ZIP or extracted conversation JSON is supported; extract ZIPs exceeding the 256 MiB limit into the approved folder. Stable provider turn IDs deduplicate overlapping exports. Transcript ingestion excludes tool payloads. The collector can also upload supported attachment originals resolved from approved sources. Project labels come from Codex working directories or supplied export project IDs; path aliases across machines can require separate selection.
 
 ## Coverage evidence
 

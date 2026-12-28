@@ -1,6 +1,6 @@
 # Cortex UI guidelines and engineering standard
 
-**Status:** Required design and implementation guidance for the upcoming Cortex web UI.  
+**Status:** Required design and implementation guidance for the Cortex web UI and planned additions.
 **Scope:** Existing browser interface, future research and knowledge workspace, source/connector extensions, evidence presentation, and administration. The capture browser extension is a separate small task-oriented surface; it should share relevant design principles without becoming a second workspace.  
 **Audience:** Autonomous coding agents, UI/UX designers, reviewers, and maintainers.
 
@@ -24,6 +24,7 @@ Examples of actual Cortex tasks (verify implementation status and refine during 
 | Compare selected runs | Valid comparisons, eligible denominator and exclusions | Exact source metrics, units, direction, baseline, conditions | Artifact bytes and raw measurement records |
 | Understand a relationship between records | Plain-language link, direction, source basis, verified vs suggested | Paired passages or deterministic check | Relationship ID, versions, retrieval method |
 | See whether memory is up to date | Which authorized sources are loaded, stale, incomplete or unavailable; useful recovery action | Coverage interval, last verified receipt, per-source status | Cursor, task/job state, retry details |
+| Review maintenance | Scoped pending queue, action, affected records, Approve and Deny per proposal | Effect on Explore, rationale, cited evidence and revisions | Decision status, reversal and stale revisions |
 | Review low-value entries | Candidate reason, record scope, evidence, keep/delete choices | Surrounding context, affected findings and originals | Exclusion markers and purge receipts |
 | Change ingestion/enrollment policy | Exact policy, affected scope, consequences and confirmation | Source inventory, permissions, current settings | Configuration and operational logs |
 | Export project context | Snapshot version and contents, authorized export action | Findings, decisions, uncertainties, source links | Manifest, generated files and hashes |

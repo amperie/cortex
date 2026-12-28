@@ -24,3 +24,15 @@ Windows build 26100 ran Codex Desktop 26.1218.6710.0 with transcript writer 0.18
 ## Repeat the checks
 
 Set `TEST_DATABASE_URL` to a disposable native PostgreSQL database and run `node --test test/capture.test.mjs test/worker.test.mjs test/sources.test.mjs`. For the opt-in installed-client check, also set `CORTEX_LIVE_THREAD_FILE` to the one approved Codex rollout and add a visible turn after the initial backfill. The test erases its archive copy and removes its temporary link. For a cross-host run, point `CORTEX_LIVE_API_URL` at an isolated API, use that API's database for verification, and supply matching `CORTEX_LIVE_ADMIN`, `CORTEX_LIVE_WORKER`, and unused `stage1a-<UUID>` account in `CORTEX_LIVE_ACCOUNT`.
+
+## Watched export folder contract
+
+Use **Admin → Watched export folders** in the live database to choose an enrolled worker, workspace, adapter and folder relative to the worker inbox (for example, `franki/claude`). Enable or pause each folder there. Pausing takes effect on the next policy check and preserves imported records. Normal chat selection rules still apply.
+
+On the worker, set `inboxRoot` in its configuration or set `CORTEX_INBOX_ROOT` to an absolute directory. Linux defaults to `/mnt/cortex-inbox`. A read-only SMB mount at that path works with periodic scans. Keep the worker checkpoint on writable local storage. Workers poll for folders in their existing feed accounts. For a dedicated inbox worker, configure `"feeds": []` and list its enrolled workspaces in `inboxAccounts`. Run the worker continuously to pick up later deliveries.
+
+- Configure each feed with a workspace/account, a source adapter and a directory root. Separate Claude and ChatGPT exports into different folders even when they share an SMB mount. Other sources can use the same delivery pattern when their adapter supports the incoming format.
+- For Claude Team, drop the downloaded ZIP or extracted `conversations.json` into the configured Claude folder. Request and drop a fresh snapshot whenever newer chats are needed. Use a unique ZIP filename or a dated subdirectory for each delivery. Cortex discovers the file on its next scan.
+- Publish complete files by copying to an unrecognized temporary name such as `export.zip.partial`, closing the file, and renaming it to its final name in the same directory. For unpacked exports, stage outside the scanned tree before moving the completed directory into place.
+- Apply the normal selection policy and use native conversation and turn IDs across overlapping drops. Replaying the same snapshot must add zero duplicate turns. A failed read must remain retryable. An unavailable mount must surface as an unavailable feed and preserve prior imports and checkpoints.
+- Qualify a mounted share by dropping a snapshot from another machine, replaying it unchanged, delivering a newer snapshot with an edited turn, and disconnecting and reconnecting the mount. Verify the exact source IDs, the edit, the skipped duplicates, and recovery after reconnect.

@@ -1,0 +1,33 @@
+# Pull files from Google Drive
+
+## Connect from Imports
+
+Open **Imports → Google Drive → Connect Google Drive**, sign in to Google, search for the folder, and pick a destination Cortex account. **Open folder in Drive** helps distinguish folders with the same name. Confirm with **Import this folder**. The first import queues immediately. Cortex checks connected folders every five minutes while the server runs and shows counts or a failure beside each folder. Disconnecting stops future checks and retains the archive. One folder enrollment is supported per destination account.
+
+### One-time setup for the administrator
+
+1. Serve Cortex over HTTPS or use localhost for development. In Google Cloud, enable the Google Drive and Docs APIs, configure the OAuth consent screen, and create a **Web application** OAuth client. For a Google app in testing, add the intended Google accounts as test users.
+2. In **Imports → Google Drive → Set up Google sign-in**, copy the displayed callback URL into the Google client's authorized redirect URIs. Enter the client ID and secret in Cortex. Under **Administrator access**, enter the Cortex administrator token, then choose **Save setup**. To rotate the Google secret, update the same client in this panel.
+3. The server container includes the importer. For native development, install `deploy/google-drive-requirements.txt` in a Python environment and set `CORTEX_DRIVE_PYTHON` to its Python executable if it is not the default `python`. The worker uses the server's existing database connection.
+
+The browser receives a temporary sign-in cookie. Cortex stores the client secret and offline credentials encrypted in PostgreSQL. Set a stable, private `CORTEX_DRIVE_SECRET_KEY` before first use, or keep the existing administrator token stable because it supplies the default encryption key. In-flight sign-ins expire after a server restart and must be restarted. Completed connections survive restarts. To revoke Google's authorization as well as disconnecting Cortex, remove the app in the Google account's third-party connections.
+
+The folder browser uses Google's read-only Drive scope. Google authorizes access at the Google-account level. The folder selection limits what Cortex imports. [Google web-server OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server)
+
+## Service account and command-line import
+
+Use a dedicated Google service account with the Drive and Docs APIs enabled. Share only the enrolled files or folders with that account as a Viewer. Everyone with access to the destination Cortex account can potentially read the imported text. The connector does not replicate individual Google user permissions.
+
+Install the connector dependencies in a Python virtual environment with `python -m pip install -r deploy/google-drive-requirements.txt`. Set `GOOGLE_APPLICATION_CREDENTIALS` to the credential file outside the checkout and `DATABASE_URL` to the migrated Cortex database. The connector requests the Drive read-only scope.
+
+Save an enrollment file such as `drive.json`, replacing the example values with the destination account and the IDs from the Google Drive URLs.
+
+```json
+{"account":"research-drive","roots":["YOUR_FOLDER_OR_FILE_ID"]}
+```
+
+For a shared drive, add `"shared_drive":"YOUR_SHARED_DRIVE_ID"`. Use one enrollment per Cortex account. Folder enrollment includes descendants. Shortcuts do not expand the scope.
+
+Run `python deploy/google_drive_sync.py drive.json`. Schedule the same command periodically to pull subsequent changes. Use `--reconcile` to scan immediately. Each successful transaction saves its checkpoint. A relevant change triggers a scoped inventory check. Unchanged versions skip extraction. Files removed from the enrolled scope are withdrawn after a successful reconciliation.
+
+Open **Imports** and filter for Google Drive. Search imported passages under the destination account and the **Unassigned** project. The archive keeps the Drive file ID, source URL when provided, and extracted text. Docs contribute one passage source page per tab, PDFs one per page, and UTF-8 text files one per file. Sheets and Slides use their PDF export. Images and other unsupported formats contribute metadata only. Scanned PDFs have no OCR. Reads are limited to 10 MB, 500 PDF pages and 1.5 million extracted characters per file.

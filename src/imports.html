@@ -4,6 +4,26 @@
 :root{font:16px/1.5 system-ui,sans-serif;color:#20322c;background:#f5f7f3}main{max-width:64rem;margin:2rem auto;padding:0 1rem}h1{margin:.5rem 0}h2{font-size:1.1rem}form,article,nav{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}article{padding:1rem 0;border-bottom:1px solid #cbd5cd}article div{flex:1;min-width:12rem}small{display:block;color:#435a50;overflow-wrap:anywhere}button,input,select{font:inherit;padding:.35rem .6rem}button{cursor:pointer}label{display:inline-flex;gap:.4rem;align-items:center}a{color:#18543d}summary{cursor:pointer}output{display:block;margin:1rem 0;min-height:1.5em}[hidden]{display:none}
 </style>
 <main><a href="/">Cortex</a><h1>Import inventory</h1>
+<section id="drive-panel" hidden><h2>Google Drive</h2>
+<p id="drive-status" role="status"></p>
+<details id="drive-access"><summary>Administrator access</summary>
+<label>Cortex administrator token <input id="drive-admin" type="password" autocomplete="off"></label>
+<button id="drive-unlock" type="button">Use token</button></details>
+<details id="drive-setup" hidden><summary>Set up Google sign-in</summary>
+<p>In <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud</a>, enable the Drive and Docs APIs, configure the consent screen, and create a Web application OAuth client. Register this exact redirect URI:</p>
+<code id="drive-callback"></code>
+<p>For a native Cortex server, install <code>deploy/google-drive-requirements.txt</code> in the server’s Python environment. Set <code>CORTEX_DRIVE_PYTHON</code> if the interpreter is outside the default path. The server image includes these dependencies.</p>
+<form id="drive-config"><label>Client ID <input name="clientId" required></label>
+<label>Client secret <input name="secret" type="password" autocomplete="off" required></label><button>Save setup</button></form></details>
+<button type="button" id="drive-start" hidden>Connect Google Drive</button>
+<div id="drive-picker" hidden><form id="drive-search"><label>Find a folder <input name="search" type="search"></label><button>Search Drive</button></form>
+<form id="drive-confirm"><label>Folder <select id="drive-folders" required></select></label>
+<a id="drive-preview" hidden target="_blank" rel="noreferrer">Open folder in Drive</a>
+<button type="button" id="drive-more" hidden>More folders</button>
+<label>Destination Cortex account <input id="drive-account" list="drive-accounts" required maxlength="256"></label>
+<datalist id="drive-accounts"></datalist>
+<p>Anyone who can read this Cortex account can read the imported text, including people without access to the original folder.</p>
+<button>Import this folder</button></form></div><ul id="drive-connections"></ul></section>
 
 <output id="status" aria-live="polite"></output>
 <section id="content" hidden><details><summary>Connected feeds and import methods</summary><ul id="feeds"></ul></details>
@@ -30,7 +50,7 @@ async function show(message=''){
     const row=el('article'),info=el('div'),name=el('strong',item.title),meta=el('small',[item.account,item.project,item.source].join(' · '));
     const state=item.pending?'Re-import queued':item.checked?'Last import or check '+new Date(item.checked).toLocaleString():'Awaiting source check';
     info.append(name,meta,el('small',state+(item.records!=null?' · '+item.records+' records':'')));row.append(info);
-    if(item.kind==='google-drive'){info.append(el('small','Mounted Google Drive snapshot'));$('items').append(row);continue;}
+    if(item.kind==='google-drive'){info.append(el('small',item.source==='Google Drive API'?'Synced from enrolled Drive files and folders':'Mounted Google Drive snapshot'));$('items').append(row);continue;}
     if(item.kind==='attachment'){row.append(el('small','Follows chat import selection'));$('items').append(row);continue;}
     const label=el('label'),box=el('input');box.type='checkbox';box.disabled=Boolean(databaseSelection);box.checked=item.enabled;
     box.setAttribute('aria-label','Enable import for '+item.title);label.append(box,' Import');row.append(label);
@@ -59,4 +79,4 @@ async function show(message=''){
 handle(show)();
 $('filters').onsubmit=handle(()=>{offset=0;return show();});
 $('prev').onclick=handle(()=>{offset=Math.max(0,offset-50);return show();});$('next').onclick=handle(()=>{offset=next;return show();});
-</script></html>
+</script><script src="/drive-ui.js"></script></html>

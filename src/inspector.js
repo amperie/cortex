@@ -61,6 +61,6 @@ document.querySelector('#replay-form').onsubmit=async e=>{
 
 document.querySelector('#delete-ingest').onsubmit=async e=>{
  e.preventDefault();const name=databaseSelection;
- if(!name||e.target.elements.confirm.value!==name){status.textContent='Select a saved run and enter its exact name.';return}
+ if(!name)return;
  try{await api('delete-ingest',{account:'admin',name,confirm:name});location.assign('/')}catch(err){status.textContent=err.message}
 };

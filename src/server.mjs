@@ -1,4 +1,5 @@
 import { digest,refreshDigest,skipReason } from "./research.mjs";
+import {folderFields,saveFolder} from "./watched-folders.mjs";
 import http from "node:http";
 import {open} from "node:fs/promises";
 import {log} from './logging.mjs';
@@ -13,6 +14,7 @@ import { readFile,writeFile } from "node:fs/promises";
 import { createHash,timingSafeEqual } from "node:crypto";
 import {importDocument} from "./document-import.mjs";
 import {inventory,importControl} from "./import-inventory.mjs";
+import {driveConnector} from './drive-oauth.mjs';
 import pg from "pg";
 import {databaseUrl,ingestName,canBrowse} from "./ingest-databases.mjs";
 import { recall, reconcile } from "./hindsight.mjs";
@@ -22,6 +24,8 @@ import { migrate } from "./migrate.mjs";
 import { graph, editLink } from "./knowledge.mjs";
 import {artifactFormat,extractArtifact} from './artifact-knowledge.mjs';
 import {acceptanceSnapshot} from './acceptance.mjs';
+import {actions,maintenanceStep} from './maintenance.mjs';
+import {reviewRequest} from './maintenance-review.mjs';
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
 if (!DATABASE_URL || !ADMIN_TOKEN || !WORKERS)
@@ -39,6 +43,39 @@ const controlPool=pool;
 const runProfiles=process.env.CORTEX_RUN_PROFILES?JSON.parse(await readFile(process.env.CORTEX_RUN_PROFILES,"utf8")):[];
 const analysisProfiles=process.env.CORTEX_ANALYSIS_PROFILES?JSON.parse(await readFile(process.env.CORTEX_ANALYSIS_PROFILES,'utf8')):[];
 await migrate(pool);
+const drive=driveConnector(pool,process.env.CORTEX_DRIVE_SECRET_KEY||ADMIN_TOKEN);
+setInterval(drive.tick,15000).unref();
+const maintenanceScopes=JSON.parse(process.env.CORTEX_MAINTENANCE_SCOPES||'[]');
+if(!Array.isArray(maintenanceScopes)||maintenanceScopes.some(s=>!s || typeof s.account!=='string'||!s.account ||
+  typeof s.project!=='string'||!s.project || (s.database&&!ingestName.test(s.database))))throw Error('Invalid maintenance scopes');
+if(maintenanceScopes.length&&!llmConfig)throw Error('Maintenance requires CORTEX_LLM_CONFIG');
+const migratedMaintenanceBanks=new Map();
+async function migrateMaintenanceBank(target,name,started){
+  if(migratedMaintenanceBanks.get(name)===started)return;
+  await migrate(target);
+  migratedMaintenanceBanks.set(name,started);
+}
+const manualRuns=new Map();
+async function runMaintenance(scope,manual=false){
+    const {rows:[bank]}=await pool.query("SELECT started::text FROM ingest_runs WHERE name=$1 AND status='ready'",[scope.database]);
+    if(!bank)throw Error('Maintenance ingest unavailable');
+    const target=new pg.Pool({connectionString:databaseUrl(DATABASE_URL,scope.database)});
+    try{
+      await migrateMaintenanceBank(target,scope.database,bank.started);
+      for(const [lane,budget] of (manual?[['full',Infinity]]:[['full',12],['changes',4]])){
+        for(let n=0;n<budget;n++){
+          if(!await maintenanceStep(target,scope,llmConfig,controlPool,undefined,lane,manual && n===0))break;
+        }
+      }
+    }finally{await target.end();}
+}
+async function scheduleMaintenance(){
+  for(const scope of maintenanceScopes){
+    try{if(scope.database && manualRuns.get(scope)!=='running')await runMaintenance(scope);}
+    catch{log.warn('maintenance.retry_pending');}
+  }
+  setTimeout(scheduleMaintenance,60000).unref();
+}
 const investigations=new Set();
 async function runInvestigations(database){
   const key=database||'live';
@@ -68,6 +105,7 @@ if (process.env.HINDSIGHT_URL && process.env.CORTEX_HINDSIGHT_READ_ONLY!=='1') {
   }
   void syncMemory();
 }
+if(maintenanceScopes.length && process.env.CORTEX_MAINTENANCE_SCHEDULE==='1')void scheduleMaintenance();
 const openUi = process.env.CORTEX_OPEN_UI_ORIGIN ? new URL(process.env.CORTEX_OPEN_UI_ORIGIN) : null;
 const ui = (await readFile(new URL("./ui.html", import.meta.url),"utf8")).replace('data-open-ui="false"', 'data-open-ui="' + Boolean(openUi) + '"');
 const icon = await readFile(new URL("./cortex-icon.png", import.meta.url));
@@ -91,8 +129,8 @@ const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS 
  WHEN c.choice='include' OR p.choice='include' THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
-const apiRoutes=new Set(('watch health policy local-inference remote-inference databases replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
-  'analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
+const apiRoutes=new Set(('drive watch health policy local-inference remote-inference databases replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
+  'maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
   'evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
   .createServer(async (req, res) => {
@@ -114,11 +152,11 @@ http
       });
       res.end(JSON.stringify(data));
     };
-    let db, scopedPool, bank, pool=controlPool, profiles=analysisProfiles;
+    let db, scopedPool, bank, bankStarted, pool=controlPool, profiles=analysisProfiles;
     try {
       const url=new URL(req.url,"http://localhost");
       const path=["/","/imports"].includes(url.pathname)?url.pathname:req.url;
-      if(req.method==='GET' && ['/inspector.js','/database-picker.js','/review-tabs.js','/document-rank.mjs'].includes(path)){
+      if(req.method==='GET' && ['/inspector.js','/database-picker.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js'].includes(path)){
         res.writeHead(200,{'Content-Type':'text/javascript'});
         return res.end(await readFile(new URL('.'+path,import.meta.url)));
       }
@@ -148,10 +186,20 @@ http
         return res.end(ui);
       }
       const auth = req.headers.authorization || "";
+      const driveCookie=/(?:^|;\s*)cortex_drive=([\w-]+)/.exec(req.headers.cookie||'')?.[1];
+      if(req.method==='GET' && route==='/google-drive/callback'){
+        res.setHeader('Referrer-Policy','no-referrer');
+        try{await drive.callback(driveCookie,url.searchParams)}
+        catch(error){
+          res.writeHead(Number.isInteger(error.code)?error.code:502,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+          return res.end('<title>Google Drive sign-in</title><main><h1>Google sign-in did not finish</h1><p>Return to Imports and connect again.</p><a href="/imports">Return to Imports</a></main>');
+        }
+        res.writeHead(303,{Location:'/imports','Cache-Control':'no-store'});return res.end();
+      }
       const openBrowser = openUi && !auth && req.headers.host === openUi.host && (
-        (req.method === "GET" && ["/api/catalog","/api/local-inference","/api/remote-inference","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
+        (req.method === "GET" && ["/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
          (!req.headers.origin || req.headers.origin===openUi.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
-        (req.method === "POST" && (path.startsWith("/api/evidence/") ||
+        (req.method === "POST" && (path==='/api/watched-folders' || path==='/api/drive' || path.startsWith("/api/evidence/") ||
          ["/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference",
           "/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === openUi.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
@@ -161,22 +209,30 @@ http
         eq(auth, "Bearer " + d.token),
       );
       const selected=req.headers['x-cortex-database'];
+      if(selected && ['/api/drive','/api/watched-folders'].includes(route))fail(403);
       if(selected && !['/api/databases','/api/delete-ingest','/api/replay','/api/replay-status','/api/local-inference','/api/remote-inference'].includes(path)){
         if(!ingestName.test(selected) || (!admin && !auth.startsWith('Bearer ')))fail(403);
-        const {rows:[run]}=await controlPool.query('SELECT account,status,writer_hash FROM ingest_runs WHERE name=$1',[selected]);
+        const {rows:[run]}=await controlPool.query('SELECT account,status,writer_hash,started::text FROM ingest_runs WHERE name=$1',[selected]);
         if(!run || run.status==='deleting')fail(404);
         const secret=req.headers['x-cortex-run-key']||auth.slice(7);
         const writer=run.status==='loading' && run.writer_hash && eq(createHash('sha256').update(secret).digest('hex'),run.writer_hash);
         if(!writer && !admin)fail(403);
         const conversation=req.method==='POST' && ['/api/evidence/select','/api/evidence/ask'].includes(route);
-        if(!writer && !conversation && !canBrowse(req.method,route))fail(403);
+        const maintenance=route==='/api/maintenance' && admin && req.method==='POST' && run.status==='ready'
+          && maintenanceScopes.some(s=>s.database===selected);
+        if(!writer && !conversation && !maintenance && !canBrowse(req.method,route))fail(403);
         if(writer && !admin)device=['ingest-worker',{accounts:[run.account]}];
         const opts={connectionString:databaseUrl(DATABASE_URL,selected),max:4};
-        if(!writer && !conversation)opts.options='-c default_transaction_read_only=on';
+        if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
         pool=scopedPool=new pg.Pool(opts);
-        bank=selected;profiles=runProfiles;
+        bank=selected;bankStarted=run.started;profiles=runProfiles;
       }
       if (!admin && !device) fail(401);
+      if(req.method==='GET' && path==='/api/watched-folders' && admin){
+        const workers=Object.entries(devices).filter(([,d])=>!d.documentImport).map(([device,d])=>({device,accounts:d.accounts}));
+        return send(200,{workers,folders:(await pool.query('SELECT '+folderFields+' FROM watched_folders ORDER BY device,folder')).rows});
+      }
+      if(req.method==='GET' && path==='/api/drive' && admin)return send(200,await drive.status(driveCookie));
       if(req.method==='GET' && path==='/api/databases' && admin){
         const {rows}=await controlPool.query('SELECT name,release,status,started,finished,corpus_hash FROM ingest_runs ORDER BY started DESC');
         return send(200,{runs:rows});
@@ -251,12 +307,63 @@ http
       } catch {
         fail(400);
       }
+      if(path==='/api/watched-folders'){
+        if(!admin)fail(403);
+        const saved=await saveFolder(pool,devices,b);
+        for(const wake of waiters)wake();
+        return send(200,saved);
+      }
+      if(path==='/api/drive'){
+        if(!admin || !b)fail(403);
+        if(b.action==='setup'){
+          if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
+          const origin=req.headers.origin;
+          if(!origin || new URL(origin).host!==req.headers.host || (openUi && origin!==openUi.origin))fail(403);
+          return send(200,await drive.setup(b,origin));
+        }
+        if(b.action==='start'){
+          const flow=await drive.start();
+          res.setHeader('Set-Cookie','cortex_drive='+flow.cookie+'; HttpOnly; SameSite=Lax; Path=/; Max-Age=900'+
+            (req.headers.origin?.startsWith('https:')?'; Secure':''));
+          return send(200,{url:flow.url});
+        }
+        if(b.action==='disconnect'){
+          if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
+          return send(200,await drive.disconnect(b.account));
+        }
+        if(['folders','connect'].includes(b.action)){
+          const result=await drive.choose(driveCookie,b);
+          if(result.queued)void drive.tick();
+          return send(200,result);
+        }
+        fail(400);
+      }
       if(path==="/api/remote-inference"){
         if(!admin)fail(403);
         if(typeof b?.enabled!=='boolean')fail(400);
         return send(200,(await controlPool.query("UPDATE llm_remote_setting SET enabled=$1 WHERE singleton RETURNING enabled",[b.enabled])).rows[0]);
       }
       if(path==="/api/local-inference" && b) return send(200,await setGpu(pool,llmConfig,b));
+      if(path==='/api/maintenance'){
+        if(!admin)fail(403);
+        if(!bank)fail(403);
+        const scopes=maintenanceScopes.filter(s=>s.database===bank);
+        if(b?.scopes===true)return send(200,{scopes:scopes.map(({account,project})=>({account,project})),actions:Object.keys(actions)});
+        const scope=scopes.find(s=>s.account===b?.account && s.project===b?.project);
+        if(!scope)fail(403);
+        if(b.run===true){
+          if(manualRuns.get(scope)!=='running'){
+            manualRuns.set(scope,'running');
+            void runMaintenance(scope,true).then(()=>manualRuns.delete(scope)).catch(()=>{
+              manualRuns.set(scope,'failed');log.warn('maintenance.manual_failed');
+            });
+          }
+          return send(202,{manual:'running'});
+        }
+        if(b.runStatus===true)return send(200,{manual:manualRuns.get(scope)||'idle'});
+        if(bank)await migrateMaintenanceBank(pool,bank,bankStarted);
+        return send(200,{...await reviewRequest(pool,scope,b,llmConfig),manual:manualRuns.get(scope)||'idle'});
+      }
       if (!b || !str(b.account)) fail(400);
       if(path==='/api/delete-ingest' && req.method==='POST' && admin)return send(200,await deleteIngest(controlPool,DATABASE_URL,b));
       if(path==='/api/replay' && req.method==='POST'){
@@ -561,8 +668,10 @@ http
           "INSERT INTO feeds VALUES($1,$2,$3,now(),$4) ON CONFLICT(device,account,kind) DO UPDATE SET seen=now(), errors=excluded.errors",
           [device[0], b.account, b.kind, b.errors],
         );
+        if(!selected && b.folderId && b.revision===rev)await db.query('UPDATE watched_folders SET checked=now(),errors=$4 WHERE device=$1 AND account=$2 AND id=$3 AND enabled',[device[0],b.account,b.folderId,b.errors]);
       } else if (path === "/api/policy" && device) {
         if (b.ack === undefined) {
+          if(!selected && b.inbox===true)result.folders=(await db.query('SELECT id::text,kind,folder FROM watched_folders WHERE device=$1 AND account=$2 AND enabled ORDER BY id',[device[0],b.account])).rows;
           result.chats = (
             await db.query(
               "SELECT id,choice FROM chats WHERE account=$1 AND choice IS NOT NULL",

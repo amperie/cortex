@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {graph} from './knowledge.mjs';
+import {applyReviews} from './maintenance-review.mjs';
 
 export async function acceptanceSnapshot(pool,account,policyQuery) {
   const db=await pool.connect();
@@ -73,8 +74,9 @@ export async function acceptanceSnapshot(pool,account,policyQuery) {
           edge(id,'references',key(project,'mlflow-runs',run));
       }
     }
+    const reviewedLinks=await applyReviews(db,account,records,links);
     await db.query('COMMIT');
-    return {records:[...records.values()],links};
+    return {records:[...records.values()],links:reviewedLinks};
   } catch(error) {await db.query('ROLLBACK');throw error;}
   finally {db.release();}
 }

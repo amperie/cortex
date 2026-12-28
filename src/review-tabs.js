@@ -17,8 +17,10 @@ function advanced(parent,title,nodes){
   const details=el('details');details.append(el('summary',title),...nodes);parent.append(details);
 }
 const overview=document.querySelector('#overview'),explore=document.querySelector('#explore');
-overview.append(document.querySelector('#replay-controls'),document.querySelector('#analysis-review'));
-advanced(overview,'Import operations',[document.querySelector('#workers').parentNode,document.querySelector('#gpu-panel'),document.querySelector('#list')]);
+const adminPanel=document.querySelector('#admin');
+overview.append(document.querySelector('#analysis-review'));
+adminPanel.append(document.querySelector('#gpu-panel'),document.querySelector('#replay-controls'));
+advanced(adminPanel,'Import operations',[document.querySelector('#workers').parentNode,document.querySelector('#list')]);
 const inspector=document.querySelector('#inspector-panel');
 explore.append(inspector);
 advanced(explore,'Experiment search and result-set chat',[document.querySelector('#source-evidence')]);
@@ -30,9 +32,10 @@ function showReview(view){
     button.setAttribute('aria-pressed',active);document.getElementById(button.dataset.view).hidden=!active;
   }
   if(view==='explore')inspector.open=true;
+  if(view==='admin')loadFolders();
 }
 for(const button of document.querySelectorAll('#review-tabs button'))button.onclick=()=>showReview(button.dataset.view);
-showReview('overview');
+showReview(location.hash==='#admin'?'admin':'overview');
 reviewForm.onsubmit=async event=>{
   event.preventDefault();
   const {before,after,term,workspace}=Object.fromEntries(new FormData(reviewForm));
@@ -143,3 +146,35 @@ find.onsubmit=async e=>{
   try{const rows=await reviewMatches(databaseSelection,account,input.value);if(generation!==searchGeneration)return;found=rows;foundAccount=account;renderFound()}
   catch(err){if(generation===searchGeneration)matches.textContent=err.message}
 };
+
+async function loadFolders(){
+  const form=document.querySelector('#folder-settings'),controls=form.elements,status=document.querySelector('#folder-status'),list=document.querySelector('#folder-list');
+  if(databaseSelection){status.replaceChildren(el('a','Configure watched folders in the live database'));status.firstChild.href='/#admin';return}
+  try{
+    const {workers,folders}=await api('watched-folders');
+    list.replaceChildren();form.hidden=!workers.length;
+    status.textContent=workers.length?(folders.length?'':'No watched folders configured.'):'No capture workers are enrolled.';
+    function fillAccounts(preferred){
+      const accounts=workers.find(w=>w.device===controls.device.value)?.accounts||[];
+      reviewChoices(controls.account,accounts.map(a=>[a,a]),preferred);
+      if(preferred&&accounts.includes(preferred))controls.account.value=preferred;
+    }
+    reviewChoices(controls.device,workers.map(w=>[w.device,w.device]));fillAccounts();
+    controls.device.onchange=()=>fillAccounts();
+    const reset=()=>{form.reset();delete form.dataset.id;controls.cancel.hidden=true;fillAccounts()};
+    controls.cancel.onclick=reset;
+    for(const row of folders){
+      const item=el('article'),toggle=el('button',row.enabled?'Turn off':'Turn on'),edit=el('button','Edit');
+      const checked=row.checked?new Date(row.checked).toLocaleString():'Awaiting scan';
+      item.append(el('span',row.folder+' · '+row.kind+' · '+row.account+' on '+row.device),el('small',(row.enabled?'Enabled':'Off')+' · '+checked+(row.errors?' · scan errors: '+row.errors:'')),toggle,edit);
+      toggle.onclick=async()=>{toggle.disabled=true;try{await api('watched-folders',{...row,enabled:!row.enabled});await loadFolders()}catch(e){status.textContent=e.message}finally{toggle.disabled=false}};
+      edit.onclick=()=>{form.dataset.id=row.id;controls.device.value=row.device;fillAccounts(row.account);controls.kind.value=row.kind;controls.folder.value=row.folder;controls.enabled.checked=row.enabled;controls.cancel.hidden=false;controls.folder.focus()};
+      list.append(item);
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault();const save=form.querySelector('button');save.disabled=true;
+      try{await api('watched-folders',{...Object.fromEntries(new FormData(form)),id:form.dataset.id,enabled:controls.enabled.checked});reset();await loadFolders()}
+      catch(err){status.textContent=err.message}finally{save.disabled=false}
+    };
+  }catch(err){status.textContent=err.message}
+}
