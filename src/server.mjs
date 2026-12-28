@@ -155,10 +155,14 @@ http
     let db, scopedPool, bank, bankStarted, pool=controlPool, profiles=analysisProfiles;
     try {
       const url=new URL(req.url,"http://localhost");
-      const path=["/","/imports"].includes(url.pathname)?url.pathname:req.url;
-      if(req.method==='GET' && ['/inspector.js','/database-picker.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js'].includes(path)){
+      const path=["/","/imports","/original-viewer"].includes(url.pathname)?url.pathname:req.url;
+      if(req.method==='GET' && ['/inspector.js','/database-picker.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
         res.writeHead(200,{'Content-Type':'text/javascript'});
         return res.end(await readFile(new URL('.'+path,import.meta.url)));
+      }
+      if(req.method==='GET' && path==='/original-viewer'){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'});
+        return res.end(await readFile(new URL('./original-viewer.html',import.meta.url)));
       }
       if(req.method==='GET' && path==='/imports'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
@@ -199,7 +203,7 @@ http
       const openBrowser = openUi && !auth && req.headers.host === openUi.host && (
         (req.method === "GET" && ["/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
          (!req.headers.origin || req.headers.origin===openUi.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
-        (req.method === "POST" && (path==='/api/watched-folders' || path==='/api/drive' || path.startsWith("/api/evidence/") ||
+        (req.method === "POST" && (path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
          ["/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference",
           "/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === openUi.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
@@ -218,12 +222,11 @@ http
         const writer=run.status==='loading' && run.writer_hash && eq(createHash('sha256').update(secret).digest('hex'),run.writer_hash);
         if(!writer && !admin)fail(403);
         const conversation=req.method==='POST' && ['/api/evidence/select','/api/evidence/ask'].includes(route);
-        const maintenance=route==='/api/maintenance' && admin && req.method==='POST' && run.status==='ready'
-          && maintenanceScopes.some(s=>s.database===selected);
+        const maintenance=route==='/api/maintenance' && admin && req.method==='POST' && run.status==='ready';
         if(!writer && !conversation && !maintenance && !canBrowse(req.method,route))fail(403);
         if(writer && !admin)device=['ingest-worker',{accounts:[run.account]}];
         const opts={connectionString:databaseUrl(DATABASE_URL,selected),max:4};
-        if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
+        if(!writer && !conversation && !(maintenance && maintenanceScopes.some(s=>s.database===selected)))opts.options='-c default_transaction_read_only=on';
         pool=scopedPool=new pg.Pool(opts);
         bank=selected;bankStarted=run.started;profiles=runProfiles;
       }
@@ -316,7 +319,6 @@ http
       if(path==='/api/drive'){
         if(!admin || !b)fail(403);
         if(b.action==='setup'){
-          if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
           const origin=req.headers.origin;
           if(!origin || new URL(origin).host!==req.headers.host || (openUi && origin!==openUi.origin))fail(403);
           return send(200,await drive.setup(b,origin));
@@ -328,7 +330,6 @@ http
           return send(200,{url:flow.url});
         }
         if(b.action==='disconnect'){
-          if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
           return send(200,await drive.disconnect(b.account));
         }
         if(['folders','connect'].includes(b.action)){

@@ -35,7 +35,7 @@ function showReview(view){
   if(view==='admin')loadFolders();
 }
 for(const button of document.querySelectorAll('#review-tabs button'))button.onclick=()=>showReview(button.dataset.view);
-showReview(location.hash==='#admin'?'admin':'overview');
+showReview(['#admin','#maintenance','#explore'].includes(location.hash)?location.hash.slice(1):'overview');
 reviewForm.onsubmit=async event=>{
   event.preventDefault();
   const {before,after,term,workspace}=Object.fromEntries(new FormData(reviewForm));
@@ -56,7 +56,7 @@ reviewForm.onsubmit=async event=>{
 };
 
 async function reviewMatches(name,account,term){
-  const headers={'Content-Type':'application/json',...(name&&{'x-cortex-database':name}),...(token&&{Authorization:'Bearer '+token})};
+  const headers={'Content-Type':'application/json',...(name&&{'x-cortex-database':name})};
   async function request(op,body){
     const res=await fetch('/api/'+op,{method:'POST',headers,body:JSON.stringify({account,...body})});
     if(!res.ok)throw Error('Could not load '+op+' ('+res.status+')');
@@ -118,6 +118,10 @@ function renderFound(){
   if(graphMode){matches.append(resultGraph(rows));return}
   for(const r of rows){
     const d=el('details');d.append(el('summary',r.label+' · '+r.location));
+    const ref=originalFileRef(r);
+    if(ref){
+      const b=el('button','Open original file');b.onclick=()=>openOriginal(r.label,{account:foundAccount,...ref});d.append(b);
+    }
     if(r.id.startsWith('chat:')){
       const b=el('button',r.metadata.archive?'Open original conversation':'Open conversation');b.onclick=()=>readChat({account:foundAccount,id:r.metadata.id,title:r.label},null,Boolean(r.metadata.archive));d.append(b);
     }

@@ -6,9 +6,9 @@
     login.hidden=true;message.textContent='Select a saved ingest database to run or review maintenance.';return;
   }
   filters.elements.run.title='Run maintenance on '+databaseSelection;
-  let credential='',cursor='',generation=0;
+  let cursor='',generation=0;
   async function request(body){
-    const r=await fetch('/api/maintenance',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+credential},body:JSON.stringify(body)});
+    const r=await fetch('/api/maintenance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok)throw Error(r.status===409?'Proposal changed. Refresh the queue.':'Maintenance request failed ('+r.status+').');
     return r.json();
   }
@@ -76,15 +76,15 @@
     }catch(e){if(seq===generation)message.textContent=e.message;}
   }
   login.onsubmit=async e=>{
-    e.preventDefault();credential=login.querySelector('input').value;
+    e.preventDefault();
     try{
       const {scopes,actions}=await request({scopes:true});
       filters.elements.action.replaceChildren(new Option('All actions',''),...actions.map(a=>new Option(a,a)));
-      token=credential;login.reset();login.hidden=true;
+      login.hidden=true;
       if(!scopes.length){message.textContent='No maintenance scopes enrolled in this database.';return;}
       filters.elements.scope.replaceChildren(...scopes.map(s=>new Option(s.account+' / '+s.project,JSON.stringify(s))));
       filters.hidden=false;await load();
-    }catch(e){credential='';message.textContent=e.message;}
+    }catch(e){message.textContent=e.message;}
   };
   filters.onchange=()=>load();filters.onsubmit=e=>{e.preventDefault();load();};next.onclick=()=>load(cursor);
 })();

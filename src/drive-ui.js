@@ -5,9 +5,8 @@
   let page,term='',generation=0,timer,configured;
   const request=async body=>{
     const headers={'Content-Type':'application/json'};
-    if(id('admin').value)headers.Authorization='Bearer '+id('admin').value;
     const res=await fetch('/api/drive',{method:body?'POST':'GET',headers,body:body&&JSON.stringify(body)});
-    if(res.status===401 || res.status===403){id('access').open=true;throw Error('Enter the Cortex administrator token to continue.')}
+    if(res.status===401 || res.status===403)throw Error('Drive access is unavailable from this Cortex address.');
     const result=await res.json();if(!res.ok)throw Error(result.error||'Drive request failed.');
     return result;
   };
@@ -61,7 +60,6 @@
     if(state.connections.some(c=>c.connected))timer=setTimeout(handle(load),15000);
   }
   id('panel').hidden=false;
-  id('unlock').onclick=handle(async()=>{message('');await load()});
   id('config').onsubmit=handle(async()=>{
     await request({action:'setup',...Object.fromEntries(new FormData(id('config')))});
     id('config').reset();message('Google sign-in is ready.');await load();

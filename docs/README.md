@@ -4,11 +4,13 @@
 
 ## Maintenance
 
+Open a saved ingest with `#maintenance` to go directly to its review queue. In Explore, **Open original file** opens a separate preview tab for PDFs, supported images, text, and notebook cells. **Open original conversation** displays the archived messages in a separate tab. Unsupported binary formats download.
+
 Automatic scheduling defaults to off, including for enrolled scopes. Open **Maintenance**, select an enrolled scope, and choose **Run maintenance now** to start or resume a full sweep. The queue refreshes when the run finishes. Deferred items retain their retry deadlines. To enable the recurring schedule later, set `CORTEX_MAINTENANCE_SCHEDULE=1` and restart the server.
 
 Set `CORTEX_MAINTENANCE_SCOPES` to a JSON array such as `[{"database":"ingest_test","account":"research","project":"NURESA","goals":"Retain findings, decisions and reproducible methods"}]`. Select that ready ingest database in the UI to run maintenance or review its proposals. Live data is excluded. Enroll the account's `Unassigned` scope to include documents. Configure `CORTEX_LLM_CONFIG` and the existing leased local endpoint as described in the [gateway runbook](deploy/llm-gateway.md). Restart Cortex after changing enrollment.
 
-Open **Maintenance**, enter the administrator token, and select the scope. Expand an individual proposal to inspect the source evidence and proposed effect before approving or denying it. The approved filter offers **Reverse**. Decisions affect the default Explore record projection. The source archive, passage search and scientific evidence tools still return original evidence. Historical proposals with withdrawn evidence omit their rationale and excerpts.
+Open **Maintenance**, choose **Open review queue**, and select the scope. Expand an individual proposal to inspect the source evidence and proposed effect before approving or denying it. The approved filter offers **Reverse**. Decisions affect the default Explore record projection. The source archive, passage search and scientific evidence tools still return original evidence. Historical proposals with withdrawn evidence omit their rationale and excerpts.
 
 Cortex checkpoints a full sweep per scope in PostgreSQL and starts another one day after completion. The hourly changes pass prioritizes revised records and neighbors. Each scheduling cycle reserves up to twelve assessments for the full sweep and four for changes. An unavailable model defers the item for five minutes. The queue reports the last full sweep's coverage and skipped or deferred count.
 
@@ -23,7 +25,7 @@ Use the existing PostgreSQL instance and a dedicated owner of the `cortex` datab
 - `WORKERS` is a JSON object mapping device names to distinct bearer tokens and allowed account identifiers, e.g. `{"w11":{"token":"<random device secret>","accounts":["codex-personal","claude-personal"]},"mac":{"token":"<different device secret>","accounts":["codex-personal","claude-personal"]}}`.
 - `CORTEX_TAG` optionally selects a published commit SHA. The default tag is `latest`.
 
-Run `docker compose up -d` and place the loopback listener on port 8080 behind your HTTPS reverse proxy or private tunnel. Open the root URL and enter the administrator token. Project choices apply to discovered and future members of that project. Deselect retains stored messages. Erase removes imported messages and titles from the live archive and leaves exclusion markers. Backups follow the operator's retention policy. Enrolled messages can also be projected to Hindsight as described below. For an export without project IDs the group is **Unassigned**: inspect its count before applying a group rule.
+Run `docker compose up -d` and place the loopback listener on port 8080 behind your HTTPS reverse proxy or private tunnel. Open the configured Cortex UI address. Project choices apply to discovered and future members of that project. Deselect retains stored messages. Erase removes imported messages and titles from the live archive and leaves exclusion markers. Backups follow the operator's retention policy. Enrolled messages can also be projected to Hindsight as described below. For an export without project IDs the group is **Unassigned**: inspect its count before applying a group rule.
 
 ## Workers on Windows and macOS
 
@@ -49,11 +51,11 @@ To qualify a device, enroll a fixture project and add known visible messages bef
 
 ## Knowledge navigator and source imports
 
-Open **Knowledge navigator**, select or enter an account, and choose **Explore**. Access to source text and link editing requires the administrator token even on an open-catalog LAN deployment. Search for a record, select it, and expand a relationship to inspect its source. **Explore** on a neighbor follows the link. Project memberships come from native chat metadata. Explicit source phrases such as “DARPA builds on Quorum” produce cited suggestions. Corrections, confirmations and dismissals survive recapture. Use **Add or correct a relationship** to connect existing records or enter a new name. Accounts have separate graphs.
+Open **Knowledge navigator**, select or enter an account, and choose **Explore**. Search for a record, select it, and expand a relationship to inspect its source. **Explore** on a neighbor follows the link. Project memberships come from native chat metadata. Explicit source phrases such as “DARPA builds on Quorum” produce cited suggestions. Corrections, confirmations and dismissals survive recapture. Use **Add or correct a relationship** to connect existing records or enter a new name. Accounts have separate graphs.
 
 Under **Import a source**, upload a text-based PDF (10 MB, 500 pages maximum) or submit a webpage URL, title and text. Read stored text directly in the navigator. Recapturing a URL refreshes its text and inferred links. Password-protected or scanned PDFs require an unlocked, text-bearing copy. New PDF imports retain the original in MinIO alongside the extracted text and page numbers. Use Download original to retrieve the complete PDF.
 
-For one-click capture, open Chrome's Extensions page, enable Developer mode, choose **Load unpacked** and select the repository's `extension/` folder. Create a distinct entry in the server's existing `WORKERS` configuration with `documentImport: true`, a strong unique token and the permitted account IDs. Restart the server after changing its configuration. This credential grants document import only. Open an article or a public PDF tab, select the extension, enter the Cortex HTTPS URL, account and import token, and choose **Import page**. Grant access to the Cortex origin when prompted. The token is kept in browser session storage. For authenticated PDFs that the extension cannot download, use the local PDF uploader.
+For one-click capture, open Chrome's Extensions page, enable Developer mode, choose **Load unpacked** and select the repository's `extension/` folder. Open an article or public PDF, select the extension, enter the Cortex address and workspace, then choose **Import page**. Grant access to the Cortex origin when prompted. For authenticated PDFs that the extension cannot download, use the local PDF uploader.
 
 ## NURESA Hindsight message search
 

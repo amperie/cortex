@@ -33,6 +33,7 @@ services:
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       CORTEX_LLM_CONFIG: /etc/cortex/ingest-catalog.json
+      CORTEX_MAINTENANCE_SCOPES: ${CORTEX_MAINTENANCE_SCOPES:-[]}
       CORTEX_EVIDENCE_SYNTHESIS: "1"
       CORTEX_RUN_PROFILES: /etc/cortex/replay-profiles.json
       CORTEX_REPLAY_CONTROL: /var/lib/cortex-replay

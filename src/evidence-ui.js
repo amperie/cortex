@@ -51,14 +51,13 @@
   async function restore(){
     const hash=new URLSearchParams(location.hash.slice(1));
     if(!hash.has('passage')&&!hash.has('source')){by('detail').replaceChildren();return;}
-    if(!openUi && !token)return;
     const account=hash.get('account'),project=hash.get('project');
     if(scope?.account!==account||scope?.project!==project){generation++;selection=null;by('list').replaceChildren();by('answer').replaceChildren();}
     scope={...scope,account,project};form.elements.account.value=account;form.elements.project.value=project;
     if(hash.has('passage'))await passage(hash.get('passage'),false);else await detail(hash.get('source'),false);
   }
   window.addEventListener('popstate',action(restore));document.addEventListener('cortex-connected',action(restore));
-  if(openUi)action(restore)();
+  action(restore)();
   by('passages').onclick=action(async()=>{
     generation++;scope=Object.fromEntries(new FormData(form));selection=null;cursor=null;picks.clear();omitted.clear();all=false;
     const epoch=generation,data=await call('passages',{query:scope.query});

@@ -6,9 +6,7 @@
 <main><a href="/">Cortex</a><h1>Import inventory</h1>
 <section id="drive-panel" hidden><h2>Google Drive</h2>
 <p id="drive-status" role="status"></p>
-<details id="drive-access"><summary>Administrator access</summary>
-<label>Cortex administrator token <input id="drive-admin" type="password" autocomplete="off"></label>
-<button id="drive-unlock" type="button">Use token</button></details>
+
 <details id="drive-setup" hidden><summary>Set up Google sign-in</summary>
 <p>In <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud</a>, enable the Drive and Docs APIs, configure the consent screen, and create a Web application OAuth client. Register this exact redirect URI:</p>
 <code id="drive-callback"></code>
@@ -32,7 +30,7 @@
 <div id="items"></div><nav><button id="prev">Previous</button><button id="next">Next</button></nav></section></main>
 <script>
 const $=id=>document.getElementById(id),el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text??''});
-let token='',offset=0,next=null,epoch=0;
+let offset=0,next=null,epoch=0;
 async function api(path,body){
   const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'content-type':'application/json'},body:body&&JSON.stringify(body)});
   const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed ('+r.status+')');return data;

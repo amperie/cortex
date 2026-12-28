@@ -103,7 +103,7 @@
     <p id="msg" role="status"></p>
     <nav id="review-tabs" aria-label="Review views"><button data-view="overview">Overview</button> <button data-view="explore">Explore</button> <button data-view="compare">Compare</button> <button data-view="maintenance">Maintenance</button> <button data-view="admin">Admin</button></nav>
     <section id="maintenance" hidden><h2>Maintenance</h2>
-      <form id="maintenance-login"><label>Administrator token <input type="password" required autocomplete="off"></label> <button>Open review queue</button></form>
+      <form id="maintenance-login"><button>Open review queue</button></form>
       <form id="maintenance-filters" hidden><label>Scope <select name="scope"></select></label>
         <label>Status <select name="status"><option>pending</option><option>approved</option><option>denied</option><option>stale</option><option>reversed</option></select></label>
         <label>Action <select name="action"></select></label> <button>Refresh</button> <button type="button" name="run">Run maintenance now</button></form>
@@ -204,8 +204,7 @@
     <dialog id="reader" aria-labelledby="chat-heading"><header><div><h2 id="chat-heading"></h2><small id="count"></small></div><button id="close-reader" autofocus>Close</button></header><div id="messages"></div></dialog>
   </main>
   <script>
-    let token = "",
-      busy = false;
+    let busy = false;
     const el = (tag, value) => {
       const n = document.createElement(tag);
       if (value !== undefined) n.textContent = value;
@@ -215,7 +214,6 @@
       const r = await fetch("/api/" + path, {
         method: body ? "POST" : "GET",
         headers: {
-          ...(token && {Authorization: "Bearer " + token}),
           "Content-Type": "application/json",
         },
         body: body && JSON.stringify(body),
@@ -230,7 +228,7 @@
     const gpuPanel=document.querySelector('#gpu-panel'), gpuSwitch=document.querySelector('#local-inference');
     let gpuState, gpuBusy=false;
     async function refreshGpu(change=false) {
-      if ((!openUi && !token) || gpuBusy) return;
+      if (gpuBusy) return;
       gpuBusy=true; gpuSwitch.disabled=true;
       try {
         gpuState=await api('local-inference',change ? {generation:gpuState.generation,enabled:gpuSwitch.checked} : undefined);
@@ -258,7 +256,18 @@
     let requestNumber=0;
     document.querySelector("#close-reader").onclick=()=>reader.close();
     reader.onclose=()=>{requestNumber++; messages.replaceChildren();};
+    function originalFileRef(r){
+      return r.id.startsWith('file:')?{fileKey:r.metadata.key}:
+        (r.metadata.original_sha256||r.metadata.drive?.sha256)?{documentId:r.metadata.id}:null;
+    }
+    function openOriginal(name,params){
+      const url=new URL('/original-viewer',location.href);
+      if(databaseSelection)url.searchParams.set('database',databaseSelection);
+      url.hash=new URLSearchParams({name,...params});
+      window.open(url,'_blank','noopener,noreferrer');
+    }
     async function readChat(chat,turn,original=false) {
+      if(original)return openOriginal(chat.title,{account:chat.account,chat:chat.id,...(turn&&{turn})});
       const request=++requestNumber;
       document.querySelector("#chat-heading").textContent=chat.title;
       const count=document.querySelector("#count");
@@ -337,7 +346,7 @@
       }
     }
     async function refresh() {
-      if ((!token && !openUi) || busy) return;
+      if (busy) return;
       busy = true;
       try {
         const [data,databases]=await Promise.all([api("catalog"),api("databases")]);
@@ -457,10 +466,10 @@
         busy = false;
       }
     }
-    const openUi=true;refresh();refreshGpu();
+    refresh();refreshGpu();
     function openCitation(){
       const ref=new URLSearchParams(location.hash.slice(1));
-      if(ref.has("chat") && ref.has("turn") && (openUi||token))
+      if(ref.has("chat") && ref.has("turn"))
         readChat({id:ref.get("chat"),account:ref.get("account"),title:"Conversation"},ref.get("turn"));
     }
     document.querySelector("#memory-search").onsubmit=async event=>{

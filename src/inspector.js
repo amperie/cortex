@@ -7,12 +7,8 @@ function inspect(r){
  selected=r.id;const d=el('details');d.replaceChildren(make('h2',r.label),make('p',r.location),make('pre',JSON.stringify({id:r.id,...r.metadata,citations:undefined},null,2)));
  for(const c of r.metadata.citations||[]){const a=make('a','Open source turn · characters '+c.start+'–'+c.end);a.href='#'+new URLSearchParams({account:el('account').value,chat:c.chat,turn:c.turn,start:c.start,end:c.end});d.append(a,make('blockquote',c.excerpt))}
  if(r.id.startsWith('chat:'))d.append(button(r.metadata.archive?'Open original conversation':'Open conversation',()=>readChat({account:el('account').value,id:r.metadata.id,title:r.label},null,Boolean(r.metadata.archive))));
- const original=r.id.startsWith('file:')?{fileKey:r.metadata.key}:(r.metadata.original_sha256||r.metadata.drive?.sha256)?{documentId:r.metadata.id}:null;
- if(original)d.append(button('Open original file',async()=>{
-   const res=await fetch('/api/original',{method:'POST',headers:{'Content-Type':'application/json',...(token && {Authorization:'Bearer '+token})},body:JSON.stringify({account:el('account').value,...original})});
-   if(!res.ok){d.append(make('p','Original unavailable · '+res.status));return}
-   const a=document.createElement('a'),url=URL.createObjectURL(await res.blob());a.href=url;a.download=r.label+(r.metadata.kind==='pdf'&&!r.label.toLowerCase().endsWith('.pdf')?'.pdf':'');a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
- }));
+ const original=originalFileRef(r);
+ if(original)d.append(button('Open original file',()=>openOriginal(r.label,{account:el('account').value,...original})));
  for(const e of data.links.filter(e=>[e.subject,e.object].includes(r.id))){
   const out=e.subject===r.id,target=data.records.find(n=>n.id===(out?e.object:e.subject));
   if(target){d.append(button((out?'→ ':'← ')+e.predicate+' · '+target.label,()=>inspect(target)),make('small',e.status));

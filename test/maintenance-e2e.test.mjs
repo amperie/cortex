@@ -72,7 +72,7 @@ for(const named of [false,true])test((named?'saved ingest':'live')+' manual main
   await page.locator('#database-picker').selectOption(database);
   await page.waitForURL(u=>u.searchParams.get('database')===database);
   await page.getByRole('button',{name:'Maintenance',exact:true}).click();
-  await page.getByLabel('Administrator token').fill(secret);
+  assert.equal(await page.getByLabel('Administrator token').count(),0);
   await page.getByRole('button',{name:'Open review queue'}).click();
   const run=page.getByRole('button',{name:'Run maintenance now'});
   await run.waitFor();

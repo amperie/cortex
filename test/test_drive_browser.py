@@ -107,8 +107,7 @@ class DriveBrowser(unittest.TestCase):
                     page.locator("#drive-config [name=clientId]").fill("fixture.apps.googleusercontent.com")
                     page.locator("#drive-config [name=secret]").fill("fixture-secret")
                     page.get_by_text("Save setup",exact=True).click()
-                    page.locator("#drive-admin").fill(admin)
-                    page.get_by_text("Save setup",exact=True).click()
+                    self.assertEqual(page.locator("#drive-admin").count(),0)
                     captured={}
                     def authorize(route):
                         p=parse_qs(urlsplit(route.request.url).query)
@@ -151,8 +150,6 @@ class DriveBrowser(unittest.TestCase):
                         page.locator("#filters button").click()
                         page.locator("#items").get_by_text("Run report",exact=True).wait_for()
                         self.assertNotIn("fixture-",page.request.get(origin+"/api/drive").text())
-                        page.locator("#drive-access summary").click()
-                        page.locator("#drive-admin").fill(admin)
                         page.on("dialog",lambda d:d.accept())
                         page.get_by_text("Disconnect",exact=True).click()
                         wait("SELECT credential IS NULL FROM drive_connections")
