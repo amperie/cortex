@@ -4,6 +4,8 @@
 
 ## Maintenance
 
+In **Explore → Graph**, **Source hierarchy** follows containment and file ownership one level at a time. Choose **All relationships** for the neighborhood graph. **Knowledge hierarchy** rolls up saved groups by project and category. Use **Level** to jump directly to groups or cited passages, or expand a project, category, and group in sequence. Counts on expansion buttons refer to distinct immediate children.
+
 Open a saved ingest with `#maintenance` to go directly to its review queue. In Explore, **Open original file** opens a separate preview tab for PDFs, supported images, text, and notebook cells. **Open original conversation** displays the archived messages in a separate tab. Unsupported binary formats download.
 
 Automatic scheduling defaults to off, including for enrolled scopes. Open **Maintenance**, select an enrolled scope, and choose **Run maintenance now** to start or resume a full sweep. The queue refreshes when the run finishes. Deferred items retain their retry deadlines. To enable the recurring schedule later, set `CORTEX_MAINTENANCE_SCHEDULE=1` and restart the server.

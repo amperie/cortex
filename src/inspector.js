@@ -1,4 +1,5 @@
 
+import {graphHierarchy,knowledgeHierarchy} from './graph-hierarchy.mjs';
 const el=id=>document.getElementById("inspector-"+id);
 const make=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
 let data={records:[],links:[]}, mode='records',selected;
@@ -9,13 +10,64 @@ function inspect(r){
  if(r.id.startsWith('chat:'))d.append(button(r.metadata.archive?'Open original conversation':'Open conversation',()=>readChat({account:el('account').value,id:r.metadata.id,title:r.label},null,Boolean(r.metadata.archive))));
  const original=originalFileRef(r);
  if(original)d.append(button('Open original file',()=>openOriginal(r.label,{account:el('account').value,...original})));
- for(const e of data.links.filter(e=>[e.subject,e.object].includes(r.id))){
-  const out=e.subject===r.id,target=data.records.find(n=>n.id===(out?e.object:e.subject));
-  if(target){d.append(button((out?'→ ':'← ')+e.predicate+' · '+target.label,()=>inspect(target)),make('small',e.status));
+ const semantic=mode==='graph'&&hierarchy?.links?hierarchy:null;
+ for(const e of (semantic?.links||data.links).filter(e=>[e.subject,e.object].includes(r.id))){
+  const out=e.subject===r.id,id=out?e.object:e.subject,target=semantic?semantic.nodes.get(id):data.records.find(n=>n.id===id);
+  if(target){d.append(button((out?'→ ':'← ')+e.predicate+' · '+target.label,()=>inspect(target)));if(e.status)d.append(make('small',e.status));
    for(const proof of e.evidence||[])d.append(make('pre',JSON.stringify(proof,null,2)))}
  }
 }
 let focus='',neighborPage=0;
+let hierarchy,branch=[],hierarchyPage=0;
+const level=el('level');
+function setupLevels(reset=false){
+ const previous=reset?'':level.value,knowledge=el('hierarchy').value==='knowledge';
+ hierarchy=knowledge?knowledgeHierarchy(data.records,data.links):graphHierarchy(data.records,data.links);
+ const labels=['Projects','Knowledge categories','Knowledge groups','Cited passages'];
+ level.replaceChildren(...hierarchy.levels.map((rows,i)=>new Option((knowledge?labels[i]:i?'Level '+(i+1):'Top level')+' ('+rows.length+')',String(i))));
+ if(hierarchy.unplaced.length)level.add(new Option('Outside a rooted hierarchy ('+hierarchy.unplaced.length+')','unplaced'));
+ if(!knowledge)level.add(new Option('All relationships','all'));
+ else if(!hierarchy.levels.length)level.add(new Option('No saved groups','empty'));
+ if([...level.options].some(o=>o.value===previous))level.value=previous;
+ branch=[];hierarchyPage=0;
+}
+function drawHierarchy(root,term){
+ const parent=branch.at(-1);
+ const members=parent?Array.from(hierarchy.children.get(parent)||[],id=>hierarchy.nodes.get(id)):
+   level.value==='unplaced'?hierarchy.unplaced:hierarchy.levels[Number(level.value)]||[];
+ const rows=members.filter(r=>!term||JSON.stringify(r).toLowerCase().includes(term));
+ function navigate(path){
+   branch=path;hierarchyPage=0;el('filter').value='';el('details').replaceChildren();render();
+ }
+ if(branch.length){
+   const nav=make('nav','');nav.setAttribute('aria-label','Graph hierarchy path');
+   nav.append(button(level.selectedOptions[0].text,()=>navigate([])));
+   branch.forEach((id,i)=>nav.append(' › ',i===branch.length-1?make('strong',hierarchy.nodes.get(id).label):
+     button(hierarchy.nodes.get(id).label,()=>navigate(branch.slice(0,i+1)))));
+   root.append(nav);
+ }
+ const size=24;
+ hierarchyPage=Math.min(hierarchyPage,Math.max(0,Math.ceil(rows.length/size)-1));
+ const start=size*hierarchyPage;
+ el('status').textContent=rows.length+' of '+members.length+' records '+(parent?'under '+hierarchy.nodes.get(parent).label:'at this level');
+ if(!rows.length){root.append(make('p',level.value==='empty'?'This workspace has no saved knowledge groups.':term?'No matching records at this level.':'No records at this level.'));return}
+ const list=make('ul','');
+ for(const r of rows.slice(start,start+size)){
+   const li=make('li',''),count=hierarchy.children.get(r.id)?.size||0;
+   li.append(button(r.id.startsWith('citation:')?r.label.slice(0,120):r.label,()=>inspect(r)));
+   const unit=hierarchy.links?(r.id.startsWith('project:')?'categories':r.id.startsWith('category:')?'groups':'passages'):'children';
+   if(count && !branch.includes(r.id))li.append(' ',button('Show '+unit+' ('+count+')',()=>navigate([...branch,r.id])));
+   list.append(li);
+ }
+ root.append(list);
+ if(rows.length>size){
+   const prev=button('Previous',()=>{hierarchyPage--;render()}),next=button('Next',()=>{hierarchyPage++;render()});
+   prev.disabled=!hierarchyPage;next.disabled=start+size>=rows.length;
+   root.append(prev,make('small',(start+1)+'–'+Math.min(start+size,rows.length)+' of '+rows.length),next);
+ }
+}
+level.onchange=()=>{branch=[];hierarchyPage=0;focus='';neighborPage=0;el('details').replaceChildren();render()};
+el('hierarchy').onchange=()=>{setupLevels(true);el('filter').value='';el('details').replaceChildren();render()};
 function drawGraph(rows,root){
  const large=data.records.length>60;
  let edges=data.links;
@@ -52,19 +104,22 @@ function drawGraph(rows,root){
  root.append(svg)
 }
 function render(){
- const term=el('filter').value.toLowerCase(),rows=data.records.filter(r=>JSON.stringify(r).toLowerCase().includes(term));
- el('status').textContent=rows.length+' of '+data.records.length+' records · '+data.links.length+' total relationships';
+ const term=el('filter').value.toLowerCase();
  for(const id of ['records','graph'])el(id).setAttribute('aria-pressed',id===mode);
  const root=el('plot');root.replaceChildren();
+ if(mode==='graph' && hierarchy && level.value!=='all')return drawHierarchy(root,term);
+ const rows=data.records.filter(r=>!term||JSON.stringify(r).toLowerCase().includes(term));
+ el('status').textContent=rows.length+' of '+data.records.length+' records · '+data.links.length+' total relationships';
  if(!rows.length){root.append(make('p',data.records.length?'No matching names or metadata. Clear the filter to see all records in this workspace.':'No records in this workspace.'));return}
  if(mode==='graph')return drawGraph(rows,root);
  for(const r of rows){const b=button(r.label,()=>inspect(r));b.append(make('small',r.location));root.append(b)}
 }
 let sequence=0;
 async function refresh(){const generation=++sequence,account=el('account').value;
+ hierarchy=null;el('level-control').hidden=true;
  data={records:[],links:[]};el('plot').replaceChildren();el('details').textContent='';el('status').textContent='Loading…';
  if(!account){el('status').textContent='Choose an account';return}
- try{const snapshot=await api('inspect',{account,view:mode});if(generation!==sequence)return;data=snapshot;render();const current=data.records.find(r=>r.id===selected);if(current)inspect(current);else el('details').textContent='Select a record to inspect its storage and relationships.'}catch(e){if(generation!==sequence)return;el('status').textContent='Refresh failed · '+e.message}}
+ try{const snapshot=await api('inspect',{account,view:mode});if(generation!==sequence)return;data=snapshot;if(mode==='graph'){setupLevels();el('level-control').hidden=false}render();const current=data.records.find(r=>r.id===selected);if(current)inspect(current);else el('details').textContent='Select a record to inspect its storage and relationships.'}catch(e){if(generation!==sequence)return;el('status').textContent='Refresh failed · '+e.message}}
 for(const id of ['records','graph'])el(id).onclick=()=>{if(mode!==id){mode=id;focus='';neighborPage=0;refresh()}};
 el('filter').oninput=render;el('refresh').onclick=refresh;el('account').onchange=refresh;el('panel').ontoggle=()=>{if(el('panel').open)refresh()};
 

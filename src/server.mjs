@@ -156,7 +156,7 @@ http
     try {
       const url=new URL(req.url,"http://localhost");
       const path=["/","/imports","/original-viewer"].includes(url.pathname)?url.pathname:req.url;
-      if(req.method==='GET' && ['/inspector.js','/database-picker.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
+      if(req.method==='GET' && ['/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
         res.writeHead(200,{'Content-Type':'text/javascript'});
         return res.end(await readFile(new URL('.'+path,import.meta.url)));
       }

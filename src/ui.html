@@ -153,6 +153,8 @@
     <details id="inspector-panel"><summary>Inspect imported records and relationships</summary><p>Choose the workspace that supplied the data. Select a record to inspect its storage and metadata, or open Graph to follow its relationships.</p>
       <label>Source workspace <select id="inspector-account"></select></label>
       <button id="inspector-records">Records</button> <button id="inspector-graph">Graph</button>
+      <span id="inspector-level-control" hidden><label>Hierarchy <select id="inspector-hierarchy"><option value="source">Source hierarchy</option><option value="knowledge">Knowledge hierarchy</option></select></label>
+      <label>Level <select id="inspector-level"></select></label></span>
       <input id="inspector-filter" type="search" aria-label="Filter records" placeholder="Filter record names and metadata">
       <button id="inspector-refresh">Refresh</button> <span id="inspector-status" role="status"></span>
       <div class="inspect-layout"><div id="inspector-plot"></div><aside id="inspector-details">Select a record to inspect its storage and relationships.</aside></div>
