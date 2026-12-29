@@ -12,18 +12,18 @@ Run these commands as the existing Cortex service user. Use a Git checkout in `~
 ```bash
 cd ~/cortex-src
 git pull --ff-only origin main
-bash deploy/cortex.sh install
-bash deploy/cortex.sh status
+./cortex.sh install
+./cortex.sh status
 ```
 
 The installer targets the provisioned Z440. It uses the existing PostgreSQL database, pgvector, Compose definitions, Hindsight settings, Python environments, models and source credentials. Run it with Docker access and a persistent user systemd manager. It archives the checked-out commit under `~/cortex/releases`, builds matching server and worker images, and runs pending migrations against the configured application database before switching the server. The server image packages the HTML, JavaScript and CSS directly. Saved ingest databases retain their existing schemas.
 
-Install registers the Compose stack, inference controller, encoder, scheduled workers and replay handler as user systemd units. It enables the core services at login or boot with lingering and preserves the existing timer and replay enablement. For manual ingestion control, keep the import, connector and index timers and replay path disabled. Check the running installation at [Cortex on the Z440](http://z440.lan:8840/).
+Install registers the Compose stack, inference controller, encoder, scheduled workers and replay handler as user systemd units. It enables the core services at login or boot with lingering and preserves the existing timer and replay enablement. Run `./cortex.sh help` or `./cortex.sh -h` for the command list. For manual ingestion control, keep the import, connector and index timers and replay path disabled. Check the running installation at [Cortex on the Z440](http://z440.lan:8840/).
 
 ```bash
-bash deploy/cortex.sh stop
-bash deploy/cortex.sh start
-bash deploy/cortex.sh status
+./cortex.sh stop
+./cortex.sh start
+./cortex.sh status
 ```
 
 Stop shuts down the schedules, jobs, model, encoder, API, LAN proxy and Cortex Hindsight stack. Start brings up the core services and resumes only enabled schedules. The shared PostgreSQL server, object storage and workers on other machines have independent lifecycles. Use `journalctl --user -u cortex-stack.service` for Compose startup failures and the matching service journal for native jobs.

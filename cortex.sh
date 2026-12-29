@@ -3,7 +3,7 @@
 set -euo pipefail
 base="$HOME/cortex"
 units="$HOME/.config/systemd/user"
-here=$(cd "$(dirname "$0")/.." && pwd -P)
+here=$(cd "$(dirname "$0")" && pwd -P)
 core=(cortex-stack.service cortex-local-model.service cortex-passage-encoder.service)
 jobs=(cortex-import-worker cortex-nuresa-sync cortex-passage-index cortex-replay)
 triggers=(cortex-import-worker.timer cortex-nuresa-sync.timer cortex-passage-index.timer cortex-replay.path)
@@ -11,6 +11,17 @@ ctl() { systemctl --user "$@"; }
 fail() { echo "$*" >&2; exit 1; }
 
 case ${1:-} in
+  help|-h|--help)
+    cat <<'HELP'
+Usage: ./cortex.sh COMMAND
+
+  install  Build this revision, migrate the database and install the services.
+  start    Start core services and enabled ingestion schedules.
+  stop     Stop Cortex schedules, jobs and core services.
+  status   Show Cortex systemd user units.
+  help     Show this help (-h or --help).
+HELP
+    exit 0 ;;
   start)
     ctl start "${core[@]}"
     for unit in "${triggers[@]}"; do
@@ -26,7 +37,7 @@ case ${1:-} in
   status)
     exec systemctl --user --no-pager list-units --all 'cortex*' ;;
   install) ;;
-  *) fail "Usage: bash deploy/cortex.sh {install|start|stop|status}" ;;
+  *) fail "Usage: bash cortex.sh {install|start|stop|status}" ;;
 esac
 
 # Use the checked-out revision even if the operator runs this from elsewhere.

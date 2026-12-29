@@ -3,7 +3,7 @@
 set -eu
 checkout=$(cd "$(dirname "$0")/.." && pwd)
 if [[ ! -e "$checkout/.git" ]]; then
-  echo "Run bash deploy/cortex.sh install from the main Git checkout (normally ~/cortex-src)." >&2
+  echo "Run bash cortex.sh install from the main Git checkout (normally ~/cortex-src)." >&2
   exit 1
 fi
-exec bash "$checkout/deploy/cortex.sh" install
+exec bash "$checkout/cortex.sh" install

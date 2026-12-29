@@ -19,10 +19,15 @@ cat > "$tmp/bin/docker" <<'MOCK'
 echo "$*" >> "$TRACE"
 MOCK
 chmod +x "$tmp/bin/"*
-bash "$root/deploy/cortex.sh" start
+for arg in help -h --help; do
+  output=$(bash "$root/cortex.sh" "$arg")
+  grep -q "Usage: ./cortex.sh COMMAND" <<< "$output"
+done
+[[ ! -e "$TRACE" ]]
+bash "$root/cortex.sh" start
 grep -qx -- '--user start cortex-passage-index.timer' "$TRACE"
 if grep -Eq -- '--user start cortex-(import-worker.timer|replay.path)' "$TRACE"; then exit 1; fi
-bash "$root/deploy/cortex.sh" stop
+bash "$root/cortex.sh" stop
 grep -qx -- '--user stop cortex-import-worker.service cortex-nuresa-sync.service cortex-passage-index.service cortex-replay.service' "$TRACE"
 bash "$root/deploy/z440-service.sh" stack
 bash "$root/deploy/z440-service.sh" stop-stack
@@ -33,7 +38,8 @@ echo 'Lifecycle command checks passed'
 
 checkout="$tmp/checkout"
 mkdir -p "$checkout/deploy" "$HOME/cortex/deploy"
-cp "$root"/deploy/{cortex,z440-service}.sh "$checkout/deploy/"
+cp "$root/cortex.sh" "$checkout/"
+cp "$root/deploy/z440-service.sh" "$checkout/deploy/"
 git -C "$checkout" init -q
 git -C "$checkout" add .
 git -C "$checkout" -c user.name=test -c user.email=test@localhost commit -qm fixture
@@ -45,7 +51,7 @@ for tool in npm flock; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/bin/$tool"
   chmod +x "$tmp/bin/$tool"
 done
-bash "$checkout/deploy/cortex.sh" install
+bash "$checkout/cortex.sh" install
 tag=$(git -C "$checkout" rev-parse HEAD)
 grep -qx "CORTEX_TAG=$tag" "$HOME/cortex/.env"
 grep -qx CORTEX_TAG=previous "$HOME/cortex/rollback/before-$tag.env"
