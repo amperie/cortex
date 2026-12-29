@@ -16,14 +16,13 @@ import time
 import psycopg
 import requests
 
-home=Path.home()/"cortex"
+home=Path(os.environ["PLATFORM_HOME"])
 release=Path(__file__).resolve().parents[1]
 control=home/"replay-control"
 corpus=Path(os.environ["CORTEX_CORPUS"])
 account=os.environ["CORTEX_CORPUS_ACCOUNT"]
 project=os.environ["CORTEX_HINDSIGHT_PROJECT"]
 tag=os.environ["CORTEX_TAG"]
-compose=["docker","compose","-p","cortex","-f",str(home/"compose.yaml"),"-f",str(home/"replay-ui.yaml")]
 
 def run(*cmd):
     subprocess.run(cmd,cwd=release,check=True,stdin=subprocess.DEVNULL)
@@ -47,9 +46,9 @@ def ready():
 def replay():
     status("Checking release and inference")
     image=subprocess.check_output(["docker","inspect","cortex-server-1","--format","{{.Config.Image}}"],text=True).strip()
-    if image!="ghcr.io/amperie/cortex-server:"+tag or release.name!=tag:
+    if image!=os.environ["SERVER_IMAGE"] or release.name!=tag:
         raise RuntimeError("Server and replay release differ")
-    worker="ghcr.io/amperie/cortex-worker:"+tag
+    worker=os.environ["WORKER_IMAGE"]
     run("docker","image","inspect","--format","{{.Id}}",worker)
 
     status("Checking frozen inputs")

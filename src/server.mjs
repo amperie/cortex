@@ -184,16 +184,8 @@ http
       const path=["/","/imports","/original-viewer"].includes(url.pathname)?url.pathname:req.url;
       const auth = req.headers.authorization || "";
       const lanBrowser = lanUi && req.headers.host === lanUi.host;
-      const browserOrigin = lanBrowser ? lanUi : openUi;
-      const localPeer = ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-      const browserAccess = lanBrowser
-        ? eq(auth,'Basic '+Buffer.from('cortex:'+ADMIN_TOKEN).toString('base64'))
-        : !auth && (!lanUi || localPeer);
-      if(lanBrowser && !browserAccess && !auth.startsWith('Bearer ') && req.method==='GET' &&
-          ['/','/imports','/guidance','/original-viewer'].includes(url.pathname)){
-        res.writeHead(401,{'WWW-Authenticate':'Basic realm="Cortex"','Cache-Control':'no-store'});
-        return res.end();
-      }
+      const configuredOrigin = lanBrowser ? lanUi : openUi;
+      const browserOrigin = configuredOrigin ?? (req.headers["sec-fetch-site"]==="same-origin" ? new URL(url.pathname,"http://"+req.headers.host) : null);
       if(req.method==='GET'&&path==='/guidance'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
         return res.end(await readFile(new URL('./guidance.html',import.meta.url)));
@@ -241,7 +233,7 @@ http
         }
         res.writeHead(303,{Location:'/imports','Cache-Control':'no-store'});return res.end();
       }
-      const openBrowser = browserOrigin && browserAccess && req.headers.host === browserOrigin.host && (
+      const openBrowser = browserOrigin && req.headers.host === browserOrigin.host && (
         (req.method === "GET" && ["/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
          (!req.headers.origin || req.headers.origin===browserOrigin.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
         (req.method === "POST" && (path==='/api/guidance-standards' || path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
@@ -784,4 +776,4 @@ http
       if(scopedPool)await scopedPool.end();
     }
   })
-  .listen(Number(lanUi ? lanUi.port || 80 : process.env.PORT || 8080), lanUi ? "0.0.0.0" : process.env.HOST || "127.0.0.1",()=>log.info('api.listening'));
+  .listen(Number(process.env.PORT || 8080), process.env.HOST || "127.0.0.1",()=>log.info('api.listening'));

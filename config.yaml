@@ -219,3 +219,222 @@ syncSources:
       - adjacent.S-shuffle
 ingestion:
   uploadTurns: 12
+
+# Production overlay and service definitions. Generated installation files are disposable.
+deployment:
+  home: ~/cortex
+  secretFiles:
+    service: .env
+    connector: imports/connector.env
+    provision: provision.env
+  runtime:
+    settings:
+      HOST: 0.0.0.0
+      PORT: 8841
+      CORTEX_LAN_UI_ORIGIN: http://z440.lan:8841
+      CORTEX_OPEN_UI_ORIGIN: http://z440.lan:8840
+      HINDSIGHT_URL: http://127.0.0.1:8892
+      CORTEX_LOG_FILE: /var/log/cortex/api.log
+      CORTEX_LEASED_CHAT_URL: http://127.0.0.1:48931/v1/chat/completions
+      CORTEX_EMBED_URL: http://127.0.0.1:48935/embed
+      CORTEX_EMBED_REVISION: 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+      CORTEX_EVIDENCE_SYNTHESIS: true
+      CORTEX_MAINTENANCE_SCHEDULE: false
+      CORTEX_REPLAY_CONTROL: /var/lib/cortex-replay
+      CORTEX_MINIO_ENDPOINT: http://127.0.0.1:9000
+      CORTEX_MINIO_REGION: us-east-1
+      CORTEX_MINIO_BUCKET: cortex-files
+      CORTEX_HINDSIGHT_PROJECT: E:\Programming\NURESA
+      CORTEX_HINDSIGHT_READ_ONLY: true
+      CORTEX_DRIVE_PYTHON: /opt/drive/bin/python
+    localRuntime:
+      quantization: fp16
+      revision: cfbefacb99257ffa30c83adab238a50856ac3083
+      modelPython: ~/cortex/runtime/model-env/bin/python
+      ollamaBinary: ~/cortex/runtime/ollama/bin/ollama
+      ollamaCache: ~/cortex/runtime/models
+    encoder:
+      port: 48935
+      threads: 2
+      snapshot: ~/cortex/models/1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+    runProfiles:
+      - account: codex-w11
+        project: E:\Programming\Franki
+        goals: Retain durable experimental findings, methods, provenance, decisions and meaningful negative results.
+        queueUnresolved: true
+        cloudDestinations: []
+      - account: codex-w11
+        project: E:\Programming\FrankiRepos
+        goals: Retain durable experimental findings, methods, provenance, decisions and meaningful negative results.
+        queueUnresolved: true
+        cloudDestinations: []
+      - account: codex-w11
+        project: E:\Programming\NURESA
+        goals: Retain durable experimental findings, methods, provenance, decisions and meaningful negative results.
+        queueUnresolved: true
+        cloudDestinations: []
+      - account: codex-w11
+        project: E:\Programming\agent_swarm
+        goals: Retain durable experimental findings, methods, provenance, decisions and meaningful negative results.
+        queueUnresolved: true
+        cloudDestinations: []
+      - account: codex-w11
+        project: E:\Programming\franki-iac
+        goals: Retain durable experimental findings, methods, provenance, decisions and meaningful negative results.
+        queueUnresolved: true
+        cloudDestinations: []
+      - account: codex-w11
+        project: E:\Programming\franki-qa
+        goals: Retain durable experimental findings, methods, provenance, decisions and meaningful negative results.
+        queueUnresolved: true
+        cloudDestinations: []
+      - account: codex-w11
+        project: E:\Programming\neuralsignal\neuralsignal
+        goals: Retain durable experimental findings, methods, provenance, decisions and meaningful negative results.
+        queueUnresolved: true
+        cloudDestinations: []
+      - account: codex-w11
+        project: canopy
+        goals: Retain durable experimental findings, methods, provenance, decisions and meaningful negative results.
+        queueUnresolved: false
+        cloudDestinations:
+          - openai
+      - account: codex-w11
+        project: estuary
+        goals: Retain durable experimental findings, methods, provenance, decisions and meaningful negative results.
+        queueUnresolved: false
+        cloudDestinations:
+          - openai
+      - account: codex-w11
+        project: transit
+        goals: Retain durable experimental findings, methods, provenance, decisions and meaningful negative results.
+        queueUnresolved: false
+        cloudDestinations:
+          - openai
+    workerGrants:
+      w11:
+        accounts:
+          - codex-w11
+      z440-imports:
+        accounts:
+          - z440-claude-export
+          - z440-chatgpt-export
+    maintenanceScopes:
+      - database: ingest_20261228_073111_6f3a5f0e
+        account: codex-w11
+        project: E:\Programming\NURESA
+        goals: Retain experiment findings, decisions, reproducible methods and provenance. Flag routine troubleshooting that contributes no durable research knowledge.
+    workers:
+      z440-imports:
+        url: http://127.0.0.1:8841
+        checkpoint: /state/checkpoint.json
+        feeds:
+          - kind: claude-export
+            account: z440-claude-export
+            root: /sources/claude
+          - kind: chatgpt-export
+            account: z440-chatgpt-export
+            root: /sources/chatgpt
+  python:
+    researcher: ~/Programming/researcher/.venv/bin/python
+    encoder: ~/Programming/nuresa/.venv-transfer/bin/python
+  schedules:
+    import-worker: 1min
+    source-sync: 15min
+    passage-index: 5min
+  restartSeconds: 3
+  startTimeoutSeconds: 300
+  replay:
+    CORTEX_CORPUS: ~/cortex/corpus-real-v3
+    CORTEX_CORPUS_ACCOUNT: codex-w11
+    CORTEX_API_URL: http://127.0.0.1:8841
+    CORTEX_FIXTURE_TRACKING_URI: http://z440.lan:5000
+  compose:
+    app:
+      name: cortex
+      services:
+        server:
+          image: ghcr.io/amperie/cortex-server:${CORTEX_TAG:?required}
+          network_mode: host
+          restart: on-failure
+          environment:
+            DATABASE_URL: ${DATABASE_URL:?required}
+            ADMIN_TOKEN: ${ADMIN_TOKEN:?required}
+            WORKERS: ${WORKERS:?required}
+            OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+            ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+            OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+            AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK:-}
+            CORTEX_MINIO_ACCESS_KEY: ${CORTEX_MINIO_ACCESS_KEY:-}
+            CORTEX_MINIO_SECRET_KEY: ${CORTEX_MINIO_SECRET_KEY:-}
+            CORTEX_DRIVE_SECRET_KEY: ${CORTEX_DRIVE_SECRET_KEY:-}
+            CORTEX_CONFIG: /etc/cortex/config.yaml
+          volumes:
+            - ${CORTEX_RELEASE}/.platform/config.yaml:/etc/cortex/config.yaml:ro
+            - ./logs:/var/log/cortex
+            - ./chat-originals:/var/lib/cortex-chats:ro
+            - ./drive-sources:/var/lib/cortex-drive:ro
+            - ./replay-control:/var/lib/cortex-replay
+        lan:
+          image: caddy:2-alpine
+          network_mode: host
+          restart: on-failure
+          volumes:
+            - ${CORTEX_RELEASE}/.platform/Caddyfile:/etc/caddy/Caddyfile:ro
+            - cortex_caddy_data:/data
+        worker:
+          profiles:
+            - jobs
+          image: ghcr.io/amperie/cortex-worker:${CORTEX_TAG:?required}
+          network_mode: host
+          environment:
+            CORTEX_CONFIG: /etc/cortex/config.yaml
+            CORTEX_WORKER_ID: z440-imports
+          env_file: ./imports/worker.env
+          volumes:
+            - ${CORTEX_RELEASE}/.platform/config.yaml:/etc/cortex/config.yaml:ro
+            - ./imports/inboxes:/sources:ro
+            - ./imports/checkpoint:/state
+      volumes:
+        cortex_caddy_data: null
+    hindsight:
+      services:
+        api:
+          image: ghcr.io/vectorize-io/hindsight-api@sha256:1725126377c91ae634eb2cdac6056f9344402780e89bbbc1b05b9df11b2b70fc
+          network_mode: host
+          env_file: ./deploy/hindsight.env
+          environment:
+            HINDSIGHT_API_HOST: 127.0.0.1
+            HINDSIGHT_API_PORT: "8892"
+            HINDSIGHT_API_RETAIN_EXTRACTION_MODE: chunks
+            HINDSIGHT_API_ENABLE_OBSERVATIONS: "false"
+            HINDSIGHT_API_LLM_PROVIDER: openai
+            HINDSIGHT_API_LLM_BASE_URL: http://127.0.0.1:1/v1
+            HINDSIGHT_API_LLM_API_KEY: local-unused
+            HINDSIGHT_API_DATABASE_VECTOR_EXTENSION: pgvector
+            HINDSIGHT_API_RERANKER_PROVIDER: rrf
+            HINDSIGHT_API_LLM_TRACE_DETAIL: metadata
+            OMP_NUM_THREADS: "2"
+            MKL_NUM_THREADS: "2"
+            HF_HUB_DISABLE_TELEMETRY: "1"
+          cpus: 4
+          mem_limit: 10g
+          volumes:
+            - models:/home/hindsight/.cache
+          restart: on-failure
+      volumes:
+        models: null
+      name: cortex-hindsight
+  caddy: |
+    {
+      admin off
+      auto_https disable_redirects
+    }
+    http://z440.lan:8840 {
+      bind 0.0.0.0
+      @outside not remote_ip 192.168.89.0/24 192.168.88.0/24 127.0.0.1 ::1
+      respond @outside 403
+      @home expression `{http.request.uri} == "/"`
+      redir @home /?database=ingest_20261228_195102_b230fb10 302
+      reverse_proxy 127.0.0.1:8841
+    }

@@ -1,5 +1,0 @@
-# The Z440 server uses host networking and keeps loopback available to local clients.
-services:
-  server:
-    environment:
-      CORTEX_LAN_UI_ORIGIN: http://z440.lan:8841

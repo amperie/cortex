@@ -36,10 +36,8 @@ MOCK
 cat > "$tmp/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 echo "$*" >> "$TRACE"
-if [[ $* == *" config --services" ]]; then echo api; fi
-if [[ $* == *" -f - up -d" ]]; then grep -q "restart: on-failure" || exit 1; fi
 if [[ ${MOCK_BUILD_FAIL:-0} == 1 && $1 == build ]]; then exit 1; fi
-if [[ ${MOCK_APP_STOP_FAIL:-0} == 1 && $* == *"replay-ui.yaml stop" ]]; then exit 1; fi
+if [[ ${MOCK_APP_STOP_FAIL:-0} == 1 && $* == *"app.yaml stop" ]]; then exit 1; fi
 MOCK
 chmod +x "$tmp/bin/"*
 for arg in help -h --help; do
@@ -52,20 +50,23 @@ grep -qx -- 'start cortex-stack.service' "$TRACE"
 if grep -Eq -- 'start cortex-(import-worker.timer|replay.path)' "$TRACE"; then exit 1; fi
 for command in down stop; do bash "$root/cortex.sh" "$command"; done
 grep -qx -- 'stop cortex-stack.service' "$TRACE"
+export CORTEX_RENDERED_DIR="$tmp/platform"
+python3 "$root/deploy/render-platform.py" "$root/config.yaml" "$CORTEX_RENDERED_DIR" fixture
 bash "$root/deploy/z440-service.sh" stack
 bash "$root/deploy/z440-service.sh" stop-stack
-grep -q 'cortex-hindsight .* up -d$' "$TRACE"
-grep -q 'replay-ui.yaml stop$' "$TRACE"
-grep -q 'hindsight.compose.yaml stop$' "$TRACE"
+grep -q 'hindsight.yaml up -d$' "$TRACE"
+grep -q 'app.yaml stop$' "$TRACE"
+grep -q 'hindsight.yaml stop$' "$TRACE"
 : > "$TRACE"
 if MOCK_APP_STOP_FAIL=1 bash "$root/deploy/z440-service.sh" stop-stack; then exit 1; fi
-grep -q 'hindsight.compose.yaml stop$' "$TRACE"
+grep -q 'hindsight.yaml stop$' "$TRACE"
 echo 'Lifecycle command checks passed'
 
 checkout="$tmp/checkout"
 mkdir -p "$checkout/deploy" "$HOME/cortex/deploy"
 sed 's|^units=/etc/systemd/system$|units="$HOME/system-units"|' "$root/cortex.sh" > "$checkout/cortex.sh"
-cp "$root/deploy/z440-service.sh" "$checkout/deploy/"
+cp "$root/deploy/z440-service.sh" "$root/deploy/render-platform.py" "$checkout/deploy/"
+cp "$root/config.yaml" "$checkout/"
 git -C "$checkout" init -q
 git -C "$checkout" add .
 git -C "$checkout" -c user.name=test -c user.email=test@localhost commit -qm fixture
@@ -75,7 +76,7 @@ git -C "$checkout" remote add origin "$tmp/origin.git"
 if bash "$checkout/cortex.sh" install; then exit 1; fi
 [[ ! -s "$TRACE" ]]
 git -C "$checkout" push -q origin HEAD:refs/heads/main
-for file in config.yaml compose.yaml replay-ui.yaml deploy/hindsight.env deploy/hindsight-image.env; do
+for file in deploy/hindsight.env; do
   touch "$HOME/cortex/$file"
 done
 echo CORTEX_TAG=previous > "$HOME/cortex/.env"
@@ -103,7 +104,7 @@ if grep -Eq '^(--user )?start ' "$TRACE"; then exit 1; fi
 DBUS_SESSION_BUS_ADDRESS=unix:path=/stale bash "$checkout/cortex.sh" install
 awk '/--user disable cortex-passage-index.timer/ {t=NR}
      /--user stop cortex-import-worker.service/ {j=NR}
-     /hindsight.compose.yaml stop$/ {s=NR}
+     /hindsight.yaml stop$/ {s=NR}
      /^build --target server/ {b=NR}
      /server node src\/migrate.mjs/ {m=NR}
      /^start cortex-stack.service/ {c=NR}
@@ -125,7 +126,7 @@ grep -qx 'WantedBy=cortex-stack.service' "$HOME/system-units/cortex-source-sync.
 grep -qx 'Wants=cortex-local-model.service cortex-passage-encoder.service' "$HOME/system-units/cortex-stack.service"
 grep -qx "User=$(id -un)" "$HOME/system-units/$encoder"
 grep -qx 'WantedBy=multi-user.target' "$HOME/system-units/cortex-stack.service"
-grep -qx 'Environment=CORTEX_EMBED_PORT=48935' "$HOME/system-units/$encoder.d/10-migrated-environment.conf"
+[[ ! -e "$HOME/system-units/$encoder.d/10-migrated-environment.conf" ]]
 grep -qx 'Description=Site unit' "$HOME"/cortex/rollback/user-units-*/cortex-local-model.service
 tag=$(git -C "$checkout" rev-parse HEAD)
 for image in server worker; do

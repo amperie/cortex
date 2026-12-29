@@ -1,49 +1,38 @@
 #!/usr/bin/env bash
-# systemd entry points. Use cortex.sh for operator commands.
+# Execute a systemd unit using the installed revision of the root configuration.
 set -euo pipefail
 release=$(cd "$(dirname "$0")/.." && pwd -P)
 export PATH="$PATH:/snap/bin"
-cd "$HOME/cortex"
-export CORTEX_CONFIG="$PWD/config.yaml"
-# Keep container crash recovery, but let systemd alone decide boot startup.
-compose_up() {
-  local services name
-  services=$("$@" config --services)
-  [[ -n $services ]]
-  {
-    echo 'services:'
-    for name in $services; do printf '  %s:\n    restart: on-failure\n' "$name"; done
-  } | "$@" -f - up -d
-}
+platform=${CORTEX_RENDERED_DIR:-$release/.platform}
+export CORTEX_RELEASE=${CORTEX_RELEASE:-$release} CORTEX_CONFIG="$platform/config.yaml"
+. "$platform/native.env"
+cd "$PLATFORM_HOME"
+app=(docker compose --project-directory "$PWD" --env-file "$SERVICE_SECRETS" -f "$platform/app.yaml")
+memory=(docker compose --project-directory "$PWD" -f "$platform/hindsight.yaml")
 case "$1" in
-  stack|stop-stack)
-    app=(docker compose -p cortex -f compose.yaml -f replay-ui.yaml)
-    memory=(docker compose --env-file deploy/hindsight-image.env -p cortex-hindsight -f deploy/hindsight.compose.yaml)
-    if [[ $1 == stack ]]; then
-      compose_up "${memory[@]}"
-      compose_up "${app[@]}" -f "$release/deploy/z440-ui.yaml"
-    else
-      status=0
-      "${app[@]}" stop || status=$?
-      "${memory[@]}" stop || status=$?
-      exit "$status"
-    fi ;;
-  local-model) exec bash "$release/uat/local-model.sh" ;;
-  passage-encoder) exec "$HOME/Programming/nuresa/.venv-transfer/bin/python" "$release/deploy/cpu-embeddings.py" ;;
-  replay) exec bash "$release/uat/run.sh" --run ;;
-  import-worker)
-    . ./.env
-    exec docker run --rm --name cortex-scheduled-import --network host --user "$(id -u):$(id -g)" --env-file imports/worker.env \
-      -v "$PWD/imports/worker.json:/config/worker.json:ro" -v "$PWD/imports/inboxes:/sources:ro" \
-      -v "$PWD/imports/checkpoint:/state" "ghcr.io/amperie/cortex-worker:$CORTEX_TAG" /config/worker.json --once ;;
-  passage-index|source-sync)
+  stack) "${memory[@]}" up -d; "${app[@]}" up -d ;;
+  stop-stack)
+    status=0
+    "${app[@]}" stop || status=$?
+    "${memory[@]}" stop || status=$?
+    exit "$status" ;;
+  local-model|passage-index|source-sync|replay)
     set -a
-    . ./.env
-    if [[ $1 == passage-index ]]; then
-      . ./deploy/passage-index.env
-      exec node "$release/deploy/run-passage-index.mjs"
-    fi
-    if [[ -f ./imports/connector.env ]]; then . ./imports/connector.env; fi
-    exec "$HOME/Programming/researcher/.venv/bin/python" "$release/deploy/source_sync.py" ;;
+    . "./$SERVICE_SECRETS"
+    set +a
+    . "$platform/native.env"
+    case "$1" in
+      local-model) exec "$RESEARCH_PYTHON" "$release/deploy/gpu-controller.py" ;;
+      passage-index) exec node "$release/deploy/run-passage-index.mjs" ;;
+      source-sync|replay)
+        set -a
+        if [[ -f $CONNECTOR_SECRETS ]]; then . "./$CONNECTOR_SECRETS"; fi
+        set +a
+        if [[ $1 == replay ]]; then exec bash "$release/uat/run.sh" --run; fi
+        exec "$RESEARCH_PYTHON" "$release/deploy/source_sync.py" ;;
+    esac ;;
+  passage-encoder) exec "$ENCODER_PYTHON" "$release/deploy/cpu-embeddings.py" ;;
+  import-worker)
+    exec "${app[@]}" run --rm --no-deps --name cortex-scheduled-import --user "$(id -u):$(id -g)" worker --once ;;
   *) exit 2 ;;
 esac

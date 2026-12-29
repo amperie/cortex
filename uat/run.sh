@@ -1,15 +1,14 @@
-#!/bin/bash
-set -eu
-cd "$HOME/cortex"
+#!/usr/bin/env bash
+set -euo pipefail
+release=$(cd "$(dirname "$0")/.." && pwd -P)
+. "$release/.platform/native.env"
+cd "$PLATFORM_HOME"
 set -a
-. ./.env
-. ./imports/connector.env
-. ./deploy/passage-index.env
-if [ -r ./provision.env ]; then . ./provision.env; fi
+. "./$SERVICE_SECRETS"
+if [[ -r $CONNECTOR_SECRETS ]]; then . "./$CONNECTOR_SECRETS"; fi
+if [[ -r $PROVISION_SECRETS ]]; then . "./$PROVISION_SECRETS"; fi
 set +a
-export CORTEX_CORPUS="${CORTEX_CORPUS:-$HOME/cortex/corpus-real-v3}"
+export CORTEX_CONFIG="$release/.platform/config.yaml"
+. "$release/.platform/native.env"
 test -d "$CORTEX_CORPUS"
-export CORTEX_CORPUS_ACCOUNT=codex-w11
-export CORTEX_API_URL=http://127.0.0.1:8841
-export CORTEX_FIXTURE_TRACKING_URI=http://z440.lan:5000
-exec "$HOME/Programming/researcher/.venv/bin/python" "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/manage.py" "$@"
+exec "$RESEARCH_PYTHON" "$release/uat/manage.py" "$@"
