@@ -1,9 +1,10 @@
+import {catalog,readConfig,defaultConfig} from '../src/config.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -13,7 +14,7 @@ import pg from 'pg';
 test('explicitly enrolled import: skip, retain cited span, review, retry, erase',{skip:!process.env.TEST_DATABASE_URL},async t=>{
   const dir=await mkdtemp(join(tmpdir(),'cortex-import-')),account=randomUUID(),project='fixture',worker=randomUUID(),admin=randomUUID();
   const pool=new pg.Pool({connectionString:process.env.TEST_DATABASE_URL});
-  const cfg=JSON.parse(await readFile(new URL('../deploy/cortex.yaml',import.meta.url)));
+  const cfg=catalog(readConfig(defaultConfig));
   cfg.gpu='GPU-'+randomUUID();const config=join(dir,'config'),profiles=join(dir,'profiles');
   await writeFile(config,JSON.stringify(cfg));await writeFile(profiles,JSON.stringify([{account,project,goals:'Preserve controls and conclusions'}]));
   let calls=0;

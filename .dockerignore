@@ -4,7 +4,11 @@
 !src/
 !src/**
 !deploy/
-!deploy/cortex.yaml
+!config.yaml
+!deploy/google_drive_sync.py
+!deploy/cortex_logging.py
+!deploy/runtime_config.py
+!deploy/google-drive-requirements.txt
 !extension/
 !extension/**
 !deploy/run-passage-index.mjs

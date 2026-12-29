@@ -1,3 +1,4 @@
+import '../src/config.mjs';
 import pg from 'pg';
 import {indexEmbeddings} from '../src/index-embeddings.mjs';
 

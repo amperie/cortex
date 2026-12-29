@@ -1,6 +1,6 @@
+import {catalog,readConfig,defaultConfig} from '../src/config.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {execFile} from 'node:child_process';
@@ -16,7 +16,7 @@ test('private gateway: catalog → HTTP provider → durable PostgreSQL outcome'
   const pool=new pg.Pool({connectionString:process.env.TEST_DATABASE_URL});
   t.after(()=>pool.end());
   await migrate(pool);
-  const config=JSON.parse(await readFile(new URL('../deploy/cortex.yaml',import.meta.url)));
+  const config=catalog(readConfig(defaultConfig));
   const calls=[];
   let reply;
   const server=createServer(async(req,res)=>{
@@ -78,6 +78,23 @@ test('private gateway: catalog → HTTP provider → durable PostgreSQL outcome'
     assert.deepEqual(rows.map(r=>r.status),['failed','failed','failed','completed']);
     await dispatch(job('answer_synthesis'));
     assert.deepEqual(calls.slice(4).map(c=>c.provider),['anthropic','openrouter']);
+  });
+  await t.test('local batch admission admits neighbors without expanding cloud concurrency',async()=>{
+    const {state,dispatch,job}=make();
+    let active=0,peak=0;
+    reply=async(call,res)=>{
+      if(call.provider==='local')assert.equal(call.headers['x-cortex-task'],'import_relevance');
+      active++;peak=Math.max(peak,active);
+      await new Promise(r=>setTimeout(r,80));
+      res.end(JSON.stringify({choices:[{message:{content:'{"ok":true}'}}]}));
+      active--;return true;
+    };
+    const burst=()=>Promise.all(Array.from({length:3},()=>dispatch(job('import_relevance'))));
+    assert.ok((await burst()).every(r=>r.route==='local'));
+    assert.ok(peak>1);
+    state.allocation.enabled=false;peak=0;
+    assert.ok((await burst()).every(r=>r.route==='router'));
+    assert.equal(peak,1);
   });
   await t.test('invalid local JSON retries locally before remote and respects remote disable',async()=>{
     const {dispatch,job}=make();

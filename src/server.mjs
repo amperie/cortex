@@ -1,3 +1,4 @@
+import {config,catalog} from './config.mjs';
 import { digest,refreshDigest,skipReason } from "./research.mjs";
 import {markdownRequest} from './markdown-source.mjs';
 import {folderFields,saveFolder} from "./watched-folders.mjs";
@@ -18,7 +19,8 @@ import {inventory,importControl} from "./import-inventory.mjs";
 import {driveConnector} from './drive-oauth.mjs';
 import pg from "pg";
 import {databaseUrl,ingestName,canBrowse} from "./ingest-databases.mjs";
-import { recall, reconcile } from "./hindsight.mjs";
+import {syncCatalog} from "./hindsight-sync.mjs";
+import { recall } from "./hindsight.mjs";
 import { zipSync } from "fflate";
 import { reserve,storeOriginal,readOriginal,collectOrphans } from "./file-store.mjs";
 import { migrate } from "./migrate.mjs";
@@ -30,24 +32,30 @@ import {actions,maintenanceStep} from './maintenance.mjs';
 import {reviewRequest} from './maintenance-review.mjs';
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
-if (!DATABASE_URL || !ADMIN_TOKEN || !WORKERS)
-  throw Error("Configure DATABASE_URL, ADMIN_TOKEN and WORKERS");
-const devices = JSON.parse(WORKERS);
+if (!DATABASE_URL || !ADMIN_TOKEN || (!WORKERS && !config.workerGrants))
+  throw Error("Configure DATABASE_URL, ADMIN_TOKEN and worker grants");
+const legacyDevices=WORKERS?JSON.parse(WORKERS):{};
+const devices = config.workerGrants ? Object.fromEntries(Object.entries(config.workerGrants).map(([device,{tokenEnv,...grant}])=>
+  [device,{...grant,token:tokenEnv?process.env[tokenEnv]:legacyDevices[device]?.token}])) : legacyDevices;
 const tokens = [ADMIN_TOKEN, ...Object.values(devices).map((d) => d.token)];
 if (
   tokens.some((t) => typeof t !== "string" || t.length < 24) ||
   new Set(tokens).size !== tokens.length
 )
   throw Error("Use distinct secrets of at least 24 characters");
-const llmConfig=process.env.CORTEX_LLM_CONFIG && validateLlmConfig(JSON.parse(await readFile(process.env.CORTEX_LLM_CONFIG,"utf8")));
+const llmConfig=config.routes && validateLlmConfig(catalog(config));
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 const controlPool=pool;
-const runProfiles=process.env.CORTEX_RUN_PROFILES?JSON.parse(await readFile(process.env.CORTEX_RUN_PROFILES,"utf8")):[];
-const analysisProfiles=process.env.CORTEX_ANALYSIS_PROFILES?JSON.parse(await readFile(process.env.CORTEX_ANALYSIS_PROFILES,'utf8')):[];
+async function sourceProfiles(section,legacyFile){
+  return !process.env.CORTEX_CONFIG && legacyFile ? JSON.parse(await readFile(legacyFile,'utf8')) : config[section]??[];
+}
+const runProfiles=await sourceProfiles('runProfiles',process.env.CORTEX_RUN_PROFILES);
+const analysisProfiles=await sourceProfiles('analysisProfiles',process.env.CORTEX_ANALYSIS_PROFILES);
 await migrate(pool);
 const drive=driveConnector(pool,process.env.CORTEX_DRIVE_SECRET_KEY||ADMIN_TOKEN);
 setInterval(drive.tick,15000).unref();
-const maintenanceScopes=JSON.parse(process.env.CORTEX_MAINTENANCE_SCOPES||'[]');
+const maintenanceScopes=(!process.env.CORTEX_CONFIG && process.env.CORTEX_MAINTENANCE_SCOPES)
+  ? JSON.parse(process.env.CORTEX_MAINTENANCE_SCOPES) : config.maintenanceScopes??[];
 if(!Array.isArray(maintenanceScopes)||maintenanceScopes.some(s=>!s || typeof s.account!=='string'||!s.account ||
   typeof s.project!=='string'||!s.project || (s.database&&!ingestName.test(s.database))))throw Error('Invalid maintenance scopes');
 if(maintenanceScopes.length&&!llmConfig)throw Error('Maintenance requires CORTEX_LLM_CONFIG');
@@ -99,9 +107,9 @@ async function sweepObjects() {
   finally {setTimeout(sweepObjects,60000).unref();}
 }
 void sweepObjects();
-if (process.env.HINDSIGHT_URL && process.env.CORTEX_HINDSIGHT_READ_ONLY!=='1') {
+if (process.env.CORTEX_HINDSIGHT_READ_ONLY!=='1') {
   async function syncMemory() {
-    try { await reconcile(pool); }
+    try { await syncCatalog(pool,DATABASE_URL); }
     catch { log.warn('hindsight.reconciliation_pending'); }
     finally { setTimeout(syncMemory,60000).unref(); }
   }
@@ -453,9 +461,9 @@ http
         return send(200,rows[0]);
       }
       if (path === "/api/recall") {
-        if (!admin || b.account !== "codex-w11") fail(403);
+        if (!admin) fail(403);
         if (!str(b.query,1000)) fail(400);
-        try { return send(200,{hits:await recall(pool,b.query.trim(),bank)}); }
+        try { return send(200,{hits:await recall(pool,b.query.trim(),bank,b.account,b.project)}); }
         catch {return send(503,{error:"Hindsight search unavailable"});}
       }
       if (path === "/api/conversation") {

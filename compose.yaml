@@ -3,12 +3,12 @@ services:
     image: ghcr.io/amperie/cortex-server:${CORTEX_TAG:-latest}
     restart: unless-stopped
     volumes:
-      - ./deploy/cortex.yaml:/etc/cortex/cortex.yaml:ro
+      - ./config.yaml:/etc/cortex/config.yaml:ro
     environment:
       DATABASE_URL: ${DATABASE_URL:?existing cortex database required}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?required}
-      WORKERS: ${WORKERS:?device grants required}
-      CORTEX_LLM_CONFIG: ${CORTEX_LLM_CONFIG:-}
+      WORKERS: ${WORKERS:-}
+      CORTEX_CONFIG: /etc/cortex/config.yaml
       CORTEX_LEASED_CHAT_URL: ${CORTEX_LEASED_CHAT_URL:-}
       CORTEX_MAINTENANCE_SCOPES: ${CORTEX_MAINTENANCE_SCOPES:-[]}
       CORTEX_MAINTENANCE_SCHEDULE: ${CORTEX_MAINTENANCE_SCHEDULE:-0}

@@ -1,4 +1,4 @@
-import {recallDocumentIds} from './hindsight.mjs';
+import {recallDocumentIds,resolveHits} from './hindsight.mjs';
 import {documentVotes} from './document-rank.mjs';
 import {log} from './logging.mjs';
 
@@ -23,20 +23,10 @@ export async function searchPassages(db,{account,project,query},embedding,bank){
         [...scope,vector.model,JSON.stringify(vector.values)])).rows);
     } else channels.semantic='unavailable';
   }
-  channels.hindsight='outside enrolled bank';
-  if(account==='codex-w11' && project===process.env.CORTEX_HINDSIGHT_PROJECT && process.env.HINDSIGHT_URL){
-    let ids;
-    try{ids=await recallDocumentIds(query,bank);}catch{channels.hindsight='unavailable';}
-    if(ids?.length===0) channels.hindsight=0;
-    if(ids?.length){
-      // A message-level projection can locate a precise passage only for a single-passage turn.
-      const matches=(await db.query(`WITH candidates AS (SELECT s.id,s.turn,r.ord FROM unnest($3::text[]) WITH ORDINALITY r(doc,ord)
-        JOIN hindsight_message_sources s ON s.document_id=r.doc WHERE s.account=$1)
-        SELECT ${fields},count(*) OVER(PARTITION BY p.record,p.part)::int AS spans FROM hydrated_passages p JOIN candidates c ON (p.record,p.part)=(c.id,c.turn)
-        WHERE p.account=$1 AND p.project=$2 AND p.current AND p.kind='chat' ORDER BY c.ord,p.first_char`,[...scope,ids])).rows;
-      add('hindsight',matches.filter(r=>r.spans===1));
-    }
-  }
+  try{
+    const ids=await recallDocumentIds(query,bank,account,project);
+    add('hindsight',await resolveHits(db,ids,account,project));
+  }catch{channels.hindsight='unavailable'}
   const hits=[...ranking.values()].sort((a,b)=>b.score-a.score).slice(0,20);
   const write=Object.values(channels).includes('unavailable')?log.warn:log.info;
   write('passages.search',{...channels,returned:hits.length});

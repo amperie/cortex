@@ -134,8 +134,8 @@
       <p id="gpu-state" role="status"></p>
       <details><summary>Fallback routes when off</summary><pre id="gpu-routes"></pre></details>
     </section>
-    <section aria-label="NURESA memory search"><h2>Search NURESA chats</h2>
-      <form id="memory-search"><label>Search messages <input name="query" maxlength="1000" required></label> <button>Search</button></form>
+    <section aria-label="Memory search"><h2>Search imported memories</h2>
+      <form id="memory-search"><label>Workspace <select name="workspace" required></select></label> <label>Search memories <input name="query" maxlength="1000" required></label> <button>Search</button></form>
       <div id="memory-results" aria-live="polite"></div>
     </section>
     <details><summary>Connector diagnostics</summary><p>Last check-in and scan outcome for each import source.</p><div id="workers"></div></details>
@@ -238,7 +238,7 @@
         gpuState=await api('local-inference',change ? {generation:gpuState.generation,enabled:gpuSwitch.checked} : undefined);
         if(!remoteSwitch.disabled)remoteSwitch.checked=(await api('remote-inference')).enabled;
         gpuPanel.hidden=false; gpuSwitch.checked=gpuState.enabled;
-        document.querySelector('#gpu-state').textContent=[gpuState.status,gpuState.gpu,gpuState.model,
+        document.querySelector('#gpu-state').textContent=[gpuState.status,(gpuState.gpus||[gpuState.gpu]).join(', '),gpuState.model,gpuState.engine,gpuState.quantization,
           gpuState.seen && `Last observation: ${gpuState.owned_mib} MiB Cortex, ${gpuState.other_mib} MiB other, ${gpuState.active} active · ${new Date(gpuState.seen).toLocaleTimeString()}`].filter(Boolean).join(' · ');
         document.querySelector('#gpu-routes').textContent=Object.entries(gpuState.fallback).map(([task,routes])=>
           task+' — '+(routes.join(' → ') || 'wait for local inference')).join('\n')+'\nCloud calls require source permission and budget.';
@@ -376,6 +376,8 @@
         if(oldAccount!==inspectorAccount.value && document.querySelector('#inspector-panel').open)
           inspectorAccount.dispatchEvent(new Event('change'));
         options(knowledgeAccount,accounts,knowledgeAccount.value);
+        const memoryAccount=document.querySelector("#memory-search [name=workspace]");
+        options(memoryAccount,accounts,memoryAccount.value||knowledgeAccount.value);
         for(const f of document.querySelectorAll('#evidence-search,#analysis-review form')){
           const a=f.elements.account,p=f.elements.project;
           const hash=new URLSearchParams(location.hash.slice(1));
@@ -492,15 +494,15 @@
       const q=search.elements.query.value.trim();if(!q)return;
       search.querySelector("button").disabled=true;results.textContent="Searching…";
       try{
-        const {hits}=await api("recall",{account:"codex-w11",query:q});
+        const {hits}=await api("recall",{account:search.elements.workspace.value.trim(),query:q});
         results.replaceChildren();
         for(const h of hits){
-          const link=el("a",h.title+" · "+h.role+(h.position!=null?" · message "+(h.position+1):""));
-          link.href="#"+new URLSearchParams({account:h.account,chat:h.id,turn:h.turn});
+          const link=el("a",h.title+" · "+(h.role||h.kind+" · "+h.part)+(h.position!=null?" · message "+(h.position+1):""));
+          link.href="#"+new URLSearchParams(h.turn?{account:h.account,chat:h.id,turn:h.turn}:{account:h.account,project:h.project,passage:h.passage});
           link.onclick=event=>{if(link.hash===location.hash){event.preventDefault();openCitation();}};
           const entry=el("p");entry.append(link,el("small",h.excerpt));results.append(entry);
         }
-        if(!hits.length)results.textContent="No matching imported messages.";
+        if(!hits.length)results.textContent="No matching imported memories.";
       }catch(e){results.textContent=e.message;}finally{search.querySelector("button").disabled=false;}
     };
     window.addEventListener("hashchange",openCitation);openCitation();

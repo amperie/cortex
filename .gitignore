@@ -1,3 +1,5 @@
 node_modules/
 worker-checkpoint.json*
 .env
+__pycache__/
+/cortex-*.tmp

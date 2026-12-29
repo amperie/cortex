@@ -23,16 +23,20 @@ test('MCP passage discovery, fusion, citation lifecycle and channel fallback',{
   const body='A held-out baseline replicated the original measurement.';
   await pool.query("INSERT INTO chats(account,id,title,project,project_name,choice) VALUES($1,$2,'fixture',$3,'NURESA','include')",[account,id,project]);
   await pool.query("INSERT INTO turns(account,id,turn,role,body) VALUES($1,$2,'native','user',$3)",[account,id,body]);
-  await pool.query('INSERT INTO hindsight_chats VALUES($1,$2)',[account,id]);
-  const doc=(await pool.query('SELECT document_id FROM hindsight_message_sources WHERE account=$1 AND id=$2',[account,id])).rows[0].document_id;
+  let doc;
   assert.equal((await indexEmbeddings(pool,account,project,process.env.CORTEX_PASSAGE_TEST_MODEL)).indexed,1);
   let available=true;
-  const bank=createServer((req,res)=>{
+  const bank=createServer(async(req,res)=>{
     if(req.url.endsWith('/recall')){
       if(available==='slow')return;
       res.statusCode=available?200:503;
       res.end(JSON.stringify({results:[{document_id:doc,text:'untrusted excerpt'}]}));
-    }else res.end('{"success":true,"items_count":1,"async":false}');
+     }else {
+      const chunks=[];for await(const chunk of req)chunks.push(chunk);
+      const items=JSON.parse(Buffer.concat(chunks)).items;
+      doc=items.find(x=>x.content===body)?.document_id??doc;
+      res.end(JSON.stringify({success:true,items_count:items.length,async:false}));
+    }
   });
   await new Promise(r=>bank.listen(0,'127.0.0.1',r));
   t.after(()=>bank.close());
@@ -69,7 +73,7 @@ test('MCP passage discovery, fusion, citation lifecycle and channel fallback',{
   const other=await connect(randomUUID());
   assert.equal((await call(other,'memory_get_passage',args)).isError,true);
   const outside=JSON.parse((await call(other,'memory_search_passages',{query:'baseline'})).content[0].text);
-  assert.deepEqual(outside.hits,[]);assert.equal(outside.channels.hindsight,'outside enrolled bank');
+  assert.deepEqual(outside.hits,[]);assert.equal(outside.channels.hindsight,0);
   assert.equal((await call(client,'memory_search_passages',{query:'   '})).isError,true);
   for(const [label,fn] of [['hybrid search',search],['exact lookup',open]]){
     const samples=[];let bytes;

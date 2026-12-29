@@ -1,10 +1,10 @@
+import {catalog,readConfig,defaultConfig} from '../src/config.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {readFile} from 'node:fs/promises';
 import {setTimeout as delay} from 'node:timers/promises';
 import pg from 'pg';
 import {migrate} from '../src/migrate.mjs';
@@ -29,7 +29,7 @@ for(const named of [false,true])test((named?'saved ingest':'live')+' manual main
   });
   await migrate(control);
   if(named){await migrate(pool);await control.query("INSERT INTO ingest_runs(name,release,status,corpus_hash,account) VALUES($1,'fixture','ready','fixture','demo')",[database]);}
-  const config=JSON.parse(await readFile('deploy/cortex.yaml'));
+  const config=catalog(readConfig(defaultConfig));
   await control.query('INSERT INTO llm_gpu_control(gpu_uuid,desired_enabled) VALUES($1,true)',[config.gpu]);
   await control.query("INSERT INTO llm_gpu_leases VALUES($1,0,$2,now()+interval '3 minutes',true)",[config.gpu,randomUUID()]);
   await control.query("INSERT INTO llm_gpu_observation(gpu_uuid,generation,status,model,revision,owned_mib,other_mib,active) VALUES($1,0,'Ready',$2,'fixture',1,0,0)",[config.gpu,config.routes.local.model]);
@@ -50,7 +50,7 @@ for(const named of [false,true])test((named?'saved ingest':'live')+' manual main
   const port=portServer.address().port;await new Promise(resolve=>portServer.close(resolve));
   const origin='http://127.0.0.1:'+port,secret=randomUUID();
   proc=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,PORT:String(port),DATABASE_URL:url.href,ADMIN_TOKEN:secret,WORKERS:'{}',
-    CORTEX_OPEN_UI_ORIGIN:origin,CORTEX_LLM_CONFIG:'deploy/cortex.yaml',CORTEX_LEASED_CHAT_URL:'http://127.0.0.1:'+model.address().port,
+    CORTEX_OPEN_UI_ORIGIN:origin,CORTEX_LLM_CONFIG:'config.yaml',CORTEX_LEASED_CHAT_URL:'http://127.0.0.1:'+model.address().port,
     CORTEX_MAINTENANCE_SCOPES:JSON.stringify([{account:'demo',project:'project',database}])},stdio:'ignore'});
   for(let i=0;i<100;i++){
     if(await fetch(origin).then(r=>r.ok).catch(()=>false))break;

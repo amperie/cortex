@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {log} from './logging.mjs';
-import {readFile} from 'node:fs/promises';
+import {config as appConfig,catalog} from './config.mjs';
 import {pathToFileURL} from 'node:url';
 import pg from 'pg';
 import {createGateway} from './llm-gateway.mjs';
@@ -85,7 +85,7 @@ export async function shadowChat({pool,config,account,chat,goals,localEndpoint})
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const [account,chat,goals]=process.argv.slice(2);
   if(!account || !chat || !goals || !process.env.DATABASE_URL) throw Error('Supply account, selected chat ID, project goals and DATABASE_URL');
-  const config=JSON.parse(await readFile(process.env.CORTEX_LLM_CONFIG || 'deploy/cortex.yaml','utf8'));
+  const config=catalog(appConfig);
   const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
   try {console.log(await shadowChat({pool,config,account,chat,goals,localEndpoint:process.env.CORTEX_LEASED_CHAT_URL}));}
   finally {await pool.end();}

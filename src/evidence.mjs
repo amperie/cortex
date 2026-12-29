@@ -52,7 +52,37 @@ export async function evidenceRequest(pool,op,b,bank){
     }
     if(op==='passages'){
       if(!text(b.query,1000))bad('Query required');
-      return searchPassages(db,b,process.env.CORTEX_EMBED_URL?embedQuery:null,bank);
+      const result=await searchPassages(db,b,process.env.CORTEX_EMBED_URL?embedQuery:null,bank);
+      if(b.groupChats===true){
+        const chats=[...new Set(result.hits.filter(h=>h.kind==='chat').map(h=>h.record))];
+        const matched=result.hits.filter(h=>h.kind==='chat').map(h=>h.passage);
+        const {rows}=chats.length?await db.query(`WITH ordered AS (
+          SELECT t.id,t.turn,t.role,c.title,row_number() OVER w AS seq,
+            count(*) FILTER (WHERE t.role='user') OVER w AS exchange
+          FROM turns t JOIN chats c USING(account,id)
+          WHERE t.account=$1 AND c.project=$2 AND t.id=ANY($3::text[])
+          WINDOW w AS (PARTITION BY t.id ORDER BY t.position NULLS LAST,t.source_time NULLS LAST,t.turn ROWS UNBOUNDED PRECEDING)
+        ), parts AS (
+          SELECT o.*,p.passage,p.first_char,p.excerpt FROM ordered o JOIN hydrated_passages p
+          ON p.record=o.id AND p.part=o.turn WHERE p.account=$1 AND p.project=$2 AND p.current AND p.kind='chat'
+        ), wanted AS (
+          SELECT DISTINCT id,exchange FROM parts WHERE passage=ANY($4::bigint[])
+        )
+        SELECT id,title,exchange,turn,role,string_agg(excerpt,'' ORDER BY first_char) AS body,
+          array_agg(passage::text ORDER BY first_char) AS passages FROM parts JOIN wanted USING(id,exchange)
+        GROUP BY id,title,exchange,turn,role,seq ORDER BY id,seq`,[...scope,chats,matched]):{rows:[]};
+        const exchanges=new Map(),byPassage=new Map();
+        for(const turn of rows){
+          const key=JSON.stringify([turn.id,turn.exchange]);
+          if(!exchanges.has(key))exchanges.set(key,{title:turn.title,turns:[],passages:[]});
+          const group=exchanges.get(key);
+          group.turns.push({role:turn.role,body:turn.body});
+          group.passages.push(...turn.passages);
+          for(const id of turn.passages)byPassage.set(id,group);
+        }
+        result.groups=[...new Set(result.hits.map(hit=>byPassage.get(hit.passage)??{passages:[hit.passage],hit}))];
+      }
+      return result;
     }
     if(op==='passage'){
       if(!identity(b.passage))bad('Invalid passage');

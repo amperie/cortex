@@ -1,6 +1,6 @@
+import {readConfig} from '../src/config.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -13,7 +13,7 @@ import {liveAllocation} from '../src/gpu-control.mjs';
 // Explicit opt-in: this test changes the desired state of the enrolled allocation.
 test('native GPU: browser switch, experiment handoff, fallback, local resumption',
   {skip:process.env.CORTEX_HANDOFF_DRILL!=='1',timeout:240000},async t=>{
-  const env=process.env, config=JSON.parse(await readFile(env.CORTEX_LLM_CONFIG));
+  const env=process.env, config=readConfig(env.CORTEX_CONFIG||env.CORTEX_LLM_CONFIG);
   const {chromium}=await import(env.CORTEX_PLAYWRIGHT_MODULE || 'playwright');
   const browser=await chromium.launch();
   const pool=new pg.Pool({connectionString:env.DATABASE_URL});

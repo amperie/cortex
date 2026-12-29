@@ -9,9 +9,16 @@ const db=new DatabaseSync('file:'+path.join(root,'state_5.sqlite').replaceAll('\
 const index=new Map(fs.readFileSync(path.join(root,'session_index.jsonl'),'utf8').trim().split(/\r?\n/).map(l=>JSON.parse(l)).map(r=>[r.id,r.thread_name]));
 const threads=db.prepare("select id,cwd,rollout_path,name,title from threads where source in ('vscode','cli')").all();
 const counts={};
+const baseline=process.argv[3]?JSON.parse(fs.readFileSync(process.argv[3],'utf8')):null;
+const enrolled=process.argv[4]?new Set(JSON.parse(fs.readFileSync(process.argv[4],'utf8')).map(p=>p.project)):null;
   for(const [name,pattern,target] of [['nuresa',/\\nuresa$/i,20],['agent_swarm',/\\agent_swarm$/i,10],['neuralsignal',/\\neuralsignal\\neuralsignal$/i,10],['franki',/\\(?:frankirepos|franki|franki-iac|franki-qa|franki-ios|franki-otel)$/i,10]]){
     const candidates=[];
+    const existing=new Set(Object.keys(baseline||{}).filter(p=>p.startsWith('real/'+name+'/')).map(p=>path.basename(p,'.jsonl').replace(/^rollout-/,'')));
+    const wanted=baseline?existing.size:target;
+    if(!wanted)throw Error('Missing baseline for '+name);
     for(const r of threads.filter(r=>pattern.test(r.cwd))){
+      if(existing.has(r.id))continue;
+      if(enrolled && !enrolled.has(r.cwd.replace(/^\\\\\?\\/,'')))continue;
       if(r.id==='01a24a1c-a2a8-71c1-bde6-c00805393421')continue; // The enrolled pilot already has a frozen source.
       const title=index.get(r.id)||r.name||r.title;
       if(!title||/exploit|penetration|cryptanaly|attack|password|credential|private key/i.test(title))continue;
@@ -26,7 +33,7 @@ const counts={};
     }
     const selected=[],seen=new Set();
     for(const c of candidates.sort((a,b)=>a.turns.length-b.turns.length)){
-      if(seen.has(c.title))continue;seen.add(c.title);selected.push(c);if(selected.length===target)break;
+      if(seen.has(c.title))continue;seen.add(c.title);selected.push(c);if(selected.length===wanted)break;
     }
     const out=path.join(dest,name);fs.mkdirSync(out,{recursive:true});
     for(const c of selected){

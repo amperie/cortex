@@ -1,5 +1,5 @@
 // Session locks span provider I/O without holding a database transaction open.
-export async function withJob(pool, job, profile, run) {
+export async function withJob(pool, job, profile, run, localSlots=1) {
   const db = await pool.connect();
   const locks = [];
   const lock = async parts => {
@@ -25,12 +25,20 @@ export async function withJob(pool, job, profile, run) {
     if (prior && prior.input_key !== job.inputKey) throw Error('Job identity reused for changed input');
     if (prior?.status === 'completed') return {status:'completed',replayed:true,route:prior.route};
     await db.query("UPDATE llm_job_attempts SET status='interrupted',reason='lost worker',finished_at=now() WHERE workspace=$1 AND job_id=$2 AND status='started'",args);
-    let admitted = false;
-    for (let i=0; i<profile.concurrency && !admitted; i++) admitted = await lock(['llm-slot',job.task,i]);
-    if (!admitted) return await defer('task busy');
+    async function slot(limit){
+      for(let i=0;i<limit;i++)if(await lock(['llm-slot',job.task,i]))return i;
+      return -1;
+    }
+    const admitted=await slot(Math.max(profile.concurrency,localSlots));
+    if (admitted<0) return await defer('task busy');
+    let remoteSlot=admitted<profile.concurrency;
     let attempt = prior?.attempt ?? 0;
     return await run({
       defer,
+      async admitRemote(){
+        if(!remoteSlot)remoteSlot=(await slot(profile.concurrency))>=0;
+        return remoteSlot;
+      },
       async remoteEnabled(){return (await db.query("SELECT enabled FROM llm_remote_setting WHERE singleton")).rows[0]?.enabled===true;},
       async override() {
         const {rows} = await db.query('SELECT routes,revision FROM llm_route_overrides WHERE workspace=$1 AND task=$2 ORDER BY revision DESC LIMIT 1',[job.workspace,job.task]);

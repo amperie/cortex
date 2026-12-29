@@ -13,6 +13,8 @@ parser.add_argument("root",type=Path)
 parser.add_argument("archive",type=Path)
 parser.add_argument("--account",required=True)
 parser.add_argument("--folder",action="append",default=[])
+parser.add_argument("--exclude-folder",action="append",default=[],help="Exact directory path relative to the Drive root")
+parser.add_argument("--suffix",action="append",default=[],help="Include only files with this extension")
 args=parser.parse_args()
 root=args.root.resolve(strict=True)
 with tempfile.TemporaryDirectory() as tmp:
@@ -25,10 +27,12 @@ with tempfile.TemporaryDirectory() as tmp:
         if not base.is_relative_to(root):raise ValueError("Folder outside selected Drive")
         for parent,dirs,files in os.walk(base,onerror=lambda err:(_ for _ in ()).throw(err),followlinks=False):
             folder=Path(parent)
+            dirs[:]=[d for d in dirs if (folder/d).relative_to(root).as_posix() not in args.exclude_folder]
             rel=folder.relative_to(root).as_posix()
             items[rel]={"path":rel,"kind":"folder"}
             for name in sorted(files):
                 source=folder/name
+                if args.suffix and source.suffix.lower() not in args.suffix:continue
                 key=source.relative_to(root).as_posix()
                 if key in items:continue
                 entry={"path":key,"kind":"file","size":source.stat().st_size}

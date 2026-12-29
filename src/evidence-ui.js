@@ -60,15 +60,26 @@
   action(restore)();
   by('passages').onclick=action(async()=>{
     generation++;scope=Object.fromEntries(new FormData(form));selection=null;cursor=null;picks.clear();omitted.clear();all=false;
-    const epoch=generation,data=await call('passages',{query:scope.query});
+    const epoch=generation,data=await call('passages',{query:scope.query,groupChats:true});
     if(epoch!==generation)return;
-    passageIds=data.hits.map(h=>h.passage);
+    passageIds=data.groups.flatMap(group=>group.passages);
     by('all').disabled=by('pick').disabled=!passageIds.length;
     by('list').replaceChildren();by('answer').replaceChildren();by('detail').replaceChildren();by('more').hidden=true;
-    for(const hit of data.hits){
-      const row=el('div'),check=el('input');check.type='checkbox';check.setAttribute('aria-label','Select passage '+hit.passage);
-      check.onchange=()=>{if(check.checked)picks.add(hit.passage);else picks.delete(hit.passage);selection=null;by('answer').replaceChildren()};
-      row.append(check,button(hit.excerpt,()=>passage(hit.passage)));by('list').append(row);
+    for(const group of data.groups){
+      const row=el('article'),check=el('input');check.type='checkbox';check.setAttribute('aria-label','Select '+(group.title||'passage'));
+      check.onchange=()=>{for(const id of group.passages){if(check.checked)picks.add(id);else picks.delete(id)}selection=null;by('answer').replaceChildren()};
+      row.append(check);
+      if(group.turns){
+        row.append(el('strong',group.title));
+        const thread=el('details'),first=group.turns[0].body.trim();
+        thread.append(el('summary',first.length>160?first.slice(0,160)+'…':first));
+        for(const turn of group.turns){
+          const body=el('p',turn.body);body.style.whiteSpace='pre-wrap';
+          thread.append(el('strong',turn.role==='user'?'User':'Assistant'),body);
+        }
+        row.append(thread);
+      }else row.append(button(group.hit.excerpt,()=>passage(group.hit.passage)));
+      by('list').append(row);
     }
     status(Object.entries(data.channels).map(([k,v])=>k+': '+v).join(' · '));
   });

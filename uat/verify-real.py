@@ -43,13 +43,15 @@ def verify(root,name):
             citations+=1
     print(json.dumps({"verified_chats":dict(groups),"original_messages":dict(totals),"verified_group_citations":citations}))
     if (root/"drive-manifest.sha256").exists():
-        drive=Path.home()/"cortex"/"drive-sources"
+        drive=root/"drive-sources" if (root/"drive-sources").is_dir() else Path.home()/"cortex"/"drive-sources"
         manifest=json.loads((drive/"manifest.json").read_bytes())
-        imported={r["metadata"]["drive"]["path"]:r for r in records if r["metadata"].get("drive")}
-        assert set(imported)=={i["path"] for i in manifest["items"]}
-        sample=next(i for i in manifest["items"] if i.get("sha256") and i["path"].lower().endswith(".md"))
-        r=client.post(base+"original",json=dict(account=account,documentId=imported[sample["path"]]["metadata"]["id"]),timeout=30)
-        r.raise_for_status();assert hashlib.sha256(r.content).hexdigest()==sample["sha256"]
+        sources=manifest.get("sources",[manifest])
+        imported={(d["owner"],d["path"]):r for r in records if (d:=r["metadata"].get("drive"))}
+        assert set(imported)=={(s["account"],i["path"]) for s in sources for i in s["items"]}
+        for s in sources:
+            sample=min((i for i in s["items"] if i.get("state")=="archived"),key=lambda i:i["size"])
+            r=client.post(base+"original",json=dict(account=account,documentId=imported[s["account"],sample["path"]]["metadata"]["id"]),timeout=120)
+            r.raise_for_status();assert hashlib.sha256(r.content).hexdigest()==sample["sha256"]
         print(json.dumps({"verified_drive_entries":len(imported),"original_download_hash":"matched"}))
 if __name__=="__main__":
     verify(Path(sys.argv[1]),sys.argv[2])

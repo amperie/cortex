@@ -42,6 +42,11 @@ export const operations=[
   ['admin','gpu_status','GET','local-inference','Inspect local inference allocation.',none],
   ['admin','gpu_set','POST','local-inference','Change local inference allocation.',{generation:z.union([str,z.number().int()]),enabled:z.boolean()}],
   ['admin','graph','POST','graph','Read the account knowledge graph.',none],
+  ['admin','topics','POST','topics','Discover, inspect, or curate topics in the configured scope.',{
+    action:z.enum(['list','saved','describe','curate','settings','set_threshold']).optional(),
+    allProjects:z.boolean().optional(),threshold:z.number().min(0).max(1).optional(),id:opt,revision:opt,
+    edit:z.enum(['rename','merge','split','dismiss']).optional(),name:opt,other:opt,members:z.array(str).optional()
+  }],
   ['admin','link','POST','link','Add, correct or dismiss an account relationship.',{subject:opt,predicate:opt,object:opt,previous:z.object({subject:str,predicate:str,object:str}).optional(),dismiss:z.boolean().optional()}],
   ['both','document','POST','document','Import a document.',doc],
   ['admin','document_page','POST','passage','Read a document page.',{id:str,page:z.number().int()}],

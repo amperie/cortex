@@ -22,6 +22,10 @@ The desktop inventory and replay controls use the configured same-origin browser
 
 The frozen mounted-Drive source records the selected Google account, folder paths, file hashes and capture status. The default root on W11 is the research account's My Drive. Use repeated `--folder` options with `uat/freeze-mounted-drive.py` to snapshot selected subdirectories. Preserve folder hierarchy and empty folders. Archive content once by SHA-256. Search indexes documents with readable text, including notebook cells and PDF pages. Binary files remain available as originals. Google-native files that the mount cannot open remain inventory entries with an explicit unreadable status.
 
+### Expanded real corpus
+
+The December 29 expanded replay corpus is stored privately on the Z440 under `~/cortex/corpus-expanded-20261229`. Its 98 original chats comprise 42 NURESA, 20 Agent Swarm, 16 NeuralSignal and 20 Franki sessions. All 51 baseline chats retain their original bytes. The frozen Drive manifest includes the original research account snapshot and 380 personal Reading Library PDFs outside the Books collection. Each source retains its own owner and relative paths. Duplicate PDF bytes share one archived blob. The replay service override selects this corpus for subsequent test ingests.
+
 ## Maintenance review acceptance
 
 Run `node --test test/maintenance*.test.mjs` with an isolated PostgreSQL `TEST_DATABASE_URL`. For the browser case also set `MAINTENANCE_BROWSER_MODULE` to a Playwright Core module URL and `MAINTENANCE_BROWSER` to a Chromium executable. The browser test creates and drops a unique database and exercises the production scheduler, local gateway, HTTP API and UI against a fixture model. Live-model judgment and large-queue latency require separate qualification.

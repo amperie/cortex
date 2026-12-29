@@ -27,6 +27,15 @@ test('passage citations survive updates and disappear after erasure',{skip:!proc
     const req=(op,b)=>evidenceRequest(pool,op,{account,project,...b});
     const {hits:[hit]}=await req('passages',{query:'split'});
     assert.equal(hit.first_char,1000);assert.equal(hit.excerpt,'corrected split evidence');
+    await pool.query("UPDATE turns SET position=0 WHERE account=$1",[account]);
+    await pool.query(`INSERT INTO turns(account,id,turn,role,body,position) VALUES
+      ($1,'chat','reply','assistant','split result',1),
+      ($1,'chat','followup','user','unrelated question',2)`,[account]);
+    const {groups}=await req('passages',{query:'split',groupChats:true});
+    assert.equal(groups.length,1);
+    assert.deepEqual(groups[0].turns.map(t=>t.body),['x'.repeat(1000)+'corrected split evidence','split result']);
+    assert.equal(groups[0].passages.length,3);
+    assert.equal((await req('select',{passages:groups[0].passages})).count,3);
     await pool.query("UPDATE turns SET body='new revision' WHERE account=$1",[account]);
     const old=await req('passage',{passage:hit.passage});
     assert.equal(old.current,false);assert.equal(old.excerpt,hit.excerpt);

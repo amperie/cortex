@@ -109,6 +109,7 @@ def import_and_verify(worker,secret,catalog,name):
         else:run(sys.executable,"uat/import.py")
         os.environ["WORKER_TOKEN"]=secret
         run("docker","run","--rm","--network","host","--user",f"{os.getuid()}:{os.getgid()}","-e","WORKER_TOKEN",
+            "--mount",f"type=bind,src={Path(os.getenv('CORTEX_CONFIG',home/'config.yaml')).resolve(strict=True)},dst=/etc/cortex/config.yaml,readonly",
             "-e","CODEX_HOME=/titles","-v",str(release/"uat"/"enrolled-titles")+":/titles:ro","-v",str(corpus)+":/fixture:ro","-v",state+":/state",worker,"/fixture/worker.json","--once")
     with psycopg.connect(os.environ["DATABASE_URL"],autocommit=True) as db:
         expected=json.loads((corpus/"expected.json").read_text())
@@ -133,24 +134,22 @@ def import_and_verify(worker,secret,catalog,name):
                 raise RuntimeError("Incomplete classifier receipts for "+chat)
         attempts=scalar(catalog,"SELECT count(*) FROM llm_job_attempts WHERE workspace=%s AND starts_with(job_id,%s) AND task='import_relevance' AND status='completed'",(account,name+':import:'))
         if not real and attempts<sum(expected.values()):raise RuntimeError("Missing completed LLM attempts")
-        db.execute("INSERT INTO hindsight_chats SELECT account,id FROM chats WHERE account=%s AND project=%s AND imported IS NOT NULL ON CONFLICT DO NOTHING",
-                   (account,project))
         if (corpus/"drive-manifest.sha256").exists():
             from mounted_drive import ingest
-            root=home/"drive-sources"
+            root=corpus/"drive-sources" if (corpus/"drive-sources").is_dir() else home/"drive-sources"
             if hashlib.sha256((root/"manifest.json").read_bytes()).hexdigest()!=(corpus/"drive-manifest.sha256").read_text().strip():raise RuntimeError("Drive snapshot changed")
             with db.transaction():ingest(db,root,account)
         status("Indexing passages and reconciling Hindsight")
         deadline=time.monotonic()+600
         while True:
             run("docker","exec","-e","DATABASE_URL","-e","CORTEX_HINDSIGHT_BANK","cortex-server-1","node","src/hindsight.mjs")
-            if scalar(db,"SELECT count(*) FROM hindsight_message_sources") and not scalar(db,"SELECT count(*) FROM hindsight_message_sources s LEFT JOIN hindsight_documents d USING(document_id) WHERE d.ready IS DISTINCT FROM true"):
+            if scalar(db,"SELECT count(*) FROM hindsight_passage_receipts") and not scalar(db,"SELECT count(*) FROM hindsight_passage_receipts WHERE NOT ready"):
                 break
             if time.monotonic()>deadline:raise RuntimeError("Incomplete Hindsight projection")
             time.sleep(3)
         run("docker","exec","-e","DATABASE_URL","-e","CORTEX_EMBED_REVISION","cortex-server-1","node","deploy/run-passage-index.mjs")
         vectors=scalar(db,"SELECT count(*) FROM passage_embeddings")
-        memories=scalar(db,"SELECT count(*) FROM hindsight_documents WHERE ready")
+        memories=scalar(db,"SELECT count(*) FROM hindsight_passage_receipts WHERE ready")
         if not vectors or not memories:raise RuntimeError("Missing search projections")
         status("Ready for review",f"{attempts} completed classifier calls · {vectors} passage vectors · {memories} Hindsight documents")
 

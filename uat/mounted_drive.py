@@ -31,8 +31,15 @@ def extract(path,ext):
             return ["\n".join(t.text for t in ET.fromstring(doc.read(n)).iter() if t.tag.endswith("}t") and t.text) for n in names]
     return []
 
-def ingest(db,root,account):
-    manifest=json.loads((root/"manifest.json").read_bytes())
+def ingest(db,root,account,manifest=None):
+    if manifest is None:
+        manifest=json.loads((root/"manifest.json").read_bytes())
+    if "sources" in manifest:
+        from collections import Counter
+        totals=Counter()
+        for source in manifest["sources"]:
+            totals.update(ingest(db,root,account,source))
+        return dict(totals)
     counts={}
     def identity(path):return hashlib.sha256(json.dumps([manifest["account"],path],ensure_ascii=False).encode()).hexdigest()
     for obj in manifest["items"]:
@@ -41,8 +48,16 @@ def ingest(db,root,account):
         if original and not re.fullmatch("[a-f0-9]{64}",original):raise ValueError("Invalid blob ID")
         meta=dict(obj,owner=manifest["account"],parent=identity(source.parent.as_posix()) if rel!="." else None)
         if original and obj["state"]=="archived":
-            try:pages=extract(root/"blobs"/original,source.suffix.lower())
-            except Exception as err:pages=[];meta["extractError"]=type(err).__name__
+            recovered=root/"extracted"/(original+".json")
+            if recovered.is_file():
+                raw=recovered.read_bytes()
+                pages=json.loads(raw)
+                if not isinstance(pages,list) or not pages or not all(isinstance(p,str) for p in pages):
+                    raise ValueError("Invalid recovered PDF pages")
+                meta.update(extraction="Local PDF text with OCR fallback",extractionHash=hashlib.sha256(raw).hexdigest())
+            else:
+                try:pages=extract(root/"blobs"/original,source.suffix.lower())
+                except Exception as err:pages=[];meta["extractError"]=type(err).__name__
         else:pages=[]
         pages=[p.replace("\0","") for p in pages]
         meta["coverage"]="text" if any(p.strip() for p in pages) else meta.get("state","folder")
