@@ -95,17 +95,36 @@ export function topicsView(root,status,account,records,signal){
           }catch(err){if(active())status.textContent=err.message}
         };
         card.append(title,summary,details,edit);cards.append(card);
-        if(!t.summary)missing.push({t,title,summary});
+        if(!t.summary){
+          const retry=el('button','Retry naming');retry.hidden=true;
+          summary.setAttribute('aria-live','polite');summary.after(retry);
+          async function describe(){
+            if(!active()||retry.disabled)return;
+            retry.disabled=true;retry.hidden=true;summary.textContent='Naming this topic…';
+            try{
+              const description=await request('topics',{...scope,action:'describe',id:t.id});
+              if(active()){title.textContent=description.name;summary.textContent=description.summary}
+            }catch(e){
+              if(active()){
+                title.textContent=t.name||'Unnamed topic';
+                summary.textContent=e.message.includes('destination restricted')
+                  ? 'Naming failed. Cloud fallback is not approved for this scope. Retry to try the local model again.'
+                  : 'Naming failed. '+e.message;
+                retry.hidden=false;
+              }
+            }finally{retry.disabled=false}
+          }
+          retry.onclick=describe;missing.push(describe);
+        }
       }
       const coverage=result.topics.length+' topics · '+result.items+' evidence items · '+result.unclustered+' outside cross-source topics.';
       status.textContent=coverage;
-      for(const [i,{t,title,summary}] of missing.entries()){
+      for(const [i,describe] of missing.entries()){
         if(!active())return;
         status.textContent=coverage+' Describing '+(i+1)+' of '+missing.length+'…';
-        const description=await request('topics',{...scope,action:'describe',id:t.id});if(!active())return;
-        title.textContent=description.name;summary.textContent=description.summary;
+        await describe();
       }
-      status.textContent=coverage;
+      if(active())status.textContent=coverage;
     }catch(e){if(active())status.textContent=e.message+' Use Discover topics to retry.'}
     finally{if(active())go.disabled=false}
   };
