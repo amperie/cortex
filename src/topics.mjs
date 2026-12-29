@@ -31,21 +31,49 @@ export function representatives(members){
   return samples.map((m,i)=>({source:i+1,label:m.label.slice(0,140),excerpt:m.evidence[0].excerpt.slice(0,220)}));
 }
 function structuredItems(snapshot,project){
-  return snapshot.records.filter(r=>r.location==='source_records / source_versions' && r.metadata.project===project).flatMap(r=>{
+  return snapshot.records.filter(r=>r.location==='source_records / source_versions' && (project===null||r.metadata.project===project)).flatMap(r=>{
     const m=r.metadata,p=m.payload;
     // Use the native payload version as evidence. Metrics from a run share its source identity.
     const excerpt=JSON.stringify(p).slice(0,850);
     if(!excerpt || !m.version)return [];
-    return [{id:r.id,source:'run:'+(p.run_reference||p.run||m.native_id),label:r.label||m.native_id,
+    const native=p.run_reference||p.run||m.native_id;
+    return [{id:r.id,project:m.project,source:'run:'+(project===null?JSON.stringify([m.project,native]):native),label:r.label||m.native_id,
       sourceLabel:m.native_id,text:(r.label+' '+excerpt).slice(0,1200),evidence:[{version:String(m.version),excerpt}]}];
   });
+}
+function attachmentItems(snapshot,project){
+  const records=new Map(snapshot.records.map(r=>[r.id,r])),seen=new Set(),items=[];
+  for(const link of snapshot.links){
+    if(!['generated','uploaded'].includes(link.predicate))continue;
+    const chat=records.get(link.subject),file=records.get(link.object);
+    if(!chat?.id.startsWith('chat:') || (project!==null&&chat.metadata.project!==project) ||
+      !file?.metadata.key || file.metadata.status!=='stored' || seen.has(file.id))continue;
+    const evidence=(file.metadata.knowledge||[]).filter(p=>p.text?.trim()).map(p=>({
+      fileKey:file.metadata.key,locator:p.locator||'line '+p.line,excerpt:p.text}));
+    if(!evidence.length)continue;
+    seen.add(file.id);items.push({id:file.id,project:chat.metadata.project,source:'document:'+(file.metadata.sha256||file.id),
+      sourceLabel:file.label,label:file.label,text:evidence.slice(0,3).map(c=>c.excerpt).join('\n').slice(0,1500),evidence});
+  }
+  return items;
+}
+async function ungroupedChats(pool,snapshot,account,project,ids){
+  const chats=new Map(snapshot.records.filter(r=>r.id.startsWith('chat:') && (project===null||r.metadata.project===project)
+    && (!ids||ids.includes(r.id))).map(r=>[r.metadata.id,r]));
+  if(!chats.size)return [];
+  const {rows}=await pool.query(`SELECT DISTINCT ON (p.record) p.record,p.passage::text,p.excerpt FROM hydrated_passages p
+    WHERE p.account=$1 AND p.record=ANY($2::text[]) AND p.kind='chat' AND p.current AND trim(p.excerpt)<>''
+    AND NOT EXISTS(SELECT FROM chat_research_digests d WHERE (d.account,d.id)=(p.account,p.record)
+      AND to_jsonb(d)->>'knowledge_groups' IS NOT NULL) ORDER BY p.record,p.passage::bigint`,[account,[...chats.keys()]]);
+  return rows.map(p=>{const r=chats.get(p.record);return {id:r.id,project:r.metadata.project,source:'chat:'+(r.metadata.archive?.sha256||p.record),
+    sourceLabel:r.label,label:r.label,text:r.label+'\n'+p.excerpt,evidence:[{passage:p.passage,excerpt:p.excerpt}]};});
 }
 async function evidence(pool,account,project,policy,model,ids=null){
   const documents=ids?.filter(id=>id.startsWith('doc:')).map(id=>id.slice(4));
   const items=[];
   if(!ids||documents.length<ids.length){
     const snapshot=await acceptanceSnapshot(pool,account,policy,true);
-    items.push(...groupItems(snapshot,project),...structuredItems(snapshot,project));
+    items.push(...groupItems(snapshot,project),...structuredItems(snapshot,project),...attachmentItems(snapshot,project),
+      ...await ungroupedChats(pool,snapshot,account,project,ids));
   }
   if(!ids||documents.length)items.push(...await documentItems(pool,account,project,model,documents));
   return ids?items.filter(m=>ids.includes(m.id)):items;
@@ -55,8 +83,9 @@ export function topicKey(scope,config,members){
   return hash([brief,scope,config?.tasks?.chat_summary,config?.routes,members.map(stamp)]);
 }
 export async function topicRequest(pool,control,b,{policy,config,profile,bank,started,embed=embedQuery}){
-  const {account,project,action='list'}=b;
-  if(![account,project].every(v=>typeof v==='string'&&v.length&&v.length<=512)||!['list','describe','curate','settings','set_threshold'].includes(action))throw error(400,'Select a project.');
+  const {account,action='list'}=b,project=b.allProjects===true?null:b.project;
+  const valid=v=>typeof v==='string'&&v.length&&v.length<=512;
+  if(!valid(account)||(!b.allProjects&&!valid(project))||(b.allProjects!==undefined&&typeof b.allProjects!=='boolean')||!['list','describe','curate','settings','set_threshold'].includes(action))throw error(400,'Select a project or all sources.');
   const location=[bank||'live',started||'',account,project],editScope=hash(location);
   if(action==='set_threshold'){
     const n=b.threshold,percent=Math.round(n*100);
@@ -78,7 +107,6 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
   const cached=action==='describe'?manifests.get(b.id):null;
   if(action==='describe' && (!cached||cached.scope!==hash(scope)||cached.revision!==revision))throw error(409,'Refresh topics before requesting a description.');
   const items=await evidence(pool,account,project,policy,model,cached?.ids);
-  if(items.length>512)throw error(422,'This project exceeds the 512-item discovery limit.');
   for(const m of items){
     m.stamp=stamp(m);
     if(m.vector||cached)continue;
@@ -103,7 +131,7 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
     }
     log.info('topics.discovered',{items:items.length,clusters:clusters.length});
     return {model,revision,threshold,items:items.length,unclustered:items.length-clusters.reduce((n,c)=>n+c.members.length,0),
-      topics:clusters.map(({id,members,custom})=>({id,...descriptions.get(id),...(custom&&{name:custom}),members:members.map(({id,label,source,sourceLabel,evidence})=>({id,label,source,sourceLabel,evidence}))}))};
+      topics:clusters.map(({id,members,custom})=>({id,...descriptions.get(id),...(custom&&{name:custom}),members:members.map(({id,label,project,source,sourceLabel,evidence})=>({id,label,project,source,sourceLabel,evidence}))}))};
   }
   const topic=clusters.find(c=>c.id===b.id);
   if(!topic)throw error(409,'Topic membership changed. Refresh topics.');
@@ -117,7 +145,7 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
     const current=new Set((await evidence(pool,account,project,policy,model,cached.ids)).map(stamp));
     return topic.members.every(m=>current.has(m.stamp));
   };
-  const gateway=importGateway(pool,config,allowed,profile||{},control,true,30000);
+  const gateway=importGateway(pool,config,allowed,project===null?{}:profile||{},control,true,30000);
   const result=await gateway({workspace:account,id:'topic:'+b.id,task:'chat_summary',sourceVersion:b.id,
     prompt:brief+'\n'+JSON.stringify(representatives(topic.members)),accept:v=>!!copy(v),
     commit:async(db,v)=>{

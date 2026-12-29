@@ -65,18 +65,18 @@ class TopicsBrowser(unittest.TestCase):
                     db.execute("INSERT INTO llm_gpu_control(gpu_uuid,desired_enabled) VALUES(%s,true)",(gpu,))
                     db.execute("INSERT INTO llm_gpu_leases VALUES(%s,0,%s,now()+interval '5 minutes',true)",(gpu,uuid4()))
                     db.execute("INSERT INTO llm_gpu_observation(gpu_uuid,generation,status,model,revision,owned_mib,other_mib,active) VALUES(%s,0,'Ready',%s,'fixture',1,0,0)",(gpu,config["routes"]["local"]["model"]))
-                    db.execute("INSERT INTO projects(account,project,choice) VALUES('demo','lab','include')")
+                    db.execute("INSERT INTO projects(account,project,choice) VALUES('demo','lab','include'),('demo','bench','include')")
                     for key,body in [('chat','The calibration sensor drifted.'),('noise','unrelated budget discussion')]:
                         db.execute("INSERT INTO chats(account,id,project,title,choice) VALUES('demo',%s,'lab',%s,'include')",(key,key))
                         db.execute("INSERT INTO turns VALUES('demo',%s,'t','user',%s)",(key,body))
                         groups=[dict(label=body,citations=[dict(turn='t',start=0,end=len(body))])]
                         db.execute("INSERT INTO chat_research_digests(account,id,points,knowledge_groups) VALUES('demo',%s,'[]',%s)",(key,json.dumps(groups)))
-                    db.execute("SELECT set_config('cortex.account','demo',false),set_config('cortex.project','lab',false)")
-                    db.execute("INSERT INTO source_records(account,project,source,native_id) VALUES('demo','lab','mlflow-runs','run-7')")
+                    db.execute("SELECT set_config('cortex.account','demo',false),set_config('cortex.project','bench',false)")
+                    db.execute("INSERT INTO source_records(account,project,source,native_id) VALUES('demo','bench','mlflow-runs','run-7')")
                     version=db.execute("""INSERT INTO source_versions(account,project,source,native_id,content_hash,payload)
-                        VALUES('demo','lab','mlflow-runs','run-7','fixture','{"title":"Sensor calibration","kind":"run","drift":0.03}') RETURNING version""").fetchone()[0]
+                        VALUES('demo','bench','mlflow-runs','run-7','fixture','{"title":"Sensor calibration","kind":"run","drift":0.03}') RETURNING version""").fetchone()[0]
                     db.execute("UPDATE source_records SET current_version=%s",(version,))
-                    db.execute("INSERT INTO source_changes(account,project,version) VALUES('demo','lab',%s)",(version,))
+                    db.execute("INSERT INTO source_changes(account,project,version) VALUES('demo','bench',%s)",(version,))
                     proc=subprocess.Popen(["node","src/server.mjs"],cwd=ROOT,env=env)
                     with sync_playwright() as pw:
                         browser=pw.chromium.launch(executable_path=os.getenv("CORTEX_BROWSER"))

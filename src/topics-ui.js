@@ -1,9 +1,11 @@
 const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text||''});
 export function topicsView(root,status,account,records,signal){
-  const form=el('form'),label=el('label','Project '),projects=document.createElement('select'),go=el('button','Discover topics');
+  const form=el('form'),label=el('label','Scope '),projects=document.createElement('select'),go=el('button','Discover topics');
   const cards=el('div');cards.id='topic-cards';
   const choices=new Set(records.filter(r=>r.id.startsWith('project:')).map(r=>r.metadata.project||r.id.slice(8)));
   if(records.some(r=>r.id.startsWith('doc:')))choices.add('Unassigned');
+  projects.add(new Option('All sources',''));
+  const selectedScope=()=>projects.value?{account,project:projects.value}:{account,allProjects:true};
   for(const p of [...choices].sort())projects.add(new Option(p,p));
   const threshold=document.createElement('input'),value=el('output'),setting=el('label','Similarity threshold ');
   Object.assign(threshold,{type:'range',min:'0',max:'1',step:'0.01',disabled:true});
@@ -14,14 +16,14 @@ export function topicsView(root,status,account,records,signal){
   const display=n=>{threshold.value=n;value.textContent=Number(n).toFixed(2)};
   threshold.oninput=()=>{value.textContent=Number(threshold.value).toFixed(2)};
   label.append(projects);setting.append(threshold,' ',value);form.append(label,setting,go,help);root.replaceChildren(form,cards);
-  status.textContent='Choose a project to discover topics across its sources.';
+  status.textContent='Discover topics across this workspace or choose a project.';
   go.disabled=!projects.length;
   let generation=0;
   async function loadSetting(){
     const epoch=++generation;cards.replaceChildren();go.disabled=threshold.disabled=true;value.textContent='';
     if(!projects.length)return;
     try{
-      const data=await request('topics',{account,project:projects.value,action:'settings'});
+      const data=await request('topics',{...selectedScope(),action:'settings'});
       if(signal.aborted||epoch!==generation)return;
       display(data.threshold);go.disabled=threshold.disabled=false;status.textContent='Choose Discover topics or adjust the threshold.';
     }catch(e){if(!signal.aborted&&epoch===generation){go.disabled=false;status.textContent=e.message}}
@@ -35,16 +37,16 @@ export function topicsView(root,status,account,records,signal){
     const epoch=++generation;cards.replaceChildren();projects.disabled=threshold.disabled=go.disabled=true;
     status.textContent='Saving threshold…';
     try{
-      await request('topics',{account,project:projects.value,action:'set_threshold',threshold:Number(threshold.value)});
+      await request('topics',{...selectedScope(),action:'set_threshold',threshold:Number(threshold.value)});
       if(!signal.aborted&&epoch===generation){projects.disabled=threshold.disabled=false;form.requestSubmit()}
     }catch(e){
       if(!signal.aborted&&epoch===generation){projects.disabled=false;await loadSetting();if(!signal.aborted)status.textContent=e.message}
     }
   };
   form.onsubmit=async event=>{
-    event.preventDefault();const epoch=++generation,scope={account,project:projects.value};
+    event.preventDefault();const epoch=++generation,scope=selectedScope();
     const active=()=>!signal.aborted && epoch===generation;
-    go.disabled=true;cards.replaceChildren();status.textContent='Comparing project evidence…';
+    go.disabled=true;cards.replaceChildren();status.textContent='Comparing source evidence…';
     try{
       const result=await request('topics',scope);if(!active())return;
       display(result.threshold);threshold.disabled=false;
@@ -54,16 +56,18 @@ export function topicsView(root,status,account,records,signal){
         const count=new Set(t.members.map(m=>m.source)).size;
         const details=el('details');details.append(el('summary',count+' independent sources · '+t.members.length+' members'));
         for(const m of t.members){
-          const section=el('section');section.append(el('strong',m.label),el('small',m.sourceLabel));
+          const section=el('section');section.append(el('strong',m.label),el('small',[m.project,m.sourceLabel].filter(Boolean).join(' · ')));
           for(const c of m.evidence){
             const q=el('blockquote',c.excerpt);section.append(q);
             if(c.chat){
               const a=el('a','Open source passage');a.href='#'+new URLSearchParams({account,chat:c.chat,turn:c.turn,start:c.start,end:c.end});section.append(a);
+            }else if(c.fileKey){
+              const btn=el('button','Open original file');btn.onclick=()=>openOriginal(m.label,{account,fileKey:c.fileKey});section.append(btn);
             }else{
               const btn=el('button',c.version?'Open source version':'Open source passage');
               btn.onclick=async()=>{
                 try{
-                  const x=await request(c.version?'evidence/get':'evidence/passage',{...scope,...(c.version?{version:c.version}:{passage:c.passage})});
+                  const x=await request(c.version?'evidence/get':'evidence/passage',{account,project:m.project,...(c.version?{version:c.version}:{passage:c.passage})});
                   q.replaceChildren(el('pre',c.version?JSON.stringify(x.record.payload,null,2):x.excerpt));
                   if(!c.version)q.append(el('small','Part '+x.part+' · characters '+x.first_char+'–'+(x.first_char+x.char_count)));
                 }catch(e){if(active())q.textContent=e.message}
