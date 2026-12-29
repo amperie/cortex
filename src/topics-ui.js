@@ -1,5 +1,5 @@
 const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text||''});
-export function topicsView(root,status,account,records,signal){
+export function topicsView(root,status,account,records,signal,openMember){
   const form=el('form'),label=el('label','Scope '),projects=document.createElement('select'),go=el('button','Discover topics');
   const cards=el('div');cards.id='topic-cards';
   const choices=new Set(records.filter(r=>r.id.startsWith('project:')).map(r=>r.metadata.project||r.id.slice(8)));
@@ -7,6 +7,9 @@ export function topicsView(root,status,account,records,signal){
   projects.add(new Option('All sources',''));
   const selectedScope=()=>projects.value?{account,project:projects.value}:{account,allProjects:true};
   for(const p of [...choices].sort())projects.add(new Option(p,p));
+  const scopeKey=JSON.stringify(['topic-scope',databaseSelection,account]);
+  const previous=sessionStorage.getItem(scopeKey);
+  if(choices.has(previous))projects.value=previous;
   const threshold=document.createElement('input'),value=el('output'),setting=el('label','Similarity threshold ');
   Object.assign(threshold,{type:'range',min:'0',max:'1',step:'0.01',disabled:true});
   threshold.setAttribute('aria-label','Similarity threshold');
@@ -23,12 +26,13 @@ export function topicsView(root,status,account,records,signal){
     const epoch=++generation;cards.replaceChildren();go.disabled=threshold.disabled=true;value.textContent='';
     if(!projects.length)return;
     try{
-      const data=await request('topics',{...selectedScope(),action:'settings'});
+      const data=await request('topics',{...selectedScope(),action:'saved'});
       if(signal.aborted||epoch!==generation)return;
       display(data.threshold);go.disabled=threshold.disabled=false;status.textContent='Choose Discover topics or adjust the threshold.';
+      if(data.saved)await show(data);
     }catch(e){if(!signal.aborted&&epoch===generation){go.disabled=false;status.textContent=e.message}}
   }
-  projects.onchange=loadSetting;
+  projects.onchange=()=>{sessionStorage.setItem(scopeKey,projects.value);loadSetting()};
   async function request(op,body){
     const res=await fetch('/api/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
     const data=await res.json();if(!res.ok)throw Error(data.error||'Request failed ('+res.status+')');return data;
@@ -43,12 +47,13 @@ export function topicsView(root,status,account,records,signal){
       if(!signal.aborted&&epoch===generation){projects.disabled=false;await loadSetting();if(!signal.aborted)status.textContent=e.message}
     }
   };
-  form.onsubmit=async event=>{
-    event.preventDefault();const epoch=++generation,scope=selectedScope();
+  form.onsubmit=event=>{event.preventDefault();void show()};
+  async function show(saved){
+    const epoch=++generation,scope=selectedScope();
     const active=()=>!signal.aborted && epoch===generation;
     go.disabled=true;cards.replaceChildren();status.textContent='Comparing source evidence…';
     try{
-      const result=await request('topics',scope);if(!active())return;
+      const result=saved||await request('topics',scope);if(!active())return;
       display(result.threshold);threshold.disabled=false;
       const missing=[];
       for(const t of result.topics){
@@ -56,7 +61,9 @@ export function topicsView(root,status,account,records,signal){
         const count=new Set(t.members.map(m=>m.source)).size;
         const details=el('details');details.append(el('summary',count+' independent sources · '+t.members.length+' members'));
         for(const m of t.members){
-          const section=el('section');section.append(el('strong',m.label),el('small',[m.project,m.sourceLabel].filter(Boolean).join(' · ')));
+          const section=el('section'),member=el('button',m.label);
+          member.onclick=()=>openMember(m.id);
+          section.append(member,el('small',[m.project,m.sourceLabel].filter(Boolean).join(' · ')));
           for(const c of m.evidence){
             const q=el('blockquote',c.excerpt);section.append(q);
             if(c.chat){

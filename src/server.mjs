@@ -25,14 +25,16 @@ import { migrate } from "./migrate.mjs";
 import { graph, editLink } from "./knowledge.mjs";
 import {artifactFormat,extractArtifact} from './artifact-knowledge.mjs';
 import {acceptanceSnapshot} from './acceptance.mjs';
-import {topicRequest} from './topics.mjs';
+import {topicRequest,linkSavedTopics} from './topics.mjs';
 import {actions,maintenanceStep} from './maintenance.mjs';
 import {reviewRequest} from './maintenance-review.mjs';
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
-if (!DATABASE_URL || !ADMIN_TOKEN || !WORKERS)
-  throw Error("Configure DATABASE_URL, ADMIN_TOKEN and WORKERS");
-const devices = JSON.parse(WORKERS);
+if (!DATABASE_URL || !ADMIN_TOKEN || (!WORKERS && !config.workerGrants))
+  throw Error("Configure DATABASE_URL, ADMIN_TOKEN and worker grants");
+const legacyDevices=WORKERS?JSON.parse(WORKERS):{};
+const devices = config.workerGrants ? Object.fromEntries(Object.entries(config.workerGrants).map(([device,{tokenEnv,...grant}])=>
+  [device,{...grant,token:tokenEnv?process.env[tokenEnv]:legacyDevices[device]?.token}])) : legacyDevices;
 const tokens = [ADMIN_TOKEN, ...Object.values(devices).map((d) => d.token)];
 if (
   tokens.some((t) => typeof t !== "string" || t.length < 24) ||
@@ -382,7 +384,8 @@ http
         catch(e){if(e.code==='EEXIST')fail(409);throw e;}
         return send(202,{phase:'Queued'});
       }
-      if(path==='/api/inspect' && admin)return send(200,await acceptanceSnapshot(pool,b.account,query,b.view==='graph'));
+      if(path==='/api/inspect' && admin)return send(200,await linkSavedTopics(controlPool,
+        await acceptanceSnapshot(pool,b.account,query,b.view==='graph'),b.account,bank,bankStarted));
       if(path==='/api/topics'){
         if(!admin)fail(403);
         return send(200,await topicRequest(pool,controlPool,b,{policy:query,config:llmConfig,bank,started:bankStarted,

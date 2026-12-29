@@ -259,6 +259,12 @@
     setInterval(()=>refreshGpu(),3000);
     let requestNumber=0;
     document.querySelector("#close-reader").onclick=()=>reader.close();
+    reader.addEventListener('close',()=>{
+      if(new URLSearchParams(location.hash.slice(1)).has('chat')){
+        const tab=document.querySelector('#review-tabs [aria-pressed="true"]')?.dataset.view||'explore';
+        history.replaceState(null,'','#'+tab);
+      }
+    });
     reader.onclose=()=>{requestNumber++; messages.replaceChildren();};
     function originalFileRef(r){
       return r.id.startsWith('file:')?{fileKey:r.metadata.key}:
@@ -364,7 +370,11 @@
           if(values.includes(preferred))select.value=preferred;
         }
         const inspectorAccount=document.querySelector("#inspector-account");
-        options(inspectorAccount,accounts,inspectorAccount.value);
+        const oldAccount=inspectorAccount.value,accountKey='inspector-account:'+databaseSelection;
+        options(inspectorAccount,accounts,oldAccount||sessionStorage.getItem(accountKey));
+        inspectorAccount.oninput=()=>sessionStorage.setItem(accountKey,inspectorAccount.value);
+        if(oldAccount!==inspectorAccount.value && document.querySelector('#inspector-panel').open)
+          inspectorAccount.dispatchEvent(new Event('change'));
         options(knowledgeAccount,accounts,knowledgeAccount.value);
         for(const f of document.querySelectorAll('#evidence-search,#analysis-review form')){
           const a=f.elements.account,p=f.elements.project;

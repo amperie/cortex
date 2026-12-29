@@ -3,7 +3,8 @@ import {graphHierarchy,knowledgeHierarchy} from './graph-hierarchy.mjs';
 import {topicsView} from './topics-ui.js';
 const el=id=>document.getElementById("inspector-"+id);
 const make=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
-let data={records:[],links:[]}, mode='records',selected;
+const modeKey='inspector-mode:'+databaseSelection;
+let data={records:[],links:[]}, mode=sessionStorage.getItem(modeKey)||'records',selected;
 function button(label,click){const b=make('button',label);b.className='item';b.onclick=click;return b}
 function inspect(r){
  selected=r.id;const d=el('details');d.replaceChildren(make('h2',r.label),make('p',r.location),make('pre',JSON.stringify({id:r.id,...r.metadata,citations:undefined},null,2)));
@@ -126,11 +127,14 @@ async function refresh(){const generation=++sequence,account=el('account').value
  try{const snapshot=await api('inspect',{account,view:mode==='topics'?'graph':mode});if(generation!==sequence)return;data=snapshot;
  if(mode==='topics'){
    topicsController=new AbortController();for(const id of ['records','graph'])el(id).setAttribute('aria-pressed','false');
-   return topicsView(el('plot'),el('status'),account,data.records,topicsController.signal);
+   return topicsView(el('plot'),el('status'),account,data.records,topicsController.signal,id=>{
+     selected=id;el('records').click();
+   });
  }
  if(mode==='graph'){setupLevels();el('level-control').hidden=false}render();const current=data.records.find(r=>r.id===selected);if(current)inspect(current);else el('details').textContent='Select a record to inspect its storage and relationships.'}catch(e){if(generation!==sequence)return;el('status').textContent='Refresh failed · '+e.message}}
-for(const id of ['records','graph','topics'])el(id).onclick=()=>{if(mode!==id){mode=id;focus='';neighborPage=0;refresh()}};
+for(const id of ['records','graph','topics'])el(id).onclick=()=>{if(mode!==id){mode=id;sessionStorage.setItem(modeKey,id);focus='';neighborPage=0;refresh()}};
 el('filter').oninput=render;el('refresh').onclick=refresh;el('account').onchange=refresh;el('panel').ontoggle=()=>{if(el('panel').open)refresh()};
+if(el('panel').open && el('account').value)void refresh();
 
 const status=document.querySelector('#replay-status');
 async function checkReplay(){try{const r=await api('replay-status');status.textContent=[r.phase,r.release,r.detail].filter(Boolean).join(' · ')}catch(e){status.textContent=e.message}}

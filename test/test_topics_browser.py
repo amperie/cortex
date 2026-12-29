@@ -93,6 +93,22 @@ class TopicsBrowser(unittest.TestCase):
                         card.get_by_text("Sensor drift measurements",exact=True).wait_for()
                         self.assertEqual(card.count(),1)
                         self.assertIn("Both records",card.locator("p").first.inner_text())
+                        proc.terminate();proc.wait(timeout=10)
+                        proc=subprocess.Popen(["node","src/server.mjs"],cwd=ROOT,env=env)
+                        for _ in range(100):
+                            try:
+                                if page.request.get(origin).ok:break
+                            except Exception:pass
+                            time.sleep(.1)
+                        page.reload()
+                        card.get_by_text("Sensor drift measurements",exact=True).wait_for()
+                        self.assertEqual(fake.calls,1)
+                        graph=page.evaluate("""async()=>await (await fetch('/api/inspect',{method:'POST',
+                          headers:{'Content-Type':'application/json'},body:JSON.stringify({account:'demo',view:'graph'})})).json()""")
+                        topic=next(r for r in graph['records'] if r['location']=='topic_discoveries')
+                        linked=[e['object'] for e in graph['links'] if e['subject']==topic['id']]
+                        self.assertEqual(len(linked),2)
+                        self.assertTrue(any(i.startswith('knowledge:') for i in linked))
                         threshold=page.get_by_role("slider",name="Similarity threshold")
                         def adjust(n):
                             threshold.evaluate("(s,n)=>{s.value=n;s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'))}",n)
@@ -120,6 +136,19 @@ class TopicsBrowser(unittest.TestCase):
                         page.get_by_role("button",name="Discover topics").click()
                         page.locator("#inspector-status").get_by_text("0 topics",exact=False).wait_for()
                         self.assertEqual(card.count(),0)
+                        db.execute("""INSERT INTO documents(account,id,title,kind,pages) VALUES
+                          ('demo','lab-report','Validation report','website','["Independent measurements confirmed consistent calibration effects across the sample set."]'),
+                          ('demo','drift-note','Calibration notebook','website',%s::jsonb)""",
+                          (json.dumps(["Repeated calibration confirmed sensor drift across the held-out validation readings."]),))
+                        page.get_by_role("button",name="Discover topics").click()
+                        card.get_by_text("Sensor drift measurements",exact=True).wait_for()
+                        page.reload()
+                        card.get_by_text("Sensor drift measurements",exact=True).wait_for()
+                        card.get_by_text("2 independent sources",exact=False).click()
+                        card.get_by_role("button",name="Calibration notebook").click()
+                        page.locator("#inspector-details h2").get_by_text("Calibration notebook").wait_for()
+                        page.locator("#inspector-details button").filter(has_text="has topic member").click()
+                        self.assertIn("Calibration notebook",page.locator("#inspector-details").inner_text())
                         browser.close()
             finally:
                 if proc:proc.terminate();proc.wait(timeout=10)

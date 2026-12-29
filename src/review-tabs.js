@@ -34,8 +34,11 @@ function showReview(view){
   if(view==='explore')inspector.open=true;
   if(view==='admin')loadFolders();
 }
-for(const button of document.querySelectorAll('#review-tabs button'))button.onclick=()=>showReview(button.dataset.view);
-showReview(['#admin','#maintenance','#explore'].includes(location.hash)?location.hash.slice(1):'overview');
+for(const button of document.querySelectorAll('#review-tabs button'))button.onclick=()=>{
+  history.replaceState(null,'','#'+button.dataset.view);showReview(button.dataset.view);
+};
+showReview(['#admin','#maintenance','#explore','#compare'].includes(location.hash)?location.hash.slice(1):
+  new URLSearchParams(location.hash.slice(1)).has('chat')?'explore':'overview');
 reviewForm.onsubmit=async event=>{
   event.preventDefault();
   const {before,after,term,workspace}=Object.fromEntries(new FormData(reviewForm));
