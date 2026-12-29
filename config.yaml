@@ -228,6 +228,9 @@ deployment:
     connector: imports/connector.env
     provision: provision.env
   runtime:
+    routes:
+      local:
+        model: microsoft/Phi-4-mini-instruct
     settings:
       HOST: 0.0.0.0
       PORT: 8841

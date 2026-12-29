@@ -3,6 +3,7 @@ import {defaultThreshold,documentItems,groupItems,hash,unit} from './topic-clust
 import {applyEdits,curate,readEdits} from './topic-edits.mjs';
 import {embedQuery} from './passage-search.mjs';
 import {importGateway} from './selective-import.mjs';
+import {gpuStatus} from './gpu-control.mjs';
 import {log} from './logging.mjs';
 
 const vectors=new Map();
@@ -157,6 +158,7 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
   };
   const gateway=importGateway(pool,config,allowed,project===null?{}:profile||{},control,true,30000);
   const result=await gateway({workspace:account,id:'topic:'+b.id,task:'chat_summary',sourceVersion:b.id,
+    provider:project!==null && profile?.cloudDestinations?.includes('openai') ? undefined : 'local',
     prompt:brief+'\n'+JSON.stringify(representatives(topic.members)),accept:v=>!!copy(v),
     commit:async(db,v)=>{
       if(!await allowed())throw error(409,'Topic evidence changed.');
@@ -164,7 +166,12 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
       await db.query('INSERT INTO topic_descriptions VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[b.id,name,summary]);
     }});
   const row=(await control.query('SELECT name,summary FROM topic_descriptions WHERE topic_key=$1',[b.id])).rows[0];
-  if(!row)throw error(503,'Topic description unavailable: '+(result.reason||'gateway busy'));
+  if(!row){
+    const reason=result.reason==='local unavailable'
+      ? 'Local model: '+((await gpuStatus(control,config)).status||'not enabled')
+      : result.reason||'gateway busy';
+    throw error(503,'Topic description unavailable: '+reason);
+  }
   return {...row,...(topic.custom&&{name:topic.custom})};
 }
 
