@@ -1,4 +1,4 @@
-"""Native Linux controller for one dedicated Cortex model on one NVIDIA GPU."""
+"""Native Linux controller for one dedicated Cortex model on a leased GPU allocation."""
 import contextlib
 import fcntl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -48,9 +48,13 @@ model_env = {k:os.environ[k] for k in ("PATH","HOME","LD_LIBRARY_PATH","CORTEX_O
 for key,var in (("ollamaBinary","CORTEX_OLLAMA_BIN"),("ollamaCache","OLLAMA_MODELS"),("huggingFaceCache","HF_HOME")):
     if key in runtime:
         model_env[var]=os.path.expanduser(runtime[key])
-busy = ModelQueue(int(runtime.get("queueSize", 32)), runtime.get("maxBatchRequests", 1) if engine=="transformers" else 1)
+mode = runtime.get("gpuMode", "replicated")
+if mode not in ("sharded", "replicated"):
+    raise ValueError("Invalid gpuMode")
+placements = [[gpu_id] for gpu_id in devices] if mode == "replicated" else [devices]
+busy = ModelQueue(int(runtime.get("queueSize", 32)), runtime.get("maxBatchRequests", 1) if engine=="transformers" else 1, len(placements))
 stopping = threading.Event()
-child = None
+workers = []
 holder = None
 locks = contextlib.ExitStack()
 
@@ -110,10 +114,11 @@ class Inference(BaseHTTPRequestHandler):
                 return not select.select([self.connection],[],[],0)[0] or bool(self.connection.recv(1,socket.MSG_PEEK))
             except OSError:
                 return False
-        def dispatch(bodies):
-            worker = child
-            if not worker or holder != lease:
+        def dispatch(lane, bodies):
+            available = tuple(workers)
+            if holder != lease or lane >= len(available):
                 raise PermissionError("Lease withdrawn")
+            worker = available[lane]
             with psycopg.connect(dsn) as check:
                 if not check.execute("SELECT 1 FROM llm_gpu_leases WHERE gpu_uuid=%s AND holder=%s AND expires_at>now()", (gpu,lease)).fetchone():
                     raise PermissionError("Lease withdrawn")
@@ -128,7 +133,7 @@ class Inference(BaseHTTPRequestHandler):
         task = self.headers.get("x-cortex-task")
         key = (lease,body["max_tokens"]) if task=="import_relevance" else None
         try:
-            response = busy.run(body,key,eligible,timeout,dispatch)
+            response = busy.run_on_lane(body,key,eligible,timeout,dispatch)
             if "error" in response:
                 return self.send_error(413 if response.get("status")==413 else 503)
             self.send_response(200)
@@ -145,18 +150,21 @@ class Inference(BaseHTTPRequestHandler):
 def stop_model():
     global holder
     holder = None
-    if child and child.poll() is None:
-        os.killpg(child.pid,signal.SIGTERM)
-        try:
-            child.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            os.killpg(child.pid,signal.SIGKILL)
-            child.wait(timeout=5)
+    for worker in workers:
+        if worker.poll() is None:
+            try:
+                os.killpg(worker.pid,signal.SIGTERM)
+                worker.wait(timeout=5)
+            except ProcessLookupError:
+                pass
+            except subprocess.TimeoutExpired:
+                os.killpg(worker.pid,signal.SIGKILL)
+                worker.wait(timeout=5)
 
 
 def serve():
-    global child, holder
-    ready = False
+    global holder
+    ready_workers = set()
     last_state = None
     started_generation = drain_start = failed_generation = None
     load_started = 0
@@ -173,32 +181,32 @@ def serve():
                 processes = telemetry()
                 if previous_pid not in processes:
                     previous_pid = None
-                if child:
-                    owned_pids.update(pid for pid in processes if belongs(pid,child.pid))
-                owned = sum(processes.get(pid,0) for pid in owned_pids) if child else 0
+                if workers:
+                    owned_pids.update(pid for pid in processes if any(belongs(pid,w.pid) for w in workers))
+                owned = sum(processes.get(pid,0) for pid in owned_pids) if workers else 0
                 status = "Released by Cortex"
-                load_expired = child and not ready and time.monotonic()-load_started > runtime.get("loadTimeoutSeconds",600)
+                load_expired = workers and len(ready_workers) < len(workers) and time.monotonic()-load_started > runtime.get("loadTimeoutSeconds",600)
                 if previous_pid:
                     status = "Waiting for previous worker to release GPU"
                     owned = processes[previous_pid]
-                elif child and (not enabled or generation != started_generation or child.poll() is not None or load_expired):
+                elif workers and (not enabled or generation != started_generation or any(w.poll() is not None for w in workers) or load_expired):
                     holder = None
                     drain_start = drain_start or time.monotonic()
                     if busy.locked() and time.monotonic()-drain_start < grace:
                         status = "Draining"
                     else:
                         status = "Releasing"
-                        if (child.poll() is not None or load_expired) and generation == started_generation and enabled:
+                        if (any(w.poll() is not None for w in workers) or load_expired) and generation == started_generation and enabled:
                             failed_generation = generation
                         stop_model()
                         if not owned_pids.intersection(telemetry()):
-                            child = None
-                            ready = False
+                            workers.clear()
+                            ready_workers.clear()
                             locks.close()
                             drain_start = None
                 elif enabled and failed_generation == generation:
                     status = "Model failed; switch Off then On to retry"
-                elif enabled and not child:
+                elif enabled and not workers:
                     status = "Waiting for experiment"
                     if not processes:
                         try:
@@ -209,22 +217,26 @@ def serve():
                                 args = (["ollama-model.py",repository,quant,str(next(r["context"] for r in config["routes"].values() if r["provider"]=="local"))]
                                         if engine=="ollama" else ["gpu-model.py",repository,str(os.getpid()),revision,quant])
                                 owned_pids=set()
-                                child = subprocess.Popen([model_python,str(Path(__file__).with_name(args[0])),*args[1:]],
-                                    stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,start_new_session=True,
-                                    env={**model_env,"CUDA_VISIBLE_DEVICES":",".join(devices),"CORTEX_VRAM_RESERVE_MIB":str(reserve_mib)},
-                                    bufsize=1)
+                                for assigned in placements:
+                                    worker = subprocess.Popen([model_python,str(Path(__file__).with_name(args[0])),*args[1:]],
+                                        stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,start_new_session=True,
+                                        env={**model_env,"CUDA_VISIBLE_DEVICES":",".join(assigned),"CORTEX_VRAM_RESERVE_MIB":str(reserve_mib)},
+                                        bufsize=1)
+                                    workers.append(worker)
                                 started_generation = generation
                                 load_started = time.monotonic()
                                 status = "Loading"
                         except BlockingIOError:
                             pass
                         finally:
-                            if not child:
+                            if not workers:
                                 locks.close()
                 elif enabled:
-                    if not ready and select.select([child.stdout],[],[],0)[0]:
-                        ready = json.loads(child.stdout.readline() or "{}").get("ready") is True
-                    status = "Ready" if ready and owned else "Loading"
+                    for w in workers:
+                        if w.pid not in ready_workers and select.select([w.stdout],[],[],0)[0]:
+                            if json.loads(w.stdout.readline() or "{}").get("ready") is True:
+                                ready_workers.add(w.pid)
+                    status = "Ready" if len(ready_workers)==len(workers) and owned else "Loading"
                 with db.transaction():
                     current = db.execute("SELECT generation FROM llm_gpu_control WHERE gpu_uuid=%s FOR UPDATE",(gpu,)).fetchone()[0]
                     if current == generation:
@@ -241,7 +253,7 @@ def serve():
                            status=excluded.status,model=excluded.model,revision=excluded.revision,owned_mib=excluded.owned_mib,
                            other_mib=excluded.other_mib,active=excluded.active,worker_pid=excluded.worker_pid,seen=now()""",
                            (gpu,generation,status,model,quant if engine=="ollama" else revision,owned,sum(processes.values())-owned,int(busy.locked()),
-                            child.pid if child else previous_pid))
+                            workers[0].pid if workers else previous_pid))
                 if current == generation and last_state != (generation, status):
                     write = log.error if status.startswith("Model failed") else log.info
                     write("gpu.state", extra={"fields": {"generation": generation, "status": status}})

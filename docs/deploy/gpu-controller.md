@@ -1,5 +1,10 @@
 # Native Z440 GPU control
 
+On the Z440, the last collusion-answer GPU retest was blocked in the NVIDIA driver. NVIDIA workers and telemetry were waiting in kernel locks on driver 580.196.07 and kernel 6.8.0-155. The original trigger is unknown. A CPU answer verified the application path only. After an operator maintenance window, verify GPU telemetry, run the question on the local GPU, check the route and citations, and confirm ingestion is still stopped.
+
+
+To serve independent requests on two GPUs, set `localRuntime.gpuMode: replicated` and list both GPU UUIDs under `localRuntime.gpus`, primary first. Each GPU must fit the full configured model and its generation workspace. The controller reserves both cards together and publishes one lease after both copies finish loading. Each free replica takes work from the shared FIFO. The batch limit applies separately to each replica. Switching local inference off drains the allocation and releases both cards. Replication is the default. Set `gpuMode: sharded` to launch one worker across the listed devices.
+
 The host reads `/home/pablo/cortex/config.yaml`. The API container mounts the same file at `/etc/cortex/config.yaml`. Set `CORTEX_CONFIG` to select it for native processes. The API and controller read it at startup. `gpu` selects the primary card. `localRuntime` sets placement, engine, quantization, reservation directories, port and queue limits.
 
 Set `localRuntime.maxBatchRequests` to 2 to batch queued Transformers ingestion classifications, or 1 for serial inference. An idle GPU starts its first request immediately. When the GPU frees up, consecutive ingestion requests with the same lease and output budget can share a forward pass. Each has its own prompt, attention mask, result and database commit. Interactive requests keep their FIFO position and run individually. Ollama uses a single request per generation. Cloud fallback retains the task's configured concurrency limit.

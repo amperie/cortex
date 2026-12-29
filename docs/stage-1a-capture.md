@@ -1,5 +1,8 @@
 # Stage 1A capture qualification
 
+The qualification results below describe particular feeds and fixtures. The later production comparison corpus includes 51 real Codex chats across four projects. Claude Desktop installation alone does not establish readable transcripts. Track export-reader fixture coverage and actual enrolled conversations separately when reporting feed coverage. See the [real replay baseline](acceptance-testing.md).
+
+
 On December 27, 2026, a Windows worker delivered visible turns from an installed Codex desktop thread to an isolated native Cortex API and PostgreSQL 16 archive on the Z440 over SSH. Both the worker and the API ran directly under Node. Production selection rules were untouched.
 
 | Feed | Historical backfill | New or resumed turns |

@@ -1,5 +1,8 @@
 # Z440 LLM gateway deployment plan
 
+The deployed configuration file is selected by `CORTEX_CONFIG`. Inspect the task profile, permitted destinations, local inference setting and remote inference setting when diagnosing routing. A busy local GPU can queue and retry a classifier request. Invalid classification output gets a local repair attempt before an eligible remote route. Result-set synthesis reports the route used and the strength of the selected evidence separately.
+
+
 Status: proposed. The existing importer uses rules and cited excerpts. This plan introduces generation for import analysis and queries in stages. Cortex owns routing and durable job state in its PostgreSQL database. Hindsight retains its separate database. Mac and Windows collectors send eligible source data to Cortex and hold no inference credentials.
 
 ## Operator controls

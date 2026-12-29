@@ -84,8 +84,10 @@ export async function explainSelection(pool,config,job,result,localEndpoint,cont
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended(jsonb_build_array($1::text,$2::text)::text,0))',scope);
     if(!await available(client))throw Error('Source access changed');
     const context={historyTurns:builder.historyTurns,evidenceRecords:processed,batches:response.leafBatches,reductionLevels:response.reductions};
+    const lead={insufficient:'The selected evidence is insufficient to answer this question.',partial:'The selected evidence answers only part of this question.'}[response.assessment];
+    const answer=[lead,...response.claims.map(c=>c.text)].filter(Boolean).join('\n\n');
     await client.query("UPDATE evidence_questions SET result=result || $2::jsonb,finished=now() WHERE id=$1 AND state='synthesizing'",
-      [job.id,{claims:response.claims,context}]);
+      [job.id,{answer,claims:response.claims,assessment:response.assessment,context}]);
     await client.query('COMMIT');
   }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
   return {status:response.status,route:response.route};

@@ -66,6 +66,19 @@ async function migrateMaintenanceBank(target,name,started){
   migratedMaintenanceBanks.set(name,started);
 }
 const manualRuns=new Map();
+const maintenanceKey=s=>JSON.stringify([s.database,s.account,s.project]);
+async function availableMaintenanceScopes(target,database){
+  const {rows}=await target.query(`SELECT DISTINCT c.account,c.project FROM chats c LEFT JOIN projects p USING(account,project)
+    WHERE NOT c.erased AND coalesce(c.choice,'')<>'skip' AND coalesce(p.choice,'')<>'skip'
+      AND (c.imported IS NOT NULL OR c.choice='include' OR p.choice='include')
+    UNION SELECT account,coalesce(folder_source->>'project','Unassigned') FROM documents
+    UNION SELECT account,project FROM source_import_settings
+    ORDER BY 1,2`);
+  const scopes=new Map();
+  for(const scope of [...rows.map(r=>({...r,database})),...maintenanceScopes.filter(s=>s.database===database)])
+    scopes.set(maintenanceKey(scope),scope);
+  return [...scopes.values()];
+}
 async function runMaintenance(scope,manual=false){
     const {rows:[bank]}=await pool.query("SELECT started::text FROM ingest_runs WHERE name=$1 AND status='ready'",[scope.database]);
     if(!bank)throw Error('Maintenance ingest unavailable');
@@ -81,7 +94,7 @@ async function runMaintenance(scope,manual=false){
 }
 async function scheduleMaintenance(){
   for(const scope of maintenanceScopes){
-    try{if(scope.database && manualRuns.get(scope)!=='running')await runMaintenance(scope);}
+    try{if(scope.database && manualRuns.get(maintenanceKey(scope))!=='running')await runMaintenance(scope);}
     catch{log.warn('maintenance.retry_pending');}
   }
   setTimeout(scheduleMaintenance,60000).unref();
@@ -236,7 +249,7 @@ http
         if(!writer && !conversation && !maintenance && !canBrowse(req.method,route))fail(403);
         if(writer && !admin)device=['ingest-worker',{accounts:[run.account]}];
         const opts={connectionString:databaseUrl(DATABASE_URL,selected),max:4};
-        if(!writer && !conversation && !(maintenance && maintenanceScopes.some(s=>s.database===selected)))opts.options='-c default_transaction_read_only=on';
+        if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
         pool=scopedPool=new pg.Pool(opts);
         bank=selected;bankStarted=run.started;profiles=runProfiles;
       }
@@ -364,22 +377,24 @@ http
       if(path==='/api/maintenance'){
         if(!admin)fail(403);
         if(!bank)fail(403);
-        const scopes=maintenanceScopes.filter(s=>s.database===bank);
+        await migrateMaintenanceBank(pool,bank,bankStarted);
+        const scopes=await availableMaintenanceScopes(pool,bank);
         if(b?.scopes===true)return send(200,{scopes:scopes.map(({account,project})=>({account,project})),actions:Object.keys(actions)});
         const scope=scopes.find(s=>s.account===b?.account && s.project===b?.project);
         if(!scope)fail(403);
         if(b.run===true){
-          if(manualRuns.get(scope)!=='running'){
-            manualRuns.set(scope,'running');
-            void runMaintenance(scope,true).then(()=>manualRuns.delete(scope)).catch(()=>{
-              manualRuns.set(scope,'failed');log.warn('maintenance.manual_failed');
+          if(!llmConfig)return send(503,{error:'Configure maintenance inference to run a sweep.'});
+          if(manualRuns.get(maintenanceKey(scope))!=='running'){
+            manualRuns.set(maintenanceKey(scope),'running');
+            void runMaintenance(scope,true).then(()=>manualRuns.delete(maintenanceKey(scope))).catch(()=>{
+              manualRuns.set(maintenanceKey(scope),'failed');log.warn('maintenance.manual_failed');
             });
           }
           return send(202,{manual:'running'});
         }
-        if(b.runStatus===true)return send(200,{manual:manualRuns.get(scope)||'idle'});
-        if(bank)await migrateMaintenanceBank(pool,bank,bankStarted);
-        return send(200,{...await reviewRequest(pool,scope,b,llmConfig),manual:manualRuns.get(scope)||'idle'});
+        if(b.runStatus===true)return send(200,{manual:manualRuns.get(maintenanceKey(scope))||'idle'});
+
+        return send(200,{...await reviewRequest(pool,scope,b,llmConfig),manual:manualRuns.get(maintenanceKey(scope))||'idle'});
       }
       if (!b || !str(b.account)) fail(400);
       if(path==='/api/delete-ingest' && req.method==='POST' && admin)return send(200,await deleteIngest(controlPool,DATABASE_URL,b));

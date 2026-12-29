@@ -12,6 +12,25 @@ from vram_estimate import workspace_bytes
 
 
 class ModelQueueTest(unittest.TestCase):
+    def test_two_replicas_dispatch_independently(self):
+        queue = ModelQueue(4, lanes=2)
+        started, release = Event(), Event()
+        def dispatch(lane, rows):
+            if rows == ["slow"]:
+                started.set()
+                self.assertTrue(release.wait(3))
+            return [(lane, row) for row in rows]
+        with ThreadPoolExecutor(2) as pool:
+            slow = pool.submit(queue.run_on_lane, "slow", None, lambda: True, 2, dispatch)
+            self.assertTrue(started.wait(1))
+            try:
+                fast = queue.run_on_lane("fast", None, lambda: True, 1, dispatch)
+                self.assertTrue(queue.locked())
+            finally:
+                release.set()
+            self.assertNotEqual(fast[0], slow.result()[0])
+        self.assertFalse(queue.locked())
+
     def test_only_ready_compatible_neighbors_batch(self):
         queue=ModelQueue(8,2)
         entered,finish=Event(),Event()

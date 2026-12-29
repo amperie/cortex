@@ -261,7 +261,7 @@ export async function investigateNext(pool,explain) {
         [job.account,job.project,job.filters.passages]);
       const count=rows[0]?.total??0;
       result={groups:[{source:'passages',count}],summaries:[],citations:rows.map(({passage,record,part})=>({passage,record,part})),
-        coverage:count+' selected passages',answer:count+' selected passages. '+rows.slice(0,3).map(r=>r.excerpt.slice(0,220)).join(' '),
+        coverage:count+' selected passages',excerpts:rows.slice(0,3).map(r=>({passage:r.passage,text:r.excerpt.slice(0,220)})),
         status:'extractive',gap:'Quoted source previews; model synthesis requires an enabled route.'};
     }else result=await structuredAnswer(db,job);
     const synthesize=explain && (!job.filters.passages || result.groups[0].count===job.filters.passages.length);

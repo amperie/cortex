@@ -7,9 +7,11 @@ const positive = n => Number.isSafeInteger(n) && n > 0;
 // One in flight and enough waiters to form a full local batch. Keep pool
 // connections available for lease checks and transactional evidence commits.
 export function ingestWindow(config,pool){
-  const cap=config.localRuntime?.maxBatchRequests??1;
-  return cap>1 && config.localRuntime?.engine!=='ollama'
-    ? Math.max(1,Math.min(cap+1,Math.floor((pool.options?.max??10)/2))) : 1;
+  const rt=config.localRuntime;
+  const cap=rt?.engine==="ollama"?1:(rt?.maxBatchRequests??1);
+  const lanes=(rt?.gpuMode??"replicated")==="replicated"?(rt?.gpus?.length??1):1;
+  const width=lanes*(cap+(cap>1?1:0));
+  return Math.max(1,Math.min(width,Math.floor((pool.options?.max??10)/2)));
 }
 const list = xs => Array.isArray(xs) && xs.length > 0 && xs.every(x => typeof x === "string" && x.length > 0) && new Set(xs).size === xs.length;
 function check(condition, message) { if (!condition) throw Error(message); }
@@ -22,6 +24,7 @@ export function validate(config) {
     const local=Object.values(config.routes).find(r=>r.provider==="local");
     const repo=rt.repository??local?.model;
     check(typeof repo==="string" && /^[\w.-]+\/[\w.-]+$/.test(repo) && !repo.split("/").some(s=>s==="."||s===".."),"Expected Hugging Face repository ID");
+    check(["sharded","replicated"].includes(rt.gpuMode??"replicated"),"Invalid GPU mode");
     const devices=rt.gpus??[config.gpu];
     check(list(devices) && devices[0]===config.gpu && devices.every(g=>/^GPU-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(g)),"Invalid local GPU placement");
     check(rt.quantization===undefined || (typeof rt.quantization==="string" && (rt.engine==="transformers"?["auto","fp16","int8","int4"].includes(rt.quantization):/^[A-Za-z0-9_]+$/.test(rt.quantization))),"Invalid local quantization");

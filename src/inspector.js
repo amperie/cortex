@@ -1,5 +1,5 @@
 
-import {graphHierarchy,knowledgeHierarchy} from './graph-hierarchy.mjs';
+import {graphHierarchy,knowledgeHierarchy,graphSlice} from './graph-hierarchy.mjs';
 import {topicsView} from './topics-ui.js';
 const el=id=>document.getElementById("inspector-"+id);
 const make=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
@@ -19,7 +19,7 @@ function inspect(r){
    for(const proof of e.evidence||[])d.append(make('pre',JSON.stringify(proof,null,2)))}
  }
 }
-let focus='',neighborPage=0;
+let focus='';
 let hierarchy,branch=[],hierarchyPage=0;
 const level=el('level');
 function setupLevels(reset=false){
@@ -61,6 +61,7 @@ function drawHierarchy(root,term){
    if(count && !branch.includes(r.id))li.append(' ',button('Show '+unit+' ('+count+')',()=>navigate([...branch,r.id])));
    list.append(li);
  }
+ drawGraph(rows.slice(start,start+size),root,true);
  root.append(list);
  if(rows.length>size){
    const prev=button('Previous',()=>{hierarchyPage--;render()}),next=button('Next',()=>{hierarchyPage++;render()});
@@ -68,42 +69,36 @@ function drawHierarchy(root,term){
    root.append(prev,make('small',(start+1)+'–'+Math.min(start+size,rows.length)+' of '+rows.length),next);
  }
 }
-level.onchange=()=>{branch=[];hierarchyPage=0;focus='';neighborPage=0;el('details').replaceChildren();render()};
+level.onchange=()=>{branch=[];hierarchyPage=0;focus='';el('details').replaceChildren();render()};
 el('hierarchy').onchange=()=>{setupLevels(true);el('filter').value='';el('details').replaceChildren();render()};
-function drawGraph(rows,root){
- const large=data.records.length>60;
- let edges=data.links;
- if(large){
-   const center=rows.find(r=>r.id===focus)||rows.find(r=>r.id.startsWith('project:'))||rows[0];
-   if(center.id!==focus){focus=center.id;neighborPage=0}
-   const move=r=>{focus=r.id;neighborPage=0;el('filter').value='';render();inspect(r)};
-   const picker=document.createElement('select');picker.setAttribute('aria-label','Focus graph on a record');
+function drawGraph(rows,root,levelView=false){
+ const edges=hierarchy.links||data.links;
+ const graph=graphSlice(rows,edges,hierarchy.nodes,levelView || rows.length<hierarchy.nodes.size);
+ let picker;
+ if(!levelView){
+   picker=document.createElement('select');picker.setAttribute('aria-label','Focus graph on a record');
    for(const r of rows)picker.add(new Option(r.label,r.id));
-   picker.value=focus;picker.onchange=()=>move(rows.find(r=>r.id===picker.value));
-   const touching=edges.filter(e=>e.subject===focus||e.object===focus);
-   const ids=new Set(touching.map(e=>e.subject===focus?e.object:e.subject));
-   const neighbors=data.records.filter(r=>ids.has(r.id));
-   const size=24;
-   neighborPage=Math.min(neighborPage,Math.max(0,Math.ceil(neighbors.length/size)-1));
-   const start=neighborPage*size;
-   root.append(make('label','Focus '));root.lastChild.append(picker);
-   if(neighbors.length>size){
-     const prev=button('Previous neighbors',()=>{neighborPage--;render()}),next=button('Next neighbors',()=>{neighborPage++;render()});
-     prev.disabled=!neighborPage;next.disabled=start+size>=neighbors.length;
-     root.append(prev,next,make('small',(start+1)+'–'+Math.min(start+size,neighbors.length)+' of '+neighbors.length+' neighbors'));
-   }
-   rows=[center,...neighbors.slice(start,start+size)];edges=touching;
+   picker.value=rows.some(r=>r.id===focus)?focus:rows[0].id;
+   const label=make('label','Focus ');label.append(picker);root.append(label);
+   picker.onchange=()=>{const r=hierarchy.nodes.get(picker.value);focus=r.id;inspect(r);elements.get(r.id)?.focus()};
  }
+ const elements=new Map();
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  const shape=(tag,attrs,parent=svg)=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent.append(n);return n};
  const positions=new Map(),groups=new Map();
- for(const r of rows){const key=r.location; if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)}
+ for(const r of graph.rows){const key=hierarchy.depth.get(r.id)??Infinity; if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)}
  const height=60+Math.max(1,...Array.from(groups.values(),g=>g.length))*46;
  svg.setAttribute('width',Math.max(1,groups.size)*210);svg.setAttribute('height',height);
- let col=0;for(const [group,members] of groups){const x=20+col++*210;shape('text',{x,y:22}).textContent=group.split(' / ')[0];members.forEach((r,i)=>positions.set(r.id,[x,54+i*46]))}
- for(const e of edges){const a=positions.get(e.subject),b=positions.get(e.object);if(a&&b)shape('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1]})}
- for(const r of rows){const [x,y]=positions.get(r.id),g=shape('g',{tabindex:0,role:'button','aria-label':r.label});shape('circle',{cx:x,cy:y,r:7},g);shape('text',{x:x+10,y:y-8},g).textContent=r.label.slice(0,25);g.onclick=()=>{if(large && focus!==r.id){focus=r.id;neighborPage=0;el('filter').value='';render()}inspect(r)};g.onkeydown=e=>{if(e.key==='Enter')g.onclick()}}
- root.append(svg)
+ let col=0;for(const [group,members] of [...groups].sort(([a],[b])=>a-b)){const x=20+col++*210;shape('text',{x,y:22}).textContent=Number.isFinite(group)?'Level '+(group+1):'Outside hierarchy';members.forEach((r,i)=>positions.set(r.id,[x,54+i*46]))}
+ for(const e of graph.links){const a=positions.get(e.subject),b=positions.get(e.object);const line=shape('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1]});shape('title',{},line).textContent=e.predicate}
+ for(const r of graph.rows){
+   const [x,y]=positions.get(r.id),g=shape('g',{tabindex:0,role:'button','aria-label':r.label});
+   shape('circle',{cx:x,cy:y,r:7},g);shape('text',{x:x+10,y:y-8},g).textContent=r.label.slice(0,25);
+   elements.set(r.id,g);shape('title',{},g).textContent=r.label;
+   g.onclick=()=>{focus=r.id;if(picker)picker.value=r.id;inspect(r)};
+   g.onkeydown=e=>{if(e.key==='Enter')g.onclick()};
+ }
+ const viewport=make('div','');viewport.style.cssText='overflow:auto;max-width:100%;max-height:65vh';viewport.append(svg);root.append(viewport)
 }
 function render(){
  const term=el('filter').value.toLowerCase();
@@ -132,7 +127,7 @@ async function refresh(){const generation=++sequence,account=el('account').value
    });
  }
  if(mode==='graph'){setupLevels();el('level-control').hidden=false}render();const current=data.records.find(r=>r.id===selected);if(current)inspect(current);else el('details').textContent='Select a record to inspect its storage and relationships.'}catch(e){if(generation!==sequence)return;el('status').textContent='Refresh failed · '+e.message}}
-for(const id of ['records','graph','topics'])el(id).onclick=()=>{if(mode!==id){mode=id;sessionStorage.setItem(modeKey,id);focus='';neighborPage=0;refresh()}};
+for(const id of ['records','graph','topics'])el(id).onclick=()=>{if(mode!==id){mode=id;sessionStorage.setItem(modeKey,id);focus='';refresh()}};
 el('filter').oninput=render;el('refresh').onclick=refresh;el('account').onchange=refresh;el('panel').ontoggle=()=>{if(el('panel').open)refresh()};
 if(el('panel').open && el('account').value)void refresh();
 

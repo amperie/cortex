@@ -1,5 +1,8 @@
 # Query execution workflow
 
+For a follow-up in Ask the results, Cortex uses the active selection and its prior question-and-answer history within the context budget. Larger sets pass through bounded batches and reduction. Original passage IDs survive those steps and are checked against the selection. The final response distinguishes supported, partial and insufficient evidence. Open the labeled source excerpts to inspect what the model used.
+
+
 Search returns ranked evidence. Ask can synthesize an answer. Investigate can follow unresolved checks across sources. The navigator, REST API, and MCP tools use the same executor. See the [planner design and worked investigations](memory-system-technical-architecture.md#72-planner-and-tool-design).
 
 1. **Establish scope.** Authenticate the caller. Resolve permitted projects, source grants, filters, timezone, event interval, and optional cutoff for what was known then. Read inventory and index watermarks. Carry scope and material coverage gaps through every step.

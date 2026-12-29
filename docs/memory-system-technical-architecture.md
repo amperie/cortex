@@ -1,4 +1,7 @@
 # Cross-Project Memory System
+
+Each preserved ingest has its own PostgreSQL database and Hindsight bank. A topic membership links an accessible source or group to a saved topic scoped to the selected ingest. Following membership opens the underlying evidence. Membership alone adds neither retrieval votes nor evidence to a model request. Result-set answers use the selected passages and prior conversation. The gateway validates returned citation IDs against those passages.
+
 ## Technical evaluation and implementation specification
 
 **Date:** December 26, 2026 (Pacific time)  

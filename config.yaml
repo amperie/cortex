@@ -106,6 +106,8 @@ tasks:
 localRuntime:
   engine: transformers
   quantization: auto
+  # replicated serves concurrent requests with one full model copy per listed GPU.
+  gpuMode: replicated
   # For one GPU the controller uses gpu above. For two, set gpus: [primary UUID, second UUID].
   queueSize: 32
   maxBatchRequests: 2

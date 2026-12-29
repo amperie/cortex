@@ -9,7 +9,10 @@
   let cursor='',generation=0;
   async function request(body){
     const r=await fetch('/api/maintenance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!r.ok)throw Error(r.status===409?'Proposal changed. Refresh the queue.':'Maintenance request failed ('+r.status+').');
+    if(!r.ok){
+      const detail=(await r.json().catch(()=>({}))).error;
+      throw Error(r.status===409?'Proposal changed. Refresh the queue.':typeof detail==='string'?detail:'Maintenance request failed ('+r.status+').');
+    }
     return r.json();
   }
   const scope=()=>JSON.parse(filters.elements.scope.value);
@@ -43,7 +46,7 @@
       if(generation!==seq)return;
       cursor=data.next;next.hidden=!cursor;
       const s=data.sweep;
-      message.textContent=(s?'Sweep '+s.id+' · started '+new Date(s.started).toLocaleString()+' · '+s.processed+'/'+s.total+' examined · '+s.skipped+' skipped · '+s.deferred+' deferred. ':'Awaiting first sweep. ')+(data.page.length?'':'No matching proposals.');
+      message.textContent=(s?'Sweep '+s.id+' · started '+new Date(s.started).toLocaleString()+' · '+s.processed+'/'+s.total+' examined · '+s.skipped+' skipped · '+s.deferred+' deferred. ':'Awaiting first sweep. ')+(s&&!data.page.length?'No matching proposals.':'');
       runButton.disabled=data.manual==='running';
       if(runButton.disabled){message.textContent+=' Maintenance is running…';void watchRun(scope(),seq,after);}
       if(data.manual==='failed')message.textContent+=' The manual run failed. Run again to resume.';
@@ -81,7 +84,7 @@
       const {scopes,actions}=await request({scopes:true});
       filters.elements.action.replaceChildren(new Option('All actions',''),...actions.map(a=>new Option(a,a)));
       login.hidden=true;
-      if(!scopes.length){message.textContent='No maintenance scopes enrolled in this database.';return;}
+      if(!scopes.length){message.textContent='This ingest has no imported workspaces or projects to review.';return;}
       filters.elements.scope.replaceChildren(...scopes.map(s=>new Option(s.account+' / '+s.project,JSON.stringify(s))));
       filters.hidden=false;await load();
     }catch(e){message.textContent=e.message;}
