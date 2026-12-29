@@ -132,6 +132,7 @@ if (process.env.CORTEX_HINDSIGHT_READ_ONLY!=='1') {
 }
 if(maintenanceScopes.length && process.env.CORTEX_MAINTENANCE_SCHEDULE==='1')void scheduleMaintenance();
 const openUi = process.env.CORTEX_OPEN_UI_ORIGIN ? new URL(process.env.CORTEX_OPEN_UI_ORIGIN) : null;
+const lanUi = process.env.CORTEX_LAN_UI_ORIGIN ? new URL(process.env.CORTEX_LAN_UI_ORIGIN) : null;
 const ui = (await readFile(new URL("./ui.html", import.meta.url),"utf8")).replace('data-open-ui="false"', 'data-open-ui="' + Boolean(openUi) + '"');
 const icon = await readFile(new URL("./cortex-icon.png", import.meta.url));
 const navigatorScript = await readFile(new URL("./navigator.js", import.meta.url));
@@ -181,6 +182,18 @@ http
     try {
       const url=new URL(req.url,"http://localhost");
       const path=["/","/imports","/original-viewer"].includes(url.pathname)?url.pathname:req.url;
+      const auth = req.headers.authorization || "";
+      const lanBrowser = lanUi && req.headers.host === lanUi.host;
+      const browserOrigin = lanBrowser ? lanUi : openUi;
+      const localPeer = ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+      const browserAccess = lanBrowser
+        ? eq(auth,'Basic '+Buffer.from('cortex:'+ADMIN_TOKEN).toString('base64'))
+        : !auth && (!lanUi || localPeer);
+      if(lanBrowser && !browserAccess && !auth.startsWith('Bearer ') && req.method==='GET' &&
+          ['/','/imports','/guidance','/original-viewer'].includes(url.pathname)){
+        res.writeHead(401,{'WWW-Authenticate':'Basic realm="Cortex"','Cache-Control':'no-store'});
+        return res.end();
+      }
       if(req.method==='GET'&&path==='/guidance'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
         return res.end(await readFile(new URL('./guidance.html',import.meta.url)));
@@ -218,7 +231,6 @@ http
         });
         return res.end(ui);
       }
-      const auth = req.headers.authorization || "";
       const driveCookie=/(?:^|;\s*)cortex_drive=([\w-]+)/.exec(req.headers.cookie||'')?.[1];
       if(req.method==='GET' && route==='/google-drive/callback'){
         res.setHeader('Referrer-Policy','no-referrer');
@@ -229,12 +241,12 @@ http
         }
         res.writeHead(303,{Location:'/imports','Cache-Control':'no-store'});return res.end();
       }
-      const openBrowser = openUi && !auth && req.headers.host === openUi.host && (
+      const openBrowser = browserOrigin && browserAccess && req.headers.host === browserOrigin.host && (
         (req.method === "GET" && ["/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
-         (!req.headers.origin || req.headers.origin===openUi.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
+         (!req.headers.origin || req.headers.origin===browserOrigin.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
         (req.method === "POST" && (path==='/api/guidance-standards' || path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
          ["/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference",
-          "/api/topics","/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === openUi.origin &&
+          "/api/topics","/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === browserOrigin.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
       const admin = openBrowser || eq(auth, "Bearer " + ADMIN_TOKEN);
@@ -357,7 +369,7 @@ http
         }
         if(b.action==='setup'){
           const origin=req.headers.origin;
-          if(!origin || new URL(origin).host!==req.headers.host || (openUi && origin!==openUi.origin))fail(403);
+          if(!origin || new URL(origin).host!==req.headers.host || (browserOrigin && origin!==browserOrigin.origin))fail(403);
           return send(200,await drive.setup(b,origin));
         }
         if(b.action==='start'){
@@ -772,4 +784,4 @@ http
       if(scopedPool)await scopedPool.end();
     }
   })
-  .listen(Number(process.env.PORT || 8080), process.env.HOST || "127.0.0.1",()=>log.info('api.listening'));
+  .listen(Number(lanUi ? lanUi.port || 80 : process.env.PORT || 8080), lanUi ? "0.0.0.0" : process.env.HOST || "127.0.0.1",()=>log.info('api.listening'));

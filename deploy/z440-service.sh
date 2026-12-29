@@ -21,7 +21,7 @@ case "$1" in
     memory=(docker compose --env-file deploy/hindsight-image.env -p cortex-hindsight -f deploy/hindsight.compose.yaml)
     if [[ $1 == stack ]]; then
       compose_up "${memory[@]}"
-      compose_up "${app[@]}"
+      compose_up "${app[@]}" -f "$release/deploy/z440-ui.yaml"
     else
       status=0
       "${app[@]}" stop || status=$?
