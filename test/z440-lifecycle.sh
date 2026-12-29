@@ -9,16 +9,28 @@ export HOME="$tmp/home" PATH="$tmp/bin:$PATH" TRACE="$tmp/trace"
 cat > "$tmp/bin/systemctl" <<'MOCK'
 #!/usr/bin/env bash
 echo "$*" >> "$TRACE"
-case "$2" in
+if [[ $1 == --user ]]; then
+  [[ $DBUS_SESSION_BUS_ADDRESS == "unix:path=/run/user/$(id -u)/bus" ]] || exit 1
+  shift
+fi
+case "$1" in
   show) [[ ${MOCK_BUS_DOWN:-0} != 1 ]] ;;
-  list-units)
-    for unit in "${@:3}"; do
-      if [[ $unit == cortex-import-worker.service || $unit == cortex-passage-index.timer ]]; then
-        echo "$unit loaded active running"
-      fi
-    done ;;
-  is-enabled) [[ $4 == cortex-passage-index.timer ]] ;;
-  is-active|cat) exit 3 ;;
+  list-unit-files)
+    [[ $# == 2 ]] || exit 1
+    printf "%s enabled enabled\n" cortex-passage-index.timer cortex-import-worker.service cortex-local-model.service ;;
+  is-enabled) [[ $3 == cortex-passage-index.timer ]] ;;
+esac
+MOCK
+cat > "$tmp/bin/sudo" <<'MOCK'
+#!/usr/bin/env bash
+case "$1" in
+  -v) exit 0 ;;
+  install)
+    args=()
+    for arg in "${@:2}"; do args+=("${arg/#\/etc\/systemd\/system/$HOME/system-units}"); done
+    exec install "${args[@]}" ;;
+  systemctl) exec "$@" ;;
+  *) exit 1 ;;
 esac
 MOCK
 cat > "$tmp/bin/docker" <<'MOCK'
@@ -32,13 +44,11 @@ for arg in help -h --help; do
   grep -q "Usage: ./cortex.sh COMMAND" <<< "$output"
 done
 [[ ! -e "$TRACE" ]]
-if MOCK_BUS_DOWN=1 bash "$root/cortex.sh" install 2>/dev/null; then exit 1; fi
-[[ $(wc -l < "$TRACE") -eq 2 && ! -d "$HOME/cortex/releases" ]]
 bash "$root/cortex.sh" start
-grep -qx -- '--user start cortex-passage-index.timer' "$TRACE"
-if grep -Eq -- '--user start cortex-(import-worker.timer|replay.path)' "$TRACE"; then exit 1; fi
+grep -qx -- 'start cortex-passage-index.timer' "$TRACE"
+if grep -Eq -- 'start cortex-(import-worker.timer|replay.path)' "$TRACE"; then exit 1; fi
 bash "$root/cortex.sh" stop
-grep -qx -- '--user stop cortex-import-worker.service cortex-nuresa-sync.service cortex-passage-index.service cortex-replay.service' "$TRACE"
+grep -qx -- 'stop cortex-import-worker.service cortex-nuresa-sync.service cortex-passage-index.service cortex-replay.service' "$TRACE"
 bash "$root/deploy/z440-service.sh" stack
 bash "$root/deploy/z440-service.sh" stop-stack
 grep -q 'cortex-hindsight .* up -d$' "$TRACE"
@@ -68,26 +78,35 @@ mkdir -p "$units" "$backup"
 echo 'Description=Cortex passage-encoder' > "$units/$encoder"
 echo 'Environment=CORTEX_EMBED_PORT=48935' > "$backup/$encoder"
 echo 'Description=Site unit' > "$units/cortex-local-model.service"
+mkdir -p "$HOME/system-units"
+if MOCK_BUS_DOWN=1 bash "$checkout/cortex.sh" install; then exit 1; fi
+[[ -f "$units/$encoder" ]]
 : > "$TRACE"
 if MOCK_BUILD_FAIL=1 bash "$checkout/cortex.sh" install; then exit 1; fi
-grep -qx cortex-passage-index.timer "$HOME/cortex/.install-resume-triggers"
-if grep -q -- '--user start' "$TRACE"; then exit 1; fi
+if grep -Eq '^(--user )?start ' "$TRACE"; then exit 1; fi
 : > "$TRACE"
-bash "$checkout/cortex.sh" install
-awk '/--user stop cortex-passage-index.timer/ {t=NR}
+DBUS_SESSION_BUS_ADDRESS=unix:path=/stale bash "$checkout/cortex.sh" install
+awk '/--user disable cortex-passage-index.timer/ {t=NR}
      /--user stop cortex-import-worker.service/ {j=NR}
      /hindsight.compose.yaml stop$/ {s=NR}
      /^build --target server/ {b=NR}
      /server node src\/migrate.mjs/ {m=NR}
-     /--user start cortex-stack.service/ {c=NR}
-     /--user start cortex-passage-index.timer/ {r=NR}
-     END {exit !(t && t<j && j<s && s<b && b<m && m<c && c<r)}' "$TRACE"
-[[ ! -e "$HOME/cortex/.install-resume-triggers" ]]
-cmp "$backup/$encoder" "$units/$encoder"
-grep -qx 'Description=Site unit' "$units/cortex-local-model.service"
+     /^start cortex-stack.service/ {c=NR}
+     END {exit !(t && t<j && j<s && s<b && b<m && m<c)}' "$TRACE"
+assert_core_only() {
+  if grep -E '^(--user )?(enable|start) ' "$TRACE" | grep -E '(timer|\.path|import-worker|nuresa-sync|passage-index|replay)'; then exit 1; fi
+}
+assert_core_only
+[[ ! -e "$units/$encoder" && -f "$HOME/system-units/cortex-replay.path" ]]
+grep -qx "User=$(id -un)" "$HOME/system-units/$encoder"
+grep -qx 'WantedBy=multi-user.target' "$HOME/system-units/cortex-stack.service"
+grep -qx 'Environment=CORTEX_EMBED_PORT=48935' "$HOME/system-units/$encoder.d/10-migrated-environment.conf"
+grep -qx 'Description=Site unit' "$HOME"/cortex/rollback/user-units-*/cortex-local-model.service
 tag=$(git -C "$checkout" rev-parse HEAD)
 grep -qx "CORTEX_TAG=$tag" "$HOME/cortex/.env"
 grep -qx CORTEX_TAG=previous "$HOME/cortex/rollback/before-$tag.env"
-grep -q 'server node src/migrate.mjs' "$TRACE"
-grep -q "$tag/deploy/z440-service.sh" "$HOME/.config/systemd/user/cortex-replay.service.d/zz-manual-release.conf"
-echo 'Mock installation checks passed'
+: > "$TRACE"
+MOCK_BUS_DOWN=1 bash "$checkout/cortex.sh" install
+assert_core_only
+if grep -q -- '--user' "$TRACE"; then exit 1; fi
+echo 'System-wide migration and repeat installation checks passed'

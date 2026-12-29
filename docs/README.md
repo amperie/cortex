@@ -7,22 +7,22 @@ Cortex turns imported chats, documents and experiment records into searchable pa
 
 ## Manual Z440 installation
 
-Run these commands as the existing Cortex service user. Use a Git checkout in `~/cortex-src` and keep the deployed configuration, secrets, corpora and databases in their existing locations. To create the checkout once, run `git clone --branch main https://github.com/amperie/cortex.git ~/cortex-src`. If the checkout already exists on the integration branch, run `git -C ~/cortex-src switch main`.
+Run these commands as the existing Cortex service user. Use a Git checkout in `~/Programming/cortex` and keep the deployed configuration, secrets, corpora and databases in their existing locations. To create the checkout once, run `git clone --branch main https://github.com/amperie/cortex.git ~/Programming/cortex`. If the checkout already exists on the integration branch, run `git -C ~/Programming/cortex switch main`.
 
 ```bash
-cd ~/cortex-src
+cd ~/Programming/cortex
 git pull --ff-only origin main
 ./cortex.sh install
 ./cortex.sh status
 ```
 
-The deployment environment file lives at `~/cortex/.env`. The installer keeps a pre-update copy at `~/cortex/rollback/before-<commit>.env`. Use `ls -l ~/cortex/.env` to check its presence from any checkout. The installer checks the systemd user bus before building images or migrating the database and retries the standard user socket if the shell inherited a stale bus address.
+The deployment environment file lives at `~/cortex/.env`. The installer keeps a pre-update copy at `~/cortex/rollback/before-<commit>.env`. Use `ls -l ~/cortex/.env` to check its presence from any checkout. During migration the installer contacts the old user manager through its standard socket, even from a shell with a stale bus address.
 
-Install takes Cortex offline before building images or migrating the database. It stops schedules first, then jobs, inference, the encoder and both Cortex Compose projects. After the new core services start, it resumes previously active schedules. If the build or migration fails, fix the error and rerun install. The installer remembers which schedules to resume.
+Install takes Cortex offline before building images or migrating the database. It stops schedules first, then jobs, inference, the encoder and both Cortex Compose projects. Every installation leaves ingestion timers, replay activation and ingestion jobs disabled. If a build or migration fails, fix the error and rerun install.
 
-The installer targets the provisioned Z440. It uses the existing PostgreSQL database, pgvector, Compose definitions, Hindsight settings, Python environments, models and source credentials. Run it with Docker access and a persistent user systemd manager. It archives the checked-out commit under `~/cortex/releases`, builds matching server and worker images, and runs pending migrations against the configured application database before switching the server. The server image packages the HTML, JavaScript and CSS directly. Saved ingest databases retain their existing schemas.
+The installer targets the provisioned Z440. It uses the existing PostgreSQL database, pgvector, Compose definitions, Hindsight settings, Python environments, models and source credentials. Run it as the existing service account with Docker access. The installer prompts for sudo to manage system-wide unit files and services. It archives the checked-out commit under `~/cortex/releases`, builds matching server and worker images, and runs pending migrations against the configured application database before switching the server. The server image packages the HTML, JavaScript and CSS directly. Saved ingest databases retain their existing schemas.
 
-Install registers the Compose stack, inference controller, encoder, scheduled workers and replay handler as user systemd units. It enables the core services at login or boot with lingering and preserves the existing timer and replay enablement. Run `./cortex.sh help` or `./cortex.sh -h` for the command list. For manual ingestion control, keep the import, connector and index timers and replay path disabled. Check the running installation at [Cortex on the Z440](http://z440.lan:8840/).
+Install registers the Compose stack, inference controller, encoder, scheduled workers and replay handler under /etc/systemd/system. The units run as the installing account. The stack, encoder and local model start at boot. The installer disables and archives the retired user units and their drop-ins under ~/cortex/rollback. Use `systemctl status cortex-stack` to inspect the system service. Run `./cortex.sh help` or `./cortex.sh -h` for the command list. For manual ingestion control, keep the import, connector and index timers and replay path disabled. Check the running installation at [Cortex on the Z440](http://z440.lan:8840/).
 
 ```bash
 ./cortex.sh stop
@@ -30,7 +30,7 @@ Install registers the Compose stack, inference controller, encoder, scheduled wo
 ./cortex.sh status
 ```
 
-Stop shuts down the schedules, jobs, model, encoder, API, LAN proxy and Cortex Hindsight stack. Start brings up the core services and resumes only enabled schedules. The shared PostgreSQL server, object storage and workers on other machines have independent lifecycles. Use `journalctl --user -u cortex-stack.service` for Compose startup failures and the matching service journal for native jobs.
+Stop shuts down the schedules, jobs, model, encoder, API, LAN proxy and Cortex Hindsight stack. Start brings up the core services and resumes only enabled schedules. The shared PostgreSQL server, object storage and workers on other machines have independent lifecycles. Use `journalctl -u cortex-stack.service` for Compose startup failures and the matching service journal for native jobs.
 
 ## Maintenance
 

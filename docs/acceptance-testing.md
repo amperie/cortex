@@ -15,7 +15,7 @@ Install from the clean main checkout using the [manual Z440 procedure](README.md
 
 Supply a PostgreSQL URL as `CORTEX_PROVISION_DSN` in the host-only, mode-0600 `~/cortex/provision.env`. This operator connection must be able to create a database on the Cortex cluster owned by the existing Cortex application role and install the vector extension there. The web server does not receive the provisioning credentials. Keep the source corpus, manifest and enrolled sample under `~/cortex/corpus-v1`.
 
-The UI queues the installed host service. Its progress is available under **Production ingestion replay** and in `journalctl --user -u cortex-replay.service`. Existing ingests are retained until an operator removes them explicitly. Storage grows with the number of retained runs, including each run’s originals, embeddings and Hindsight projection.
+The UI queues the installed host service. Its progress is available under **Production ingestion replay** and in `journalctl -u cortex-replay.service`. Existing ingests are retained until an operator removes them explicitly. Storage grows with the number of retained runs, including each run’s originals, embeddings and Hindsight projection.
 
 ## Real-data replay
 
