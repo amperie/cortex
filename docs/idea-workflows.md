@@ -5,6 +5,8 @@ Explore already persists discovered topics and their links to documents and know
 
 Discussion draft. The proposed milestone is to recover an unfinished idea, develop it using material from elsewhere in the bank, and resume the work later. The existing capture, evidence and selected-result contracts still apply.
 
+For cross-project inspiration, start from a question or source using the proposed [library discovery contract](memory-system-technical-architecture.md#shared-read-and-review-operations). A suggested analogy can be saved with its evidence and limitations. The owner can subsequently develop it into an idea. Promotion into agent guidance is a separate owner decision with explicit scope.
+
 ## Product requirements
 
 | Capability | Acceptance condition |

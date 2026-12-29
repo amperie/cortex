@@ -4,6 +4,7 @@ import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {z} from 'zod';
 import {registerOperations,callApi} from './mcp-operations.mjs';
 import {log} from './logging.mjs';
+import {guidanceInput} from './guidance.mjs';
 
 const {CORTEX_URL,CORTEX_TOKEN,CORTEX_ACCOUNT:account,CORTEX_PROJECT:project}=process.env;
 if(!CORTEX_URL || !CORTEX_TOKEN || !account || !project)throw Error('Set CORTEX_URL, CORTEX_TOKEN, CORTEX_ACCOUNT and CORTEX_PROJECT');
@@ -13,17 +14,20 @@ const server=new McpServer({name:'cortex-evidence',version:'1.0.0'});
 function register(name,op,description,inputSchema,defaults={}){
   if(process.env.CORTEX_MCP_PROFILE==='worker')return;
   server.registerTool(name,{description,inputSchema},async input=>{
+    if(op.startsWith('guidance')&&process.env.CORTEX_DATABASE)return {isError:true,content:[{type:'text',text:'Guidance uses the live library. Connect a live project MCP session to request current standards.'}]};
     const response=await callApi(name,new URL('/api/evidence/'+op,url),{method:'POST',redirect:'error',
       headers:{authorization:'Bearer '+CORTEX_TOKEN,'content-type':'application/json'},
-      body:JSON.stringify({...defaults,...input,account,project}),signal:AbortSignal.timeout(15000)});
+      body:JSON.stringify({...defaults,...input,account,project}),signal:AbortSignal.timeout(op==='guidance'?120000:15000)});
     if(!response.ok) return {isError:true,content:[{type:'text',text:'Evidence request failed ('+response.status+')'}]};
     return {content:[{type:'text',text:JSON.stringify(await response.json())}]};
   });
 }
 const version=z.string().regex(/^[1-9][0-9]{0,17}$/);
+register('get_guidance','guidance','Get Pablo’s applicable instructions and cited design precedents. Describe the project for someone unfamiliar with it: its users, workflow, architecture, component responsibilities and intended changes. Explain the decision, constraints and unknowns. Supply enrolled references when useful. Cortex finds analogous projects.',guidanceInput);
+register('get_guidance_passage','guidance-passage','Open a current source passage returned by get_guidance in the permitted library.',{source_project:z.string().min(1).max(512),passage:version});
 register('memory_search_passages','passages','Search current project passages using full-text, pgvector and enrolled Hindsight recall. Returns ranked excerpts, matched channels, channel availability and passage IDs for memory_get_passage.',{query:z.string().trim().min(1).max(1000)});
 register('memory_get_passage','passage','Open an exact cited passage by its passage ID. Returns the excerpt, native record and turn or page, character offsets and current-version flag.',{passage:version});
-if(process.env.CORTEX_MCP_PROFILE!=='worker')server.registerTool('memory_topics',{
+if((process.env.CORTEX_MCP_PROFILE||'project')==='project')server.registerTool('memory_topics',{
   description:'Discover, describe or curate topics in the configured project and database. List before describing or editing. Edits require the returned revision.',
   inputSchema:{action:z.enum(['list','saved','describe','curate','settings','set_threshold']),threshold:z.number().min(0).max(1).optional(),id:z.string().optional(),revision:z.string().optional(),
     edit:z.enum(['rename','dismiss','merge','split']).optional(),name:z.string().optional(),other:z.string().optional(),members:z.array(z.string()).optional()}

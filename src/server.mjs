@@ -30,6 +30,8 @@ import {acceptanceSnapshot} from './acceptance.mjs';
 import {topicRequest,linkSavedTopics} from './topics.mjs';
 import {actions,maintenanceStep} from './maintenance.mjs';
 import {reviewRequest} from './maintenance-review.mjs';
+import {guidance} from './guidance-service.mjs';
+import {entries,revise} from './guidance.mjs';
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
 if (!DATABASE_URL || !ADMIN_TOKEN || (!WORKERS && !config.workerGrants))
@@ -154,7 +156,7 @@ const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS 
 // Keep unknown URLs and query strings out of logs.
 const apiRoutes=new Set(('topics drive watch health policy local-inference remote-inference databases replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
   'maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
-  'evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
+  'guidance-standards evidence/guidance evidence/guidance-passage evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
   .createServer(async (req, res) => {
     const route=req.url.split('?')[0];
@@ -179,6 +181,10 @@ http
     try {
       const url=new URL(req.url,"http://localhost");
       const path=["/","/imports","/original-viewer"].includes(url.pathname)?url.pathname:req.url;
+      if(req.method==='GET'&&path==='/guidance'){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
+        return res.end(await readFile(new URL('./guidance.html',import.meta.url)));
+      }
       if(req.method==='GET' && ['/topics-ui.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
         res.writeHead(200,{'Content-Type':'text/javascript'});
         return res.end(await readFile(new URL('.'+path,import.meta.url)));
@@ -226,7 +232,7 @@ http
       const openBrowser = openUi && !auth && req.headers.host === openUi.host && (
         (req.method === "GET" && ["/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
          (!req.headers.origin || req.headers.origin===openUi.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
-        (req.method === "POST" && (path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
+        (req.method === "POST" && (path==='/api/guidance-standards' || path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
          ["/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference",
           "/api/topics","/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === openUi.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
@@ -397,6 +403,12 @@ http
         return send(200,{...await reviewRequest(pool,scope,b,llmConfig),manual:manualRuns.get(maintenanceKey(scope))||'idle'});
       }
       if (!b || !str(b.account)) fail(400);
+      if(path==='/api/guidance-standards'){
+        if(!admin||selected)fail(403);
+        if(b.action==='list')return send(200,await entries(pool,b.account,config.guidanceLibraries?.[b.account]?.pabloStandards));
+        if(b.action!=='revise')fail(400);
+        return send(200,await revise(pool,b.account,b));
+      }
       if(path==='/api/delete-ingest' && req.method==='POST' && admin)return send(200,await deleteIngest(controlPool,DATABASE_URL,b));
       if(path==='/api/replay' && req.method==='POST'){
         if(!admin)fail(403);
@@ -444,6 +456,18 @@ http
       if(path.startsWith('/api/evidence/')){
         if(!admin) fail(403);
         const operation=path.slice('/api/evidence/'.length);
+        if(operation==='guidance-passage'){
+          if(!str(b.project)||!str(b.source_project)||selected)fail(400);
+          const grants=config.guidanceLibraries?.[b.account]?.projects?.[b.project]?.readProjects??[];
+          if(b.source_project!==b.project&&!grants.includes(b.source_project))fail(403);
+          const p=await evidenceRequest(pool,'passage',{account:b.account,project:b.source_project,passage:b.passage});
+          if(!p.current)fail(404);
+          return send(200,p);
+        }
+        if(operation==='guidance'){
+          if(!str(b.project)||selected)fail(400);
+          return send(200,await guidance(pool,b,{config:llmConfig,library:config.guidanceLibraries?.[b.account],profiles}));
+        }
         const result=await evidenceRequest(pool,operation,b,bank);
         if(operation==='ask'||(operation==='result' && ['queued','synthesizing'].includes(result.state))) void runInvestigations(bank);
         return send(operation==='ask'?202:200,result);

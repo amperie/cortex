@@ -41,7 +41,8 @@ try:
     for line in sys.stdin:
         try:
             body = json.loads(line)
-            result = request("/api/chat", {"model": model, "messages": body["messages"], "stream": False, "format":"json",
+            output_format = body.get("response_format", {}).get("json_schema", {}).get("schema", "json")
+            result = request("/api/chat", {"model": model, "messages": body["messages"], "stream": False, "format":output_format,
                              "keep_alive": -1, "options": dict(options, num_predict=body["max_tokens"])})
             reply = {"choices": [{"message": result["message"]}]}
         except (ValueError, KeyError, OSError):

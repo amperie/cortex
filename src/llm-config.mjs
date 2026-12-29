@@ -37,8 +37,9 @@ export function validate(config) {
     else check(Object.hasOwn(credentials,r.provider) && r.credential === credentials[r.provider], "Invalid provider or secret reference: "+name);
     if(r.provider === "openrouter") check(list(r.downstream) && r.downstream.every(x=>/^[a-z0-9-]+$/.test(x)), "Explicit downstream destinations required");
   }
-  check(Object.keys(config.tasks).length === Object.keys(outputs).length, "Unexpected task count");
-  for (const [name,output] of Object.entries(outputs)) {
+  const expected=config.tasks.guidance?{...outputs,guidance:'cited_answer'}:outputs;
+  check(Object.keys(config.tasks).length === Object.keys(expected).length, "Unexpected task count");
+  for (const [name,output] of Object.entries(expected)) {
     const t=config.tasks[name];
     check(t?.output === output && list(t.routes) && config.routes[t.routes[0]]?.provider === "local", "Invalid task routes: "+name);
     check([t.maxInputTokens,t.maxOutputTokens,t.timeoutSeconds,t.maxAttempts,t.concurrency].every(positive) && t.maxAttempts <= t.routes.length && Number.isFinite(t.dailyCloudUsd) && t.dailyCloudUsd >= 0, "Invalid limits: "+name);
@@ -53,7 +54,7 @@ export function validate(config) {
 // Eligibility preview. The dispatcher separately reserves quota and checks live admission.
 export function preview(config,task,state={}) {
   validate(config);
-  check(Object.hasOwn(outputs,task),"Unknown task");
+  check(Object.hasOwn(config.tasks,task),"Unknown task");
   const profile=config.tasks[task];
   return profile.routes.map(name=>{
     const r=config.routes[name];
@@ -73,5 +74,5 @@ export function preview(config,task,state={}) {
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const config=validate(catalog(readConfig(process.argv[2])));
-  for(const task of Object.keys(outputs)) console.log(task,preview(config,task).map(r=>r.name+" ("+(r.reason??"eligible")+")").join(" -> "));
+  for(const task of Object.keys(config.tasks)) console.log(task,preview(config,task).map(r=>r.name+" ("+(r.reason??"eligible")+")").join(" -> "));
 }

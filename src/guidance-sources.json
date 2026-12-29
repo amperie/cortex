@@ -1,0 +1,44 @@
+{
+  "concise": {
+    "thread": "01a2c2ca-bc78-7433-9aae-67e48ba57d32",
+    "line": 11,
+    "date": "2026-12-29T17:13:17.748Z",
+    "quote": "keep your code as concise as possible"
+  },
+  "architecture": {
+    "thread": "01a2c2ca-bc78-7433-9aae-67e48ba57d32",
+    "line": 205,
+    "date": "2026-12-29T18:50:31.462Z",
+    "quote": "For example quorum and researcher both have UIs that are generic but display info by their plugins. This should be a standard suggestion for similar projects"
+  },
+  "workflow": {
+    "thread": "01a2a687-c752-7342-a9ed-7a0ec17640cc",
+    "line": 710,
+    "date": "2026-12-24T06:27:06.625Z",
+    "quote": "Remember that the UI has to have the graph of the stages of the loop and the line graph on the top, at least of the workflow screen. This should probably be only done by the Generic framework, since although it's defined in the config file of the profile, it will always be there for all plugins."
+  },
+  "researcher": {
+    "thread": "01a27cda-58a5-75e3-a569-de9864d0ed8d",
+    "line": 12,
+    "date": "2026-12-16T03:16:57.359Z",
+    "quote": "It's easy to select the looped runs from a list of runs.\n- It's intuitive to look at.\n- It shows you, at every step, what the outcomes were.\n- It shows you all the different loops, and you can drill in all the way down to prompts, results, suggestions, code, as well as any logs or errors."
+  },
+  "evidence": {
+    "thread": "01a2abc1-bb26-71e2-9de6-66b95f0fcf5c",
+    "line": 475,
+    "date": "2026-12-25T06:37:50.080Z",
+    "quote": "make Readable the default for stage evidence across all plugins. Keep Raw JSON and Copy original"
+  },
+  "deployment": {
+    "thread": "01a2c2ca-bc78-7433-9aae-67e48ba57d32",
+    "line": 1114,
+    "date": "2026-12-29T19:55:36.222Z",
+    "quote": "Add to the guidance to never directly connect to the target machine to deploy anything. Deployment should always be done by pushing to git and by having the repo contain scripts to install the project (including building the app registering with systemctl and registering docker images) as well as scripts to bring the service up and down. When reigstering systemctl services if there’s multiple ones it should always create one that manages all the other ones"
+  },
+  "legacy": {
+    "thread": "01a2a687-c752-7342-a9ed-7a0ec17640cc",
+    "line": 3647,
+    "date": "2026-12-25T00:54:46.033Z",
+    "quote": "No use the same icon setup for objects as the old ui"
+  }
+}

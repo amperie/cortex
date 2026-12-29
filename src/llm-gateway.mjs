@@ -23,7 +23,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
   if (!Number.isSafeInteger(attemptTimeoutMs) || attemptTimeoutMs < 1) throw Error('Invalid attempt deadline');
   const revision = digest(config);
   const cooling = new Map();
-  return async function dispatch({workspace,id,task,prompt,sourceVersion,accept,commit}) {
+  return async function dispatch({workspace,id,task,prompt,sourceVersion,accept,commit,responseSchema}) {
     if (!Object.hasOwn(config.tasks,task) || ![workspace,id,prompt,sourceVersion].every(x=>typeof x==='string' && x.length)
         || typeof accept!=='function' || typeof commit!=='function') throw Error('Incomplete inference job');
     const profile=config.tasks[task];
@@ -84,6 +84,10 @@ export function createGateway({pool, config, environment=process.env, localEndpo
           const anthropic=route.provider==='anthropic';
           const headers={'content-type':'application/json'};
           const body={model:route.model,messages:[{role:'user',content:repair&&local?'The previous response failed schema validation. Follow the requested JSON format exactly.\n'+prompt:prompt}],max_tokens:profile.maxOutputTokens,stream:false};
+          if(responseSchema && (local || route.provider==='openai')){
+            body.response_format={type:'json_schema',json_schema:{name:task,strict:true,schema:responseSchema}};
+            body.temperature=0;
+          }
           if (local) {
             // The dedicated runtime must validate this lease without loading a model.
             if (!latest.allocation.lease) throw Error('admission changed');

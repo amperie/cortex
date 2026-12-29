@@ -19,6 +19,7 @@ const doc={kind:z.enum(['website','pdf']),title:str,url:opt,text:opt,base64:opt,
 // Non-project APIs retain their native authorization and scope. Enable them only on
 // explicitly configured account-admin or worker MCP instances.
 export const operations=[
+  ['admin','guidance_standards','POST','guidance-standards','List or revise owner-managed guidance. Supply the last observed revision for edits.',{action:z.enum(['list','revise']),id:opt,revision:z.number().int().optional(),entry:z.record(z.unknown()).optional()}],
   ['admin','drive_status','GET','drive','Read Google Drive setup and enrollment status.',none],
   ['admin','drive_setup','POST','drive','Configure the Google OAuth web client for this Cortex origin.',{clientId:str,secret:str}],
   ['admin','drive_start','GET','drive','Open the Cortex Drive sign-in page. After consent, choose Create one-time code for MCP folder selection.',none],

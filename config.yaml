@@ -93,6 +93,15 @@ tasks:
     maxInputTokens: 6144
     maxOutputTokens: 1536
     dailyCloudUsd: 5
+  guidance:
+    output: cited_answer
+    routes: [local, openai]
+    timeoutSeconds: 45
+    maxAttempts: 2
+    concurrency: 2
+    maxInputTokens: 6144
+    maxOutputTokens: 1536
+    dailyCloudUsd: 3
   memory_reflect:
     output: evidence_json
     routes:
@@ -119,6 +128,11 @@ localRuntime:
     - ~/.researcher-execution
     - ~/.nsr-execution
 runProfiles: []
+guidanceLibraries:
+  codex-personal:
+    pabloStandards: true
+    # Grant additional enrolled source projects to individual calling projects.
+    projects: {}
 analysisProfiles: []
 maintenanceScopes: []
 # Empty settings use the service default or its deployment environment.

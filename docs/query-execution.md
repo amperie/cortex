@@ -1,5 +1,7 @@
 # Query execution workflow
 
+The proposed library entry points accept a task before a selection exists. Use [connection discovery and agent guidance](memory-system-technical-architecture.md#shared-read-and-review-operations) for authorized library-wide questions. A user may pin the returned evidence and continue with the existing selection workflow below. Follow-ups keep the chosen scope visible.
+
 For a follow-up in Ask the results, Cortex uses the active selection and its prior question-and-answer history within the context budget. Larger sets pass through bounded batches and reduction. Original passage IDs survive those steps and are checked against the selection. The final response distinguishes supported, partial and insufficient evidence. Open the labeled source excerpts to inspect what the model used.
 
 

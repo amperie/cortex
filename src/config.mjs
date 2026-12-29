@@ -11,6 +11,15 @@ export function readConfig(path=process.env.CORTEX_CONFIG||process.env.CORTEX_LL
 const path=process.env.CORTEX_CONFIG||process.env.CORTEX_LLM_CONFIG;
 export const config=(path||existsSync(defaultConfig))?readConfig(path||defaultConfig):{};
 export function catalog({version,gpu,routes,tasks,localRuntime}){
+  // Existing installations keep their own model aliases and generation budgets.
+  if(tasks?.answer_synthesis && !tasks.guidance){
+    const limits=tasks.answer_synthesis;
+    const aliases=Object.entries(routes).filter(([,r])=>r.outputs?.includes('cited_answer')&&r.context>=limits.maxInputTokens+limits.maxOutputTokens);
+    const ordered=['local','openai'].map(p=>aliases.find(([,r])=>r.provider===p)?.[0]).filter(Boolean);
+    if(ordered.length && routes[ordered[0]].provider==='local'){
+      tasks={...tasks,guidance:{...limits,routes:ordered,maxAttempts:Math.min(limits.maxAttempts,ordered.length)}};
+    }
+  }
   return {version,gpu,routes,tasks,...(localRuntime&&{localRuntime})};
 }
 export const allowedSettings=new Set(('HOST PORT HINDSIGHT_URL CORTEX_OPEN_UI_ORIGIN CORTEX_URL CORTEX_PROJECT CORTEX_ACCOUNT CORTEX_MCP_PROFILE CORTEX_LOG_FILE CORTEX_LOG_FILE_LEVEL CORTEX_LOG_CONSOLE_LEVEL CORTEX_LEASED_CHAT_URL CORTEX_EMBED_URL CORTEX_EMBED_REVISION CORTEX_EVIDENCE_SYNTHESIS CORTEX_MAINTENANCE_SCHEDULE CORTEX_REPLAY_CONTROL CORTEX_INBOX_ROOT CORTEX_MINIO_ENDPOINT CORTEX_MINIO_BUCKET CORTEX_MINIO_REGION CORTEX_HINDSIGHT_BANK CORTEX_HINDSIGHT_PROJECT CORTEX_HINDSIGHT_READ_ONLY CORTEX_DRIVE_PYTHON').split(' '));

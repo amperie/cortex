@@ -15,6 +15,82 @@ Build a standalone service (working name: Cortex) around a **canonical event/evi
 
 The earlier recommendation to immediately combine LlamaIndex, Graphiti, PostgreSQL and Neo4j should change in light of the inspected code and current Hindsight documentation. Researcher already implements canonical memory, vector/graph projections, explicit provenance, artifact management and scientific validation. Quorum already has a bounded evidence interface and immutable read-view boundaries. NURESA already has structured scientific ledgers and publication receipts linking Mongo, MLflow and MinIO. The missing layer is **cross-source acquisition, normalization, correlation, authorized retrieval, and consolidated project state**.
 
+### Curated library and agent guidance
+
+The primary entry point is a task or a question. A user can start from a NURESA design problem, a paper, a run, or a remembered conversation. Cortex should find applicable standards, useful prior work and evidence that could change the user's approach. Codex and the browser use the same operations. The following contracts are proposed. The existing project-scoped tools and frozen selections remain available.
+
+| Capability | Reuse | Change required |
+|---|---|---|
+| Capture and history | Chat workers, browser capture, documents, watched folders, Drive, MLflow/Mongo enrollments, MinIO originals and PostgreSQL versions | Present one library inventory with per-feed freshness, extraction gaps and visibility. Preserve source-specific structure and exact citations. |
+| Curation | Selective import, replay checks, maintenance proposals, approval and reversal | Distinguish archive retention, discovery visibility and authority as guidance. Track which derived records depend on a changed version. |
+| Discovery and traversal | Passage search, embeddings, scoped Hindsight recall, native record links, topic navigation and selection chat | Search permitted projects from a task, compare candidate methods and constraints, and return explained connections. Allow follow-up over the library or a pinned set. |
+| Agent guidance | Existing evidence references, gateway, review UI and scoped MCP transport | Add owner-managed, versioned standards, scope resolution and a read operation shared by AI clients and the UI. |
+
+#### Curation across the life of a source
+
+On enrollment, record source identity, project, grants and update mechanism. Index papers and articles by problem, method, assumptions and limits; chats by requests, alternatives, decisions and open questions; runs by native identifiers, configuration, dataset, metrics and artifacts. Attach each extracted feature to the passage or typed field that supports it. Missing fields stay unknown. Preserve authorship so an assistant's suggestion remains distinguishable from an owner's decision.
+
+Use source cursors, content hashes and periodic reconciliation to detect edits, moves and withdrawals. Record last successful check, last change, expected check interval and pending indexing work per feed. A failed poll preserves the previous success time. Manual imports report their capture date and manual refresh mode. Show overdue sources and incomplete indexing in results that depend on them. Current answers use the latest visible versions; historical inspection identifies the version actually cited.
+
+Exclude known machine noise at admission. Collapse duplicate results while retaining distinct origins. Demote routine troubleshooting from default discovery, keep negative results searchable, and label superseded decisions with their replacement. On revision, invalidate affected extracts, search entries, saved connections and guidance evidence through version references. On withdrawal, enforce access immediately even while rebuilds are pending. Maintenance exposes the reason, source and effect of each proposed change. Owners can pin, dismiss, correct, reverse or exclude through the UI. Existing erasure policy governs physical deletion.
+
+#### Shared read and review operations
+
+| Proposed operation | Inputs and result | UI entry point |
+|---|---|---|
+| `find_connections` | Task text or seed reference, working project, optional authorized library scope and filters. Return cited source spans or typed fields, why each applies, important mismatches, scope and coverage. | Ask the library, or Find connections on a source. Open originals, follow an explained link, save or dismiss it, or pin results for selection chat. |
+| `get_guidance` | Send a project brief and the decision at hand. Cortex combines them with current standards, project evidence and authorized precedents using the [MCP request contract](#get_guidance-mcp-contract). | Preview what an agent would receive for this project and task. Open the evidence or revise a standard. |
+| `get_curation_status` | Authorized scope or source. Return sync and indexing watermarks, degraded feeds, pending review and reasons for suppression. | Library health and the maintenance queue. Expose authorized review actions through the same service with owner permission and expected revision. |
+
+The existing MCP evidence server binds account and project at launch. Add an explicit library read scope with server-derived grants; caller-supplied project names can only narrow it. Search within a single authorized ingest snapshot, keeping database and project identity on every citation. Recheck grants before ranking, model dispatch, answer disclosure and citation open. A project-only client keeps its existing boundary. Propagate source destination restrictions through synthesis and subsequent turns.
+
+For example, a NURESA task asks how to compare representations across models. Search across the permitted Reading Library and projects for the problem, method and constraints. Read the candidate paper's method and assumptions, then look for a project discussion or run that tried a related comparison. Explain which part could inform the function, where the analogy breaks, and which observations are measured versus proposed. Offer an exact page or run field for each claim. Generate speculative connections on demand; persist explicit references and saved connections with their reason, evidence versions and review status. Preserve the query and scope on Back so a reader can explore another path.
+
+#### Authority and updates for personal standards
+
+Keep a canonical standard with owner, wording, topic (including architecture, coding and scientific practice), applicability, authority, source references, revision and supersession. An explicit owner instruction applies within its stated scope. A repeated behavior becomes a review candidate. Papers and assistant-generated prose can supply examples. Only an authenticated owner action promotes a candidate to an instruction or broadens its scope. Enabling guidance lookup once in an agent's client configuration avoids copying the standards into each repository.
+
+Resolve approved personal defaults and applicable project or task exceptions at read time. An explicit scoped override takes precedence within its scope. Surface incompatible instructions of equal authority for resolution; return an empty applicable set when appropriate. For example, a Quorum requirement to match a legacy renderer applies to that refactor. A request for two bug sweeps in several chats is a precedent until the owner confirms where it should apply. Show revisions and their evidence in the owner UI, and invalidate cached guidance on revision, revocation or grant change.
+
+#### Selecting guidance for the work at hand
+
+Maintain a library of guidance with independently editable strength (instruction or recommendation) and applicability (all coding work, a type of task, architectural conditions, or a named project). Seed “keep code concise” as Pablo's standing instruction for every coding task. Include it even for a brand-new project with no search matches. UI guidance covers interaction design, layout, navigation and component ownership. Cite the original design conversations and approved guidelines. Preserve their scope when importing them; the [Cortex UI guidelines](ui-guidelines.md) contain both reusable principles and Cortex-specific behavior.
+
+At lookup, combine the requested task with visible evidence about the project: its responsibilities, interfaces, extension points and domain objects. A client starting a new project can supply a short design brief or seed references before there is code to inspect. Record which traits the brief states, which the repo demonstrates, and which are uncertain. Apply standing instructions and matching task rules first. Then retrieve analogous designs and evaluate the conditions that made each practice useful. A project name or shared word such as “plugin” alone supplies insufficient evidence. Keep applicable instructions in the answer and rank optional suggestions by fit. For each suggestion return the matched traits, practical implication, limits and accessible precedent references. If a decisive trait is unknown, return conditional advice or ask one focused question.
+
+For example, a new experiment dashboard will host several plugins that report different domain objects through the same workflow. Return concise-code guidance, the applicable UI design instructions, and the standard recommendation drawn from Quorum and Researcher: let the shared UI own navigation, layout and common renderers; let plugins describe their domain objects and supply the data to display. Explain how this lets a new plugin appear in the same interface without adding domain-specific branches to the shell. A fixed-purpose dashboard still receives UI instructions. A headless plugin runner still receives the coding default. Neither example establishes the conditions for that UI architecture. The exact icon mapping used during the Quorum refactor remains local to that refactor.
+
+Use the same resolver for MCP and the UI preview. Let the owner inspect why a practice matched, correct a project trait, change applicability or strength, and preview another task before saving. Version the evidence behind project traits and invalidate guidance when a relevant trait, task, rule, precedent or permission changes. An agent's supplied brief informs matching for its request; it cannot change Pablo's standing standards.
+
+#### get_guidance MCP contract
+
+**Tool description for Codex and other callers (proposed).** Request Pablo's guidance before making a design or implementation decision. Describe the project in enough detail for someone unfamiliar with its name to understand its purpose, who or what uses it, its main workflow, and the relevant components and their responsibilities. Explain what you are deciding now, the outcome you need, and any constraints that could change the advice. Distinguish observed behavior from planned changes and unknowns. Use facts available in the working tree or task brief. Include a few useful source references when available. Cortex will search its own authorized knowledge for standards and analogous projects; you do not have to identify the precedent yourself.
+
+| Input | MCP schema | Meaning |
+|---|---|---|
+| `project_brief` | required string | Describe purpose, consumers, workflow and architecture relevant to this task. For a new project, describe the intended design. The authenticated session supplies the working-project identity. |
+| `task` | required string | State the actual change or decision, desired outcome and relevant alternatives already under consideration. |
+| `constraints`, `unknowns` | optional arrays of strings | Supply binding requirements and material uncertainties such as compatibility obligations or whether plugins can extend the data model. |
+| `references` | optional array of objects with string `locator` and optional string `revision` | Point to relevant project-relative paths, source IDs or evidence versions. Cortex resolves accessible enrolled evidence and reports unresolved references. |
+
+Example request from a new project:
+
+```json
+{
+  "project_brief": "We are building an experiment review workbench for researchers. Every experiment follows the same run and review stages. Independently maintained adapters produce different measurements and artifacts. Today the web client renders one adapter's results directly.",
+  "task": "Choose where rendering responsibilities should live before adding a second adapter. Researchers need consistent navigation across runs.",
+  "constraints": ["Existing run records must remain readable."],
+  "unknowns": ["Whether an adapter needs custom interactive controls."],
+  "references": [{"locator": "docs/workbench-design.md"}]
+}
+```
+
+**Server behavior.** Validate the request in its authenticated scope. Resolve current approved defaults and exceptions, then use the brief and task to search project records and authorized cross-project evidence for comparable decisions, constraints and outcomes. Hydrate original evidence for the strongest matches. Compare responsibilities, assumptions and relevant differences before assembling advice. In the example, common run stages and varying outputs support a shared shell with adapter-provided domain data. Custom interactive controls remain an open design question. Check whether newer revisions supersede a precedent. If sources disagree with the brief, distinguish a planned change from a conflict and flag uncertainty that affects the advice.
+
+Return `instructions` with scope, authority and revision; `recommendations` with the suggested action, matching project facts, limitations and evidence references; and `open_questions` and `coverage` describing material gaps. Missing precedents still permit standing instructions. A thin brief can yield conditional guidance and a focused question. The UI and MCP submit the same request shape. Any cache key must distinguish the brief, task, optional inputs, effective grants and versions of consulted knowledge; changes in the searchable corpus must also invalidate discovery results that could gain a new precedent.
+
+**Guidance inference policy.** Use a dedicated, operator-configurable `guidance` task in the existing LLM gateway. Its default route order is local inference followed by direct OpenAI on an eligible fallback. Model identifiers come from the route catalog. Both the UI and MCP inherit the same active profile, deployment settings, source permissions and budget checks. Apply destination restrictions to the complete assembled input, including the caller's project brief and retrieved evidence. If inference cannot complete within policy, return deterministically applicable guidance and identify the unavailable assessment.
+
 ### Decisions
 
 **Core requirement: automatically organize incoming knowledge.** Ingestion must discover, maintain and explain project hierarchies and typed relationships without requiring routine labeling or approval. The navigator also supports direct creation, correction and dismissal of links. Evaluate this capability end to end as part of ingestion and reconciliation.

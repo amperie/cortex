@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cortex guidance</title>
+<style>body{font:16px/1.5 system-ui;max-width:55rem;margin:2rem auto;padding:0 1rem;color:#18332b}label{display:block;margin:.65rem 0}textarea,input,select{display:block;padding:.5rem;box-sizing:border-box;width:100%;font:inherit}button{font:inherit;padding:.5rem 1rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}details{margin:1rem 0}#result{border-left:3px solid #39745e;padding-left:1rem}</style>
+<main><a href="/">Cortex</a><h1>Project guidance</h1>
+<label>Account<input id="account" value="codex-personal"></label><label>Project<input id="project" required></label>
+<form id="preview"><label>Project brief<textarea id="brief" required placeholder="Users, workflow and component responsibilities"></textarea></label>
+<label>Decision or task<textarea id="task" required></textarea></label><label>Constraints (one per line)<textarea id="constraints"></textarea></label>
+<label>Unknowns (one per line)<textarea id="unknowns"></textarea></label><label>Source references (one locator per line)<textarea id="refs"></textarea></label>
+<button>Get guidance</button></form><section id="result" aria-live="polite"></section>
+<details><summary>Review and edit standards</summary><button id="load">Load standards</button>
+<label>Standard<select id="choices"></select></label><form id="editor"><label>ID<input id="key" required></label><label>Wording<textarea id="wording" required></textarea></label>
+<label>Strength<select id="strength"><option>recommendation</option><option>instruction</option></select></label>
+<label>Status<select id="status"><option>proposed</option><option>approved</option><option>retired</option></select></label>
+<label>Project restriction (blank for personal default)<input id="scope"></label><label>Required project traits (comma-separated)<input id="traits"></label>
+<label>Overrides standard ID<input id="override"></label><label>Source references (one per line; use a thread and turn or document locator)<textarea id="citations"></textarea></label><button>Save revision</button></form></details>
+<p id="message" role="status"></p></main>
+<script type="module">
+const el=id=>document.getElementById(id),val=id=>el(id).value.trim(),lines=id=>val(id).split(/\n+/).map(s=>s.trim()).filter(Boolean);
+let records=[],revision=0,loadedAccount='';
+async function api(path,data){
+  const headers={'content-type':'application/json'};
+  const r=await fetch('/api/'+path,{method:'POST',headers,body:JSON.stringify({...data,account:val('account'),project:val('project')})});
+  if(!r.ok)throw Error(r.status===409?'The standard changed. Reload before editing.':'Request failed ('+r.status+')');return r.json();
+}
+function action(id,event,fn){el(id).addEventListener(event,async e=>{e.preventDefault();el('message').textContent='';try{await fn()}catch(err){el('message').textContent=err.message}})}
+action('preview','submit',async()=>{
+  const target=el('result');target.replaceChildren();
+  const r=await api('evidence/guidance',{project_brief:val('brief'),task:val('task'),constraints:lines('constraints'),unknowns:lines('unknowns'),references:lines('refs').map(locator=>({locator}))});
+  for(const item of r.recommendations){const links=r.advice.filter(a=>a.rule===item.id);item.passages=links.flatMap(a=>a.passages);item.precedents=links.map(a=>'Related passage: '+a.related_excerpt)}
+  for(const [title,items] of [['Instructions',r.instructions],['Recommendations',r.recommendations],['Open questions',r.open_questions]]){
+    if(!items.length)continue;const h=document.createElement('h2');h.textContent=title;target.append(h);
+    for(const item of items){const p=document.createElement('p');p.textContent=typeof item==='string'?item:[item.text,...item.project_facts??[],item.limitation,...item.precedents??[]].filter(Boolean).join(' ');target.append(p);
+      if(item.passages?.length){const draft=document.createElement('button');draft.textContent='Review as a proposed standard';draft.type='button';
+        draft.onclick=async()=>{try{await load();el('editor').closest('details').open=true;el('wording').value=item.text;el('scope').value=val('project');el('citations').value=item.passages.map(id=>'passage:'+id).join('\n');el('key').focus()}catch(e){el('message').textContent=e.message}};p.append(' ',draft)}}
+  }
+  const evidence=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');
+  summary.textContent='Sources, scope and model status';pre.textContent=JSON.stringify(r,null,2);evidence.append(summary,pre);target.append(evidence);
+  for(const p of r.coverage.passages){const open=document.createElement('button'),original=document.createElement('pre');open.type='button';open.textContent='Open '+p.project+' · passage '+p.id;
+    open.onclick=async()=>{original.textContent='';try{original.textContent=(await api('evidence/guidance-passage',{source_project:p.project,passage:p.id})).excerpt}catch(e){original.textContent=e.message}};evidence.append(open,original);
+    const draft=document.createElement('button');draft.type='button';draft.textContent='Draft a standard from '+p.project+' · passage '+p.id;
+    draft.onclick=async()=>{try{await load();el('editor').closest('details').open=true;el('wording').value=p.excerpt;el('scope').value=val('project');el('citations').value='passage:'+p.id;el('key').focus()}catch(e){el('message').textContent=e.message}};evidence.append(draft)}
+});
+function select(){const r=records.find(r=>r.id===val('choices'));revision=r?.revision??0;
+  for(const [k,v] of Object.entries({key:r?.id,wording:r?.text,strength:r?.strength??'recommendation',status:r?.status??'proposed',scope:r?.project,traits:r?.requires.join(', '),override:r?.overrides,citations:r?.sources.join('\n')}))el(k).value=v??'';
+  el('key').readOnly=!!r;
+}
+async function load(id=''){records=await api('guidance-standards',{action:'list'});loadedAccount=val('account');
+  el('choices').replaceChildren(new Option('New standard',''),...records.map(r=>new Option(r.id+' · '+r.status,r.id)));el('choices').value=id;select()}
+action('load','click',()=>load());action('choices','change',select);
+action('editor','submit',async()=>{if(loadedAccount!==val('account'))throw Error('Load standards for this account first.');
+  const id=val('key');await api('guidance-standards',{action:'revise',id,revision,entry:{text:val('wording'),strength:val('strength'),project:val('scope')||null,status:val('status'),requires:val('traits').split(',').map(s=>s.trim()).filter(Boolean),sources:lines('citations'),...(val('override')&&{overrides:val('override')})}});
+  await load(id);el('message').textContent='Revision saved.'});
+</script></html>
