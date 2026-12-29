@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Test the service boundary without touching Docker, a database or systemd.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/home/cortex"
+export HOME="$tmp/home" PATH="$tmp/bin:$PATH" TRACE="$tmp/trace"
+cat > "$tmp/bin/systemctl" <<'MOCK'
+#!/usr/bin/env bash
+echo "$*" >> "$TRACE"
+case "$2" in
+  is-enabled) [[ $4 == cortex-passage-index.timer ]] ;;
+  is-active|cat) exit 3 ;;
+esac
+MOCK
+cat > "$tmp/bin/docker" <<'MOCK'
+#!/usr/bin/env bash
+echo "$*" >> "$TRACE"
+MOCK
+chmod +x "$tmp/bin/"*
+bash "$root/deploy/cortex.sh" start
+grep -qx -- '--user start cortex-passage-index.timer' "$TRACE"
+if grep -Eq -- '--user start cortex-(import-worker.timer|replay.path)' "$TRACE"; then exit 1; fi
+bash "$root/deploy/cortex.sh" stop
+grep -qx -- '--user stop cortex-import-worker.service cortex-nuresa-sync.service cortex-passage-index.service cortex-replay.service' "$TRACE"
+bash "$root/deploy/z440-service.sh" stack
+bash "$root/deploy/z440-service.sh" stop-stack
+grep -q 'cortex-hindsight .* up -d$' "$TRACE"
+grep -q 'replay-ui.yaml stop$' "$TRACE"
+grep -q 'hindsight.compose.yaml stop$' "$TRACE"
+echo 'Lifecycle command checks passed'
+
+checkout="$tmp/checkout"
+mkdir -p "$checkout/deploy" "$HOME/cortex/deploy"
+cp "$root"/deploy/{cortex,z440-service}.sh "$checkout/deploy/"
+git -C "$checkout" init -q
+git -C "$checkout" add .
+git -C "$checkout" -c user.name=test -c user.email=test@localhost commit -qm fixture
+for file in config.yaml compose.yaml replay-ui.yaml deploy/hindsight.env deploy/hindsight-image.env; do
+  touch "$HOME/cortex/$file"
+done
+echo CORTEX_TAG=previous > "$HOME/cortex/.env"
+for tool in npm flock; do
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/bin/$tool"
+  chmod +x "$tmp/bin/$tool"
+done
+bash "$checkout/deploy/cortex.sh" install
+tag=$(git -C "$checkout" rev-parse HEAD)
+grep -qx "CORTEX_TAG=$tag" "$HOME/cortex/.env"
+grep -qx CORTEX_TAG=previous "$HOME/cortex/rollback/before-$tag.env"
+grep -q 'server node src/migrate.mjs' "$TRACE"
+grep -q "$tag/deploy/z440-service.sh" "$HOME/.config/systemd/user/cortex-replay.service.d/zz-manual-release.conf"
+echo 'Mock installation checks passed'

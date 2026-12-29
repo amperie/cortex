@@ -11,7 +11,7 @@ The historical fixture corpus included Canopy, Estuary, Transit and a frozen NUR
 
 ## Production setup
 
-Install the release by running `bash uat/install.sh` in `~/cortex/releases/<release-tag>` on the Z440. The service reads `~/cortex/.env` and the existing connector and indexer settings. The local inference controller uses the pinned Phi-4 Mini Instruct snapshot previously qualified on the RTX 3060 and the shared experiment locks. The optional fallback uses `OPENAI_API_KEY`. Quorum's Claude credential is an AWS Bedrock bearer token and is stored separately from the OpenAI credential.
+Install from the clean main checkout using the [manual Z440 procedure](README.md#manual-z440-installation). The service reads `~/cortex/.env` and the existing connector and indexer settings. The local inference controller uses the pinned Phi-4 Mini Instruct snapshot previously qualified on the RTX 3060 and the shared experiment locks. The optional fallback uses `OPENAI_API_KEY`. Quorum's Claude credential is an AWS Bedrock bearer token and is stored separately from the OpenAI credential.
 
 Supply a PostgreSQL URL as `CORTEX_PROVISION_DSN` in the host-only, mode-0600 `~/cortex/provision.env`. This operator connection must be able to create a database on the Cortex cluster owned by the existing Cortex application role and install the vector extension there. The web server does not receive the provisioning credentials. Keep the source corpus, manifest and enrolled sample under `~/cortex/corpus-v1`.
 

@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Manual lifecycle for the existing Z440 installation.
+set -euo pipefail
+base="$HOME/cortex"
+units="$HOME/.config/systemd/user"
+here=$(cd "$(dirname "$0")/.." && pwd -P)
+core=(cortex-stack.service cortex-local-model.service cortex-passage-encoder.service)
+jobs=(cortex-import-worker cortex-nuresa-sync cortex-passage-index cortex-replay)
+triggers=(cortex-import-worker.timer cortex-nuresa-sync.timer cortex-passage-index.timer cortex-replay.path)
+ctl() { systemctl --user "$@"; }
+fail() { echo "$*" >&2; exit 1; }
+
+case ${1:-} in
+  start)
+    ctl start "${core[@]}"
+    for unit in "${triggers[@]}"; do
+      if ctl is-enabled --quiet "$unit"; then ctl start "$unit"; fi
+    done
+    exit ;;
+  stop)
+    ctl stop "${triggers[@]}"
+    ctl stop "${jobs[@]/%/.service}"
+    ctl stop cortex-local-model.service cortex-passage-encoder.service
+    ctl stop cortex-stack.service
+    exit ;;
+  status)
+    exec systemctl --user --no-pager list-units --all 'cortex*' ;;
+  install) ;;
+  *) fail "Usage: bash deploy/cortex.sh {install|start|stop|status}" ;;
+esac
+
+# Use the checked-out revision even if the operator runs this from elsewhere.
+tag=$(git -C "$here" rev-parse HEAD)
+[[ -z $(git -C "$here" status --porcelain) ]] || fail "Install from a clean checkout."
+release="$base/releases/$tag"
+for path in .env config.yaml compose.yaml replay-ui.yaml deploy/hindsight.env deploy/hindsight-image.env; do
+  [[ -r "$base/$path" ]] || fail "Missing existing Z440 configuration: $base/$path"
+done
+mkdir -p "$base/releases" "$base/rollback" "$units"
+exec 9>"$base/.install.lock"
+flock -n 9 || fail "Another install is running."
+for unit in "${jobs[@]}"; do
+  if ctl is-active --quiet "$unit.service"; then fail "Wait for $unit.service to finish."; fi
+done
+active_triggers=()
+restore_triggers() {
+  for unit in "${active_triggers[@]}"; do ctl start "$unit"; done
+}
+tmp=$(mktemp -d "$base/releases/.install.XXXXXXXX")
+trap 'rm -rf -- "$tmp"; restore_triggers' EXIT
+if [[ ! -d "$release" ]]; then
+  git -C "$here" archive "$tag" | tar -x -C "$tmp"
+  mv "$tmp" "$release"
+fi
+cd "$release"
+npm ci --omit=dev --ignore-scripts
+docker build --target server -t "ghcr.io/amperie/cortex-server:$tag" .
+docker build --target worker -t "ghcr.io/amperie/cortex-worker:$tag" .
+export CORTEX_TAG="$tag"
+for unit in "${triggers[@]}"; do
+  if ctl is-active --quiet "$unit"; then
+    active_triggers+=("$unit")
+    ctl stop "$unit"
+  fi
+done
+for name in "${jobs[@]}"; do
+  if ctl is-active --quiet "$name.service"; then fail "Wait for $name.service to finish."; fi
+done
+# Same network, secrets and database as the actual server. No published ports.
+docker compose --project-directory "$base" -p cortex -f "$base/compose.yaml" -f "$base/replay-ui.yaml" run --rm --no-deps -T server node src/migrate.mjs
+
+cp -pn "$base/.env" "$base/rollback/before-$tag.env"
+envtmp=$(mktemp "$base/.env.XXXXXXXX")
+sed '/^CORTEX_TAG=/d' "$base/.env" > "$envtmp"
+printf '\nCORTEX_TAG=%s\n' "$tag" >> "$envtmp"
+mv "$envtmp" "$base/.env"
+
+# Retain site-specific environment and resource settings. Override obsolete
+# release paths even on machines with older service drop-ins.
+for name in stack local-model passage-encoder import-worker nuresa-sync passage-index replay; do
+  unit="cortex-$name.service"
+  case "$name" in
+    local-model|passage-encoder) type=simple ;;
+    *) type=oneshot ;;
+  esac
+  if ! ctl cat "$unit" >/dev/null 2>&1; then
+    printf '[Unit]\nDescription=Cortex %s\n[Service]\nType=%s\n[Install]\nWantedBy=default.target\n' "$name" "$type" > "$units/$unit"
+  fi
+  mkdir -p "$units/$unit.d"
+  {
+    printf '[Service]\nWorkingDirectory=%s\nExecStart=\nExecStart=/bin/bash "%s/deploy/z440-service.sh" %s\n' "$release" "$release" "$name"
+    if [[ $name == import-worker ]]; then
+      printf 'ExecStop=\nExecStop=-/snap/bin/docker stop cortex-scheduled-import\n'
+    fi
+    if [[ $name == stack ]]; then
+      printf 'RemainAfterExit=yes\nExecStop=\nExecStop=/bin/bash "%s/deploy/z440-service.sh" stop-stack\nTimeoutStartSec=300\n' "$release"
+    fi
+  } > "$units/$unit.d/zz-manual-release.conf"
+done
+for item in import-worker:1min nuresa-sync:15min passage-index:5min; do
+  name=${item%:*}; interval=${item#*:}; unit="cortex-$name.timer"
+  if ! ctl cat "$unit" >/dev/null 2>&1; then
+    printf '[Unit]\nDescription=Cortex %s schedule\n[Timer]\nOnActiveSec=%s\nOnUnitInactiveSec=%s\n[Install]\nWantedBy=timers.target\n' "$name" "$interval" "$interval" > "$units/$unit"
+  fi
+done
+if ! ctl cat cortex-replay.path >/dev/null 2>&1; then
+  printf '[Unit]\nDescription=Cortex replay requests\n[Path]\nPathExists=%s/replay-control/request\n[Install]\nWantedBy=default.target\n' "$base" > "$units/cortex-replay.path"
+fi
+ctl daemon-reload
+ctl enable "${core[@]}"
+ctl restart cortex-stack.service
+ctl restart cortex-local-model.service cortex-passage-encoder.service
+echo "Installed Cortex $tag"
