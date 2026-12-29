@@ -11,6 +11,12 @@ cat > "$tmp/bin/systemctl" <<'MOCK'
 echo "$*" >> "$TRACE"
 case "$2" in
   show) [[ ${MOCK_BUS_DOWN:-0} != 1 ]] ;;
+  list-units)
+    for unit in "${@:3}"; do
+      if [[ $unit == cortex-import-worker.service || $unit == cortex-passage-index.timer ]]; then
+        echo "$unit loaded active running"
+      fi
+    done ;;
   is-enabled) [[ $4 == cortex-passage-index.timer ]] ;;
   is-active|cat) exit 3 ;;
 esac
@@ -18,6 +24,7 @@ MOCK
 cat > "$tmp/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 echo "$*" >> "$TRACE"
+if [[ ${MOCK_BUILD_FAIL:-0} == 1 && $1 == build ]]; then exit 1; fi
 MOCK
 chmod +x "$tmp/bin/"*
 for arg in help -h --help; do
@@ -61,7 +68,21 @@ mkdir -p "$units" "$backup"
 echo 'Description=Cortex passage-encoder' > "$units/$encoder"
 echo 'Environment=CORTEX_EMBED_PORT=48935' > "$backup/$encoder"
 echo 'Description=Site unit' > "$units/cortex-local-model.service"
+: > "$TRACE"
+if MOCK_BUILD_FAIL=1 bash "$checkout/cortex.sh" install; then exit 1; fi
+grep -qx cortex-passage-index.timer "$HOME/cortex/.install-resume-triggers"
+if grep -q -- '--user start' "$TRACE"; then exit 1; fi
+: > "$TRACE"
 bash "$checkout/cortex.sh" install
+awk '/--user stop cortex-passage-index.timer/ {t=NR}
+     /--user stop cortex-import-worker.service/ {j=NR}
+     /hindsight.compose.yaml stop$/ {s=NR}
+     /^build --target server/ {b=NR}
+     /server node src\/migrate.mjs/ {m=NR}
+     /--user start cortex-stack.service/ {c=NR}
+     /--user start cortex-passage-index.timer/ {r=NR}
+     END {exit !(t && t<j && j<s && s<b && b<m && m<c && c<r)}' "$TRACE"
+[[ ! -e "$HOME/cortex/.install-resume-triggers" ]]
 cmp "$backup/$encoder" "$units/$encoder"
 grep -qx 'Description=Site unit' "$units/cortex-local-model.service"
 tag=$(git -C "$checkout" rev-parse HEAD)

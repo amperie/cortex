@@ -61,15 +61,30 @@ done
 mkdir -p "$base/releases" "$base/rollback" "$units"
 exec 9>"$base/.install.lock"
 flock -n 9 || fail "Another install is running."
-for unit in "${jobs[@]}"; do
-  if ctl is-active --quiet "$unit.service"; then fail "Wait for $unit.service to finish."; fi
-done
-active_triggers=()
-restore_triggers() {
-  for unit in "${active_triggers[@]}"; do ctl start "$unit"; done
-}
+# Save active schedules until a successful cutover, including across retries.
+pending="$base/.install-resume-triggers"
 tmp=$(mktemp -d "$base/releases/.install.XXXXXXXX")
-trap 'rm -rf -- "$tmp"; restore_triggers' EXIT
+trap 'rm -rf -- "$tmp"' EXIT
+active=$(ctl list-units --state=active,activating --plain --no-legend "${triggers[@]}")
+for unit in "${triggers[@]}"; do
+  if awk -v u="$unit" '$1==u {found=1} END {exit !found}' <<< "$active"; then
+    if ! grep -Fqx "$unit" "$pending" 2>/dev/null; then echo "$unit" >> "$pending"; fi
+  fi
+done
+stop_loaded() {
+  local listing unit
+  listing=$(ctl list-units --all --plain --no-legend "$@")
+  for unit in "$@"; do
+    if awk -v u="$unit" '$1==u && $2!="not-found" {found=1} END {exit !found}' <<< "$listing"; then
+      ctl stop "$unit"
+    fi
+  done
+}
+stop_loaded "${triggers[@]}"
+stop_loaded "${jobs[@]/%/.service}" cortex-local-model.service cortex-passage-encoder.service cortex-stack.service
+# Older installations started these Compose projects outside of systemd.
+bash "$here/deploy/z440-service.sh" stop-stack
+
 if [[ ! -d "$release" ]]; then
   git -C "$here" archive "$tag" | tar -x -C "$tmp"
   mv "$tmp" "$release"
@@ -79,15 +94,6 @@ npm ci --omit=dev --ignore-scripts
 docker build --target server -t "ghcr.io/amperie/cortex-server:$tag" .
 docker build --target worker -t "ghcr.io/amperie/cortex-worker:$tag" .
 export CORTEX_TAG="$tag"
-for unit in "${triggers[@]}"; do
-  if ctl is-active --quiet "$unit"; then
-    active_triggers+=("$unit")
-    ctl stop "$unit"
-  fi
-done
-for name in "${jobs[@]}"; do
-  if ctl is-active --quiet "$name.service"; then fail "Wait for $name.service to finish."; fi
-done
 # Same network, secrets and database as the actual server. No published ports.
 docker compose --project-directory "$base" -p cortex -f "$base/compose.yaml" -f "$base/replay-ui.yaml" run --rm --no-deps -T server node src/migrate.mjs
 
@@ -143,6 +149,10 @@ if [[ ! -e "$units/cortex-replay.path" ]] && ! ctl cat cortex-replay.path >/dev/
 fi
 ctl daemon-reload
 ctl enable "${core[@]}"
-ctl restart cortex-stack.service
-ctl restart cortex-local-model.service cortex-passage-encoder.service
+ctl start cortex-stack.service
+ctl start cortex-local-model.service cortex-passage-encoder.service
+for unit in "${triggers[@]}"; do
+  if [[ -f $pending ]] && grep -Fqx "$unit" "$pending"; then ctl start "$unit"; fi
+done
+rm -f -- "$pending"
 echo "Installed Cortex $tag"
