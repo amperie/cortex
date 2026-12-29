@@ -1,6 +1,8 @@
 {
   "url": "https://cortex.example.org",
   "checkpoint": "/absolute/private/path/cortex-worker-checkpoint.json",
+  "inboxRoot": "/absolute/path/to/approved-inbox",
+  "inboxAccounts": ["codex-personal"],
   "feeds": [
     {
       "kind": "codex-local",

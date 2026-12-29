@@ -26,7 +26,7 @@
 
 <output id="status" aria-live="polite"></output>
 <section id="content" hidden><details><summary>Connected feeds and import methods</summary><ul id="feeds"></ul></details>
-<form id="filters"><label>Source <select name="kind"><option value="">All sources</option><option value="chat">Chats</option><option value="attachment">Chat attachments</option><option value="dataset">Experiment datasets</option><option value="google-drive">Google Drive</option><option value="pdf">PDFs</option><option value="website">Web pages</option></select></label>
+<form id="filters"><label>Source <select name="kind"><option value="">All sources</option><option value="chat">Chats</option><option value="attachment">Chat attachments</option><option value="dataset">Experiment datasets</option><option value="google-drive">Google Drive</option><option value="pdf">PDFs</option><option value="markdown">Markdown notes</option><option value="website">Web pages</option></select></label>
 <label>Find <input type="search" name="q" maxlength="256" placeholder="Title, account, project or ID"></label><button>Search</button></form>
 <div id="items"></div><nav><button id="prev">Previous</button><button id="next">Next</button></nav></section></main>
 <script>
@@ -50,6 +50,7 @@ async function show(message=''){
     const state=item.pending?'Re-import queued':item.checked?'Last import or check '+new Date(item.checked).toLocaleString():'Awaiting source check';
     info.append(name,meta,el('small',state+(item.records!=null?' · '+item.records+' records':'')));row.append(info);
     if(item.kind==='google-drive'){info.append(el('small',item.source==='Google Drive API'?'Synced from enrolled Drive files and folders':'Mounted Google Drive snapshot'));$('items').append(row);continue;}
+    if(item.kind==='markdown'){row.append(el('small','Managed by watched folder'));$('items').append(row);continue;}
     if(item.kind==='attachment'){row.append(el('small','Follows chat import selection'));$('items').append(row);continue;}
     const label=el('label'),box=el('input');box.type='checkbox';box.disabled=Boolean(databaseSelection);box.checked=item.enabled;
     box.setAttribute('aria-label','Enable import for '+item.title);label.append(box,' Import');row.append(label);

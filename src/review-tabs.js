@@ -170,9 +170,9 @@ async function loadFolders(){
     for(const row of folders){
       const item=el('article'),toggle=el('button',row.enabled?'Turn off':'Turn on'),edit=el('button','Edit');
       const checked=row.checked?new Date(row.checked).toLocaleString():'Awaiting scan';
-      item.append(el('span',row.folder+' · '+row.kind+' · '+row.account+' on '+row.device),el('small',(row.enabled?'Enabled':'Off')+' · '+checked+(row.errors?' · scan errors: '+row.errors:'')),toggle,edit);
+      item.append(el('span',[row.origin,row.folder].filter(Boolean).join(' · ')+' · '+row.kind+' · '+row.account+' on '+row.device),el('small',(row.enabled?'Enabled':'Off')+' · '+checked+(row.errors?' · scan errors: '+row.errors:'')),toggle,edit);
       toggle.onclick=async()=>{toggle.disabled=true;try{await api('watched-folders',{...row,enabled:!row.enabled});await loadFolders()}catch(e){status.textContent=e.message}finally{toggle.disabled=false}};
-      edit.onclick=()=>{form.dataset.id=row.id;controls.device.value=row.device;fillAccounts(row.account);controls.kind.value=row.kind;controls.folder.value=row.folder;controls.enabled.checked=row.enabled;controls.cancel.hidden=false;controls.folder.focus()};
+      edit.onclick=()=>{form.dataset.id=row.id;controls.device.value=row.device;fillAccounts(row.account);controls.kind.value=row.kind;controls.origin.value=row.origin;controls.folder.value=row.folder;controls.enabled.checked=row.enabled;controls.cancel.hidden=false;controls.folder.focus()};
       list.append(item);
     }
     form.onsubmit=async e=>{

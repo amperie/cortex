@@ -5,10 +5,32 @@ from pathlib import Path
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "deploy"))
-from google_drive_sync import DOC, FOLDER, Drive, doc_tabs, enroll, inventory, sync
+from google_drive_sync import DOC, FOLDER, Drive, doc_tabs, drive_filing, enroll, inventory, sync
 
 
 class DriveTests(unittest.TestCase):
+    def test_filing_changes_with_descriptions_and_moves(self):
+        def item(fid,name,parent,kind="text/markdown"):
+            return dict(id=fid,name=name,parents=[parent],mimeType=kind,version="1",capabilities={"canDownload":True})
+        files={f["id"]:f for f in [item("r","Notebook","",FOLDER),item("p","Drafts","r",FOLDER),
+               item("top","metadata.md","r"),item("sub","metadata.md","p"),item("n","note.md","p")]}
+        api=Mock()
+        api.metadata.side_effect=files.get
+        bodies={"top":"---\nproject: Quorum\n---\nResearch notes","sub":"idea: Reuse"}
+        api.content.side_effect=lambda f:([bodies[f["id"]]],"text")
+        def note():
+            controls,filing=drive_filing(api,files,["r"])
+            self.assertNotIn("top",filing)
+            return filing["n"]
+        self.assertEqual(note()["filingHierarchy"],["Quorum","Reuse"])
+        self.assertEqual([m["path"] for m in note()["metadata"]],["metadata.md","Drafts/metadata.md"])
+        bodies["top"]="project: Research"
+        self.assertEqual(note()["project"],"Research")
+        files["n"]["parents"]=["r"]
+        self.assertEqual(note()["filingHierarchy"],["Research"])
+        del files["top"]
+        self.assertEqual(note()["metadata"],[])
+
     def test_postgres_import_replay_and_withdrawal(self):
         import pgserver
         import psycopg
@@ -17,7 +39,7 @@ class DriveTests(unittest.TestCase):
             server = pgserver.get_server(Path(tmp), cleanup_mode="stop")
             try:
                 with psycopg.connect(server.get_uri(), autocommit=True) as db:
-                    for prefix in ("0001","0003","0004","0019","0028","0031"):
+                    for prefix in ("0001","0003","0004","0019","0028","0031","0035","0038","0039"):
                         db.execute(next(migrations.glob(prefix+"_*.sql")).read_text(encoding="utf-8"))
                     db.execute("ALTER TABLE documents ADD COLUMN import_enabled boolean DEFAULT true")
                     scope = {"roots":["file"], "shared_drive":None}
@@ -37,6 +59,29 @@ class DriveTests(unittest.TestCase):
                     api.metadata.return_value = None
                     self.assertEqual(sync(db,api,"research",scope)["withdrawn"],1)
                     self.assertIsNone(db.execute(query).fetchone())
+                    root=dict(id="root",name="Notebook",mimeType=FOLDER,version="1")
+                    note=dict(id="note",name="test.md",mimeType="text/markdown",parents=["root"],
+                              version="1",capabilities={"canDownload":True})
+                    descriptor={**note,"id":"meta","name":"metadata.md"}
+                    files={f["id"]:f for f in (root,note,descriptor)}
+                    api.metadata.side_effect=files.get
+                    api.children.side_effect=lambda _:list(files.values())[1:]
+                    bodies={"note":"Drive note","meta":"project: Initial\nNotes on transferability."}
+                    api.content.side_effect=lambda f:([bodies[f["id"]]],"text") if f["id"] in bodies else ([],"folder")
+                    scope={"roots":["root"],"shared_drive":None}
+                    def projected():
+                        sync(db,api,"notes",scope,force=True)
+                        return db.execute("SELECT record,passage,project FROM hydrated_passages WHERE account='notes' AND kind='document'").fetchall()
+                    (record,passage,project),=projected()
+                    self.assertEqual(project,"Initial")
+                    search="SELECT record,part FROM hydrated_passages WHERE account='notes' AND words @@ plainto_tsquery('simple','transferability')"
+                    self.assertEqual(db.execute(search).fetchall(),[(record,"metadata.md")])
+                    bodies["meta"]="project: Revised"
+                    descriptor["version"]="2"
+                    self.assertEqual(projected(),[(record,passage,"Revised")])
+                    self.assertFalse(db.execute(search).fetchall())
+                    del files["meta"]
+                    self.assertEqual(projected(),[(record,passage,"Unassigned")])
             finally:
                 server.cleanup()
 

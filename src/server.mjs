@@ -1,4 +1,5 @@
 import { digest,refreshDigest,skipReason } from "./research.mjs";
+import {markdownRequest} from './markdown-source.mjs';
 import {folderFields,saveFolder} from "./watched-folders.mjs";
 import http from "node:http";
 import {open} from "node:fs/promises";
@@ -292,7 +293,7 @@ http
             await pool.query("SELECT * FROM feeds ORDER BY device,account")
           ).rows,
           projects: (await pool.query("SELECT * FROM projects")).rows,
-          documentScopes: (await pool.query("SELECT DISTINCT account,'Unassigned' AS project FROM documents")).rows,
+          documentScopes: (await pool.query("SELECT DISTINCT account,coalesce(to_jsonb(documents)->'folder_source'->>'project','Unassigned') AS project FROM documents")).rows,
         });
       }
       if (req.method !== "POST") fail(404);
@@ -302,7 +303,7 @@ http
         parts = [];
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > (path === "/api/attachment" && device ? 34_000_000 : path === "/api/document" ? 14_100_000 : 2_000_000)) fail(413);
+        if (size > (path === "/api/attachment" && device ? 34_000_000 : (path === "/api/document" || path === "/api/markdown-body" || path === "/api/markdown-sync") ? 14_100_000 : 2_000_000)) fail(413);
         parts.push(chunk);
       }
       let b;
@@ -446,7 +447,7 @@ http
       }
       if (path === "/api/passage") {
         if (!str(b.id) || !Number.isInteger(b.page) || b.page < 1 || b.page > 500) fail(400);
-        const {rows} = await pool.query("SELECT title,url,pages->>($3::int-1) AS body,jsonb_array_length(pages) AS count FROM documents WHERE account=$1 AND id=$2",[b.account,b.id,b.page]);
+        const {rows} = await pool.query("SELECT title,url,to_jsonb(documents)->'folder_source' AS source,pages->>($3::int-1) AS body,jsonb_array_length(pages) AS count FROM documents WHERE account=$1 AND id=$2",[b.account,b.id,b.page]);
         if (rows[0]?.body == null) fail(404);
         return send(200,rows[0]);
       }
@@ -511,7 +512,10 @@ http
       ).rows[0].revision;
       let groupProfile;
       let result = { revision: rev };
-      if(path==="/api/attachment" && device) {
+      if(['/api/markdown-start','/api/markdown-sync','/api/markdown-body'].includes(path) && device && !selected){
+        if(b.revision!==rev)fail(409);
+        result=await markdownRequest(db,device[0],b,path.split('-').at(-1));
+      }else if(path==="/api/attachment" && device) {
         if(b.revision!==rev) fail(409);
         if(!str(b.id)||!str(b.turn)||!str(b.name)||!str(b.ref,64)||!["stored","too large","unavailable"].includes(b.status)) fail(400);
         const permitted=await db.query(`SELECT 1 FROM turns t JOIN (${query}) c USING(account,id)

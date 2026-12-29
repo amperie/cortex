@@ -12,10 +12,10 @@ export async function inboxPath(root,folder){
   if(relative(resolve(base,folder),target))throw Error('Watched folder aliases are unsupported');
   return target;
 }
-export const folderFields='id::text,device,account,kind,folder,enabled,checked,errors';
+export const folderFields='id::text,device,account,kind,folder,enabled,checked,errors,origin';
 export async function saveFolder(pool,devices,b){
   const reject=(code,message)=>{throw Object.assign(Error(message),{code})};
-  if(!b || typeof b.enabled!=='boolean'||!validFolder(b.folder)||!['claude-export','chatgpt-export'].includes(b.kind)||
+  if(!b || typeof b.enabled!=='boolean'||!validFolder(b.folder)||typeof (b.origin??'')!=='string'||(b.origin??'').length>1024||!['markdown','claude-export','chatgpt-export'].includes(b.kind)||
     (b.id!=null&&!/^[1-9]\d*$/.test(b.id)))reject(400,'Invalid watched folder');
   if(!Object.hasOwn(devices,b.device)||devices[b.device].documentImport||!devices[b.device].accounts.includes(b.account))reject(403,'Worker is not enrolled for this workspace');
   const db=await pool.connect();
@@ -29,9 +29,9 @@ export async function saveFolder(pool,devices,b){
       return s.id!==String(b.id) && (existing===requested || existing.startsWith(requested+'/') || requested.startsWith(existing+'/'));
     }))
       reject(409,'This folder overlaps another watched folder');
-    const args=[b.device,b.account,b.kind,b.folder,b.enabled];
-    const result=b.id==null?await db.query('INSERT INTO watched_folders(device,account,kind,folder,enabled) VALUES($1,$2,$3,$4,$5) RETURNING id::text',args):
-      await db.query('UPDATE watched_folders SET device=$1,account=$2,kind=$3,folder=$4,enabled=$5,checked=NULL,errors=NULL WHERE id=$6 RETURNING id::text',[...args,b.id]);
+    const args=[b.device,b.account,b.kind,b.folder,b.enabled,b.origin??''];
+    const result=b.id==null?await db.query('INSERT INTO watched_folders(device,account,kind,folder,enabled,origin) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::text',args):
+      await db.query('UPDATE watched_folders SET device=$1,account=$2,kind=$3,folder=$4,enabled=$5,origin=$6,checked=NULL,errors=NULL WHERE id=$7 RETURNING id::text',[...args,b.id]);
     if(!result.rowCount)reject(404,'Unknown watched folder');
     await db.query('UPDATE state SET revision=revision+1 WHERE id=1');
     await db.query('COMMIT');return result.rows[0];

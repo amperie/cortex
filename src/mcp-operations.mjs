@@ -26,8 +26,8 @@ export const operations=[
   ['admin','drive_folders','POST','drive','List or search authorized Drive folders after pairing.',{search:opt,page:opt}],
   ['admin','drive_connect','POST','drive','Import the selected Drive folder into the configured Cortex account.',{folder:str}],
   ['admin','drive_disconnect','POST','drive','Stop syncing the Drive connection for the configured Cortex account.',none],
-  ['admin','watched_folders','GET','watched-folders','List watched export folders and eligible workspace workers.',none],
-  ['admin','save_watched_folder','POST','watched-folders','Configure a workspace export folder under the worker inbox.',{id:opt,device:str,folder:str,kind:z.enum(['claude-export','chatgpt-export']),enabled:z.boolean()}],
+  ['admin','watched_folders','GET','watched-folders','List watched source folders and eligible workspace workers.',none],
+  ['admin','save_watched_folder','POST','watched-folders','Configure a workspace source folder under the worker inbox.',{id:opt,device:str,folder:str,origin:opt,kind:z.enum(['markdown','claude-export','chatgpt-export']),enabled:z.boolean()}],
   ['admin','databases','GET','databases','List preserved ingest databases and releases.',none],
   ['admin','delete_ingest','POST','delete-ingest','Permanently delete the named saved ingest. Confirmation must equal its exact name.',{name:str,confirm:str}],
   ['admin','replay_status','GET','replay-status','Read the production replay status.',none],
@@ -51,12 +51,15 @@ export const operations=[
   ['admin','review','POST','analysis-review','List or resolve import review decisions.',{action:z.enum(['keep','skip']).optional(),id:opt,turn:opt,jobKey:opt}],
   ['admin','import_mode','POST','import-mode','Set project import mode.',{mode:z.enum(['full','research'])}],
   ['admin','rule','POST','rule','Change an import rule, including erasure.',{id:str,scope:z.enum(['project','chat']),action:z.enum(['include','skip','erase'])}],
+  ['worker','markdown_start','POST','markdown-start','Start a Markdown source scan.',{revision:str}],
+  ['worker','markdown_body','POST','markdown-body','Stage verified note text for the active scan.',{revision:str,token:str,hash:str,body:str}],
+  ['worker','markdown_sync','POST','markdown-sync','Reconcile a complete manifest for all enabled Markdown folders in this workspace.',{revision:str,token:str,files:z.array(z.object({folderId:str,path:str,key:str.nullable(),hash:str})),metadata:z.array(z.object({folderId:str,path:str,body:str})).optional()}],
   ['worker','watch','GET','watch','Wait for a policy revision change.',{revision:str}],
   ['worker','discover','POST','discover','Report a discovered chat.',{id:str,title:str,projectName:opt,feedKind:opt,needsManifest:z.boolean().optional()}],
   ['worker','import','POST','import','Upload an eligible turn batch.',{id:str,revision:str,turns:z.array(z.object({id:str,role:z.enum(['user','assistant']),text:str,at:opt,parent:opt,previousTurn:opt,previousHash:opt,hasOutputs:z.boolean().optional(),position:z.number().int().optional()})),complete:z.boolean().optional()}],
   ['worker','attachment','POST','attachment','Upload attachment status or bytes.',{id:str,turn:str,name:str,ref:str,status:str,revision:str,base64:opt}],
   ['worker','health','POST','health','Report feed health.',{kind:str,errors:z.number().int()}],
-  ['worker','policy','POST','policy','Read or acknowledge the policy revision.',{ack:opt}]
+  ['worker','policy','POST','policy','Read or acknowledge the policy revision.',{ack:opt,inbox:z.boolean().optional()}]
 ];
 
 export function registerOperations(server,profile,{url,token,account,project}){

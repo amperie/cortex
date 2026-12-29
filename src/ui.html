@@ -110,13 +110,14 @@
       <p role="status"></p><div class="proposals"></div><button class="next" hidden>Next page</button>
     </section>
     <section id="admin" hidden><h2>Admin</h2>
-      <h3>Watched export folders</h3>
-      <p>Drop completed exports into the selected worker’s inbox. Existing import rules determine which conversations enter Cortex.</p>
+      <h3>Watched folders</h3>
+      <p>Markdown folders import recursively. The first subfolder names the project, the next names the idea, and deeper folders remain browsable.</p>
       <div id="folder-list"></div><p id="folder-status" role="status"></p>
       <form id="folder-settings" hidden><label>Worker <select name="device" required></select></label>
       <label>Workspace <select name="account" required></select></label>
-      <label>Source <select name="kind"><option value="claude-export">Claude export</option><option value="chatgpt-export">ChatGPT export</option></select></label>
+      <label>Source <select name="kind"><option value="markdown">Markdown notes</option><option value="claude-export">Claude export</option><option value="chatgpt-export">ChatGPT export</option></select></label>
       <label>Folder under worker inbox <input name="folder" placeholder="franki/claude" required></label>
+      <label>Source origin <input name="origin" maxlength="1024" placeholder="Personal research notebook"></label>
       <label><input name="enabled" type="checkbox" checked> Enabled</label>
       <button>Save folder</button> <button name="cancel" type="button" hidden>Cancel edit</button></form>
       <p><a href="/imports#drive-panel">Google Drive connections</a></p>

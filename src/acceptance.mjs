@@ -70,9 +70,9 @@ export async function acceptanceSnapshot(pool,account,policyQuery,groupMessages=
       edge('chat:'+r.id,'skipped',id);
     }
     const hasDrive=(await db.query("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='documents'::regclass AND attname='drive' AND NOT attisdropped) AS ok")).rows[0].ok;
-    for(const r of await rows(`SELECT d.id,title,url,kind,CASE WHEN kind='google-drive' THEN '[]'::jsonb ELSE pages END AS pages,${hasDrive?'d.drive':'NULL::jsonb'} AS drive,original_sha256,k.bucket,k.id AS object_id FROM documents d LEFT JOIN attachment_blobs b ON (b.account,b.sha256)=(d.account,d.original_sha256) LEFT JOIN file_objects k ON k.id=b.object_id WHERE d.account=$1`)) {
+    for(const r of await rows(`SELECT d.id,title,url,kind,to_jsonb(d)->'folder_source' AS folder_source,CASE WHEN kind='google-drive' THEN '[]'::jsonb ELSE pages END AS pages,${hasDrive?'d.drive':'NULL::jsonb'} AS drive,original_sha256,k.bucket,k.id AS object_id FROM documents d LEFT JOIN attachment_blobs b ON (b.account,b.sha256)=(d.account,d.original_sha256) LEFT JOIN file_objects k ON k.id=b.object_id WHERE d.account=$1`)) {
       const {pages,...meta}=r;
-      add('doc:'+r.id,r.title,'documents',meta);
+      add('doc:'+r.id,r.title,'documents',r.folder_source?{...meta,project:r.folder_source.project??'Unassigned',idea:r.folder_source.idea}:meta);
       if(r.drive?.parent)edge('doc:'+r.drive.parent,'contains','doc:'+r.id);
       pages.forEach((text,i)=>{
         const id='page:'+r.id+':'+(i+1);

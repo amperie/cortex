@@ -31,6 +31,10 @@
       const read=async(page)=>{
         const doc=await api("passage",{account:scope,id,page});
         reader.replaceChildren(el("small","Page "+page+" of "+doc.count),el("p",doc.body));
+        if(doc.source)reader.prepend(el('small',[doc.source.origin,doc.source.folder+'/'+doc.source.path,doc.source.present?'':'Last known location'].filter(Boolean).join(' · ')));
+        for(const entry of doc.source?.metadata||[]){
+          const details=el('details');details.append(el('summary',entry.path),el('pre',entry.body));reader.append(details);
+        }
         if(page>1) reader.append(btn("Previous page",()=>read(page-1)));
         if(page<doc.count) reader.append(btn("Next page",()=>read(page+1)));
       };

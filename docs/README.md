@@ -37,6 +37,32 @@ Run `node src/worker.mjs /path/to/worker.json --probe` for a read-only counts-on
 
 The worker posts catalog metadata first, then only selected visible transcript text. It checkpoints successful files and wakes on policy updates. During network outages it can spool selected chats using the last downloaded policy. On reconnect it refreshes policy before replay, discards excluded items and retries permitted batches idempotently. Spool files contain chat text: keep the checkpoint and its sibling spool directory in an OS-protected user folder. Until the first policy download succeeds, leave source files in place for backfill. Counts printed by incremental runs are for files processed during that pass. ZIP or extracted conversation JSON is supported; extract ZIPs exceeding the 256 MiB limit into the approved folder. Stable provider turn IDs deduplicate overlapping exports. Transcript ingestion excludes tool payloads. The collector can also upload supported attachment originals resolved from approved sources. Project labels come from Codex working directories or supplied export project IDs; path aliases across machines can require separate selection.
 
+## Markdown source folders
+
+Set `inboxRoot` to an existing absolute directory on the capture worker and enroll the workspace through `inboxAccounts` or an existing feed. Under **Admin → Watched folders**, choose the worker and workspace, select **Markdown notes**, enter an existing folder relative to that inbox and an optional source origin, then enable it. The running worker scans automatically. Use `--once` for an immediate scan. The inbox can be mounted read-only.
+
+For a source rooted at `notebooks`, the note `Quorum/Transfer/Experiments/trial.md` belongs to project **Quorum**, idea **Transfer**, and subfolder **Experiments**. Root-level files have no assigned project or idea. Each document keeps its source, complete relative path, ordered folder names, and UTF-8 Markdown text. Use the source hierarchy to browse and the Import inventory to search origins and paths. Both `.md` and `.markdown` are accepted, up to 1.5 MB per file. Directory links are skipped.
+
+A complete scan reconciles enabled Markdown folders together for each worker and workspace. Renames and moves update the document and its project, idea and hierarchy. A file removed from all scanned folders retains its text and last known path. If a source root itself moves, edit its existing watched-folder entry. An inaccessible configured root or unreadable note leaves the last completed scan intact. Disabling a source pauses reconciliation for it.
+
+Identity matching uses the filesystem identity, then the previous location, then a unique content match. For a note that will be copied between filesystems and edited during the move, give it a stable identifier in its opening Markdown front matter, for example `cortex_id: transfer-method` between two lines containing `---`. Use a different identifier for an independent copy. Duplicate explicit identifiers cause the scan to fail for review.
+
+### Folder descriptions and filing
+
+Place a UTF-8 file named `metadata.md` in any watched folder or enrolled Google Drive folder. For example:
+
+```markdown
+---
+project: Quorum
+idea: Transfer learning
+---
+Experiments and open questions about reusing a trained model across datasets.
+```
+
+Each imported file inherits the description from its folder and ancestors up to the enrolled root. The closest explicit value wins separately for project and idea. Omitted fields fall back to inherited values, then folder names. Use plain single-line values for the two filing fields. A prose-only file adds context and keeps the existing filing. The original path and the descriptions stay available in the document reader. Changes are applied on the next reconciliation, including to unchanged notes. The descriptor itself is reserved for folder context.
+
+Write as much background as the folder needs within the 1.5 MB file limit. Cortex indexes the full description in passages alongside each file that inherits it. A search can find a note through a phrase that appears only in its folder description. Those passages can be selected for questions and cite the relative `metadata.md` path and character range. The original note retains its own text and citations.
+
 ## Coverage evidence
 
 See the [Stage 1A qualification report](stage-1a-capture.md) for the live receipt, fixture results, and outstanding device and cloud checks.

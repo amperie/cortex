@@ -117,10 +117,20 @@ export async function graph(db,account) {
       }
     }
   }
-  const docs=(await db.query("SELECT id,title,url,links,original_sha256,original_size FROM documents WHERE account=$1",[account])).rows;
+  const docs=(await db.query("SELECT id,title,url,links,to_jsonb(documents)->'folder_source' AS source,original_sha256,original_size FROM documents WHERE account=$1",[account])).rows;
   const urls=new Map();
   for (const d of docs) {
     node("doc:"+d.id,d.title);
+    if(d.source?.present){
+      const s=d.source,root='folder:'+s.folderId;
+      let parent=node(root,s.folderId.startsWith('drive:')?s.folder:s.origin||s.folder);
+      const hierarchy=s.filingHierarchy??s.hierarchy;
+      for(const [i,name] of hierarchy.entries()){
+        const child=node(root+'/'+hierarchy.slice(0,i+1).map(encodeURIComponent).join('/'),name);
+        link(parent,'contains',child,'Source path');parent=child;
+      }
+      link(parent,'contains','doc:'+d.id,'Source path');
+    }
     if(d.url) {
       if(!urls.has(d.url)) urls.set(d.url,[]);
       urls.get(d.url).push(d.id);

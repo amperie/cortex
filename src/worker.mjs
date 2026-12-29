@@ -8,6 +8,7 @@ import {
 } from "node:fs/promises";
 import { dirname, resolve, join } from "node:path";
 import { createHash } from "node:crypto";
+import {syncMarkdown} from './markdown-source.mjs';
 import {inboxPath} from "./watched-folders.mjs";
 import { scan } from "./sources.mjs";
 import { original } from "./attachments.mjs";
@@ -183,6 +184,15 @@ async function cycle() {
       turns = 0,
       errors = 0;
     try {
+      if(feed.markdown){
+        revision=feed.revision;
+        try{
+          await syncMarkdown(inboxRoot,feed.markdown,(path,data)=>api(path,{...data,account:feed.account,revision}));
+        }catch(e){errors++;log.warn('capture.markdown_failed',{reason:e.message})}
+        for(const f of feed.markdown)await api('health',{account:feed.account,kind:'markdown',errors,folderId:f.id,revision});
+        if(errors&&process.argv.includes('--once'))process.exitCode=1;
+        continue;
+      }
       let chatRules, projectRules;
       if (!probe) {
         let p;
@@ -199,7 +209,9 @@ async function cycle() {
         projectRules = new Map(p.projects.map((p) => [p.project, p.choice]));
         if(!scheduled.has(feed.account)){
           scheduled.add(feed.account);
-          for(const f of p.folders||[])feeds.push({account:feed.account,folderId:f.id,kind:f.kind,folder:f.folder,revision});
+          const markdown=(p.folders||[]).filter(f=>f.kind==='markdown');
+          if(markdown.length)feeds.push({account:feed.account,markdown,kind:'markdown',revision});
+          for(const f of (p.folders||[]).filter(f=>f.kind!=='markdown'))feeds.push({account:feed.account,folderId:f.id,kind:f.kind,folder:f.folder,revision});
         }
         if(feed.settingsOnly){applied.set(feed.account,revision);continue}
         if(feed.folderId){
