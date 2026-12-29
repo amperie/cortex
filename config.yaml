@@ -228,9 +228,6 @@ deployment:
     connector: imports/connector.env
     provision: provision.env
   runtime:
-    routes:
-      local:
-        model: microsoft/Phi-4-mini-instruct
     settings:
       HOST: 0.0.0.0
       PORT: 8841
@@ -251,8 +248,8 @@ deployment:
       CORTEX_HINDSIGHT_READ_ONLY: true
       CORTEX_DRIVE_PYTHON: /opt/drive/bin/python
     localRuntime:
-      quantization: fp16
-      revision: cfbefacb99257ffa30c83adab238a50856ac3083
+      quantization: int8
+      revision: a09a35458c702b33eeacc393d103063234e8bc28
       modelPython: ~/cortex/runtime/model-env/bin/python
       ollamaBinary: ~/cortex/runtime/ollama/bin/ollama
       ollamaCache: ~/cortex/runtime/models
