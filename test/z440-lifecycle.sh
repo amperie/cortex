@@ -10,6 +10,7 @@ cat > "$tmp/bin/systemctl" <<'MOCK'
 #!/usr/bin/env bash
 echo "$*" >> "$TRACE"
 case "$2" in
+  show) [[ ${MOCK_BUS_DOWN:-0} != 1 ]] ;;
   is-enabled) [[ $4 == cortex-passage-index.timer ]] ;;
   is-active|cat) exit 3 ;;
 esac
@@ -24,6 +25,8 @@ for arg in help -h --help; do
   grep -q "Usage: ./cortex.sh COMMAND" <<< "$output"
 done
 [[ ! -e "$TRACE" ]]
+if MOCK_BUS_DOWN=1 bash "$root/cortex.sh" install 2>/dev/null; then exit 1; fi
+[[ $(wc -l < "$TRACE") -eq 2 && ! -d "$HOME/cortex/releases" ]]
 bash "$root/cortex.sh" start
 grep -qx -- '--user start cortex-passage-index.timer' "$TRACE"
 if grep -Eq -- '--user start cortex-(import-worker.timer|replay.path)' "$TRACE"; then exit 1; fi
@@ -51,7 +54,16 @@ for tool in npm flock; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/bin/$tool"
   chmod +x "$tmp/bin/$tool"
 done
+encoder=cortex-passage-encoder.service
+units="$HOME/.config/systemd/user"
+backup="$HOME/cortex/rollback/logging-2bef9fe-1798399872"
+mkdir -p "$units" "$backup"
+echo 'Description=Cortex passage-encoder' > "$units/$encoder"
+echo 'Environment=CORTEX_EMBED_PORT=48935' > "$backup/$encoder"
+echo 'Description=Site unit' > "$units/cortex-local-model.service"
 bash "$checkout/cortex.sh" install
+cmp "$backup/$encoder" "$units/$encoder"
+grep -qx 'Description=Site unit' "$units/cortex-local-model.service"
 tag=$(git -C "$checkout" rev-parse HEAD)
 grep -qx "CORTEX_TAG=$tag" "$HOME/cortex/.env"
 grep -qx CORTEX_TAG=previous "$HOME/cortex/rollback/before-$tag.env"

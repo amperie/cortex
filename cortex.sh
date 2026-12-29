@@ -10,6 +10,17 @@ triggers=(cortex-import-worker.timer cortex-nuresa-sync.timer cortex-passage-ind
 ctl() { systemctl --user "$@"; }
 fail() { echo "$*" >&2; exit 1; }
 
+# An SSH or tmux shell can inherit a stale address for a healthy user manager.
+case ${1:-} in
+  install|start|stop|status)
+    if ! ctl show --property=Version --value >/dev/null 2>&1; then
+      export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+      export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+      ctl show --property=Version --value >/dev/null ||
+        fail "Cannot reach the systemd user manager. Reconnect as the Cortex service user and check systemctl --user status."
+    fi ;;
+esac
+
 case ${1:-} in
   help|-h|--help)
     cat <<'HELP'
@@ -80,7 +91,9 @@ done
 # Same network, secrets and database as the actual server. No published ports.
 docker compose --project-directory "$base" -p cortex -f "$base/compose.yaml" -f "$base/replay-ui.yaml" run --rm --no-deps -T server node src/migrate.mjs
 
-cp -pn "$base/.env" "$base/rollback/before-$tag.env"
+if [[ ! -e "$base/rollback/before-$tag.env" ]]; then
+  cp -p "$base/.env" "$base/rollback/before-$tag.env"
+fi
 envtmp=$(mktemp "$base/.env.XXXXXXXX")
 sed '/^CORTEX_TAG=/d' "$base/.env" > "$envtmp"
 printf '\nCORTEX_TAG=%s\n' "$tag" >> "$envtmp"
@@ -94,12 +107,23 @@ for name in stack local-model passage-encoder import-worker nuresa-sync passage-
     local-model|passage-encoder) type=simple ;;
     *) type=oneshot ;;
   esac
-  if ! ctl cat "$unit" >/dev/null 2>&1; then
+  if [[ ! -e "$units/$unit" ]] && ! ctl cat "$unit" >/dev/null 2>&1; then
     printf '[Unit]\nDescription=Cortex %s\n[Service]\nType=%s\n[Install]\nWantedBy=default.target\n' "$name" "$type" > "$units/$unit"
+  fi
+  # The first manual installer could replace the base encoder unit with an
+  # empty template. Recover the site settings before reloading systemd.
+  if [[ $name == passage-encoder ]] && grep -qx 'Description=Cortex passage-encoder' "$units/$unit"; then
+    backup="$base/rollback/logging-2bef9fe-1798399872/$unit"
+    if [[ -r $backup ]]; then
+      cp -p "$backup" "$units/$unit"
+    fi
   fi
   mkdir -p "$units/$unit.d"
   {
     printf '[Service]\nWorkingDirectory=%s\nExecStart=\nExecStart=/bin/bash "%s/deploy/z440-service.sh" %s\n' "$release" "$release" "$name"
+    if [[ $type == simple ]]; then
+      printf 'Restart=on-failure\nRestartSec=3\n'
+    fi
     if [[ $name == import-worker ]]; then
       printf 'ExecStop=\nExecStop=-/snap/bin/docker stop cortex-scheduled-import\n'
     fi
@@ -110,11 +134,11 @@ for name in stack local-model passage-encoder import-worker nuresa-sync passage-
 done
 for item in import-worker:1min nuresa-sync:15min passage-index:5min; do
   name=${item%:*}; interval=${item#*:}; unit="cortex-$name.timer"
-  if ! ctl cat "$unit" >/dev/null 2>&1; then
+  if [[ ! -e "$units/$unit" ]] && ! ctl cat "$unit" >/dev/null 2>&1; then
     printf '[Unit]\nDescription=Cortex %s schedule\n[Timer]\nOnActiveSec=%s\nOnUnitInactiveSec=%s\n[Install]\nWantedBy=timers.target\n' "$name" "$interval" "$interval" > "$units/$unit"
   fi
 done
-if ! ctl cat cortex-replay.path >/dev/null 2>&1; then
+if [[ ! -e "$units/cortex-replay.path" ]] && ! ctl cat cortex-replay.path >/dev/null 2>&1; then
   printf '[Unit]\nDescription=Cortex replay requests\n[Path]\nPathExists=%s/replay-control/request\n[Install]\nWantedBy=default.target\n' "$base" > "$units/cortex-replay.path"
 fi
 ctl daemon-reload
