@@ -39,6 +39,7 @@ echo "$*" >> "$TRACE"
 if [[ $* == *" config --services" ]]; then echo api; fi
 if [[ $* == *" -f - up -d" ]]; then grep -q "restart: on-failure" || exit 1; fi
 if [[ ${MOCK_BUILD_FAIL:-0} == 1 && $1 == build ]]; then exit 1; fi
+if [[ ${MOCK_APP_STOP_FAIL:-0} == 1 && $* == *"replay-ui.yaml stop" ]]; then exit 1; fi
 MOCK
 chmod +x "$tmp/bin/"*
 for arg in help -h --help; do
@@ -46,15 +47,18 @@ for arg in help -h --help; do
   grep -q "Usage: ./cortex.sh COMMAND" <<< "$output"
 done
 [[ ! -e "$TRACE" ]]
-bash "$root/cortex.sh" start
+for command in up start; do bash "$root/cortex.sh" "$command"; done
 grep -qx -- 'start cortex-stack.service' "$TRACE"
 if grep -Eq -- 'start cortex-(import-worker.timer|replay.path)' "$TRACE"; then exit 1; fi
-bash "$root/cortex.sh" stop
+for command in down stop; do bash "$root/cortex.sh" "$command"; done
 grep -qx -- 'stop cortex-stack.service' "$TRACE"
 bash "$root/deploy/z440-service.sh" stack
 bash "$root/deploy/z440-service.sh" stop-stack
 grep -q 'cortex-hindsight .* up -d$' "$TRACE"
 grep -q 'replay-ui.yaml stop$' "$TRACE"
+grep -q 'hindsight.compose.yaml stop$' "$TRACE"
+: > "$TRACE"
+if MOCK_APP_STOP_FAIL=1 bash "$root/deploy/z440-service.sh" stop-stack; then exit 1; fi
 grep -q 'hindsight.compose.yaml stop$' "$TRACE"
 echo 'Lifecycle command checks passed'
 
@@ -65,6 +69,12 @@ cp "$root/deploy/z440-service.sh" "$checkout/deploy/"
 git -C "$checkout" init -q
 git -C "$checkout" add .
 git -C "$checkout" -c user.name=test -c user.email=test@localhost commit -qm fixture
+git init -q --bare "$tmp/origin.git"
+git -C "$checkout" remote add origin "$tmp/origin.git"
+: > "$TRACE"
+if bash "$checkout/cortex.sh" install; then exit 1; fi
+[[ ! -s "$TRACE" ]]
+git -C "$checkout" push -q origin HEAD:refs/heads/main
 for file in config.yaml compose.yaml replay-ui.yaml deploy/hindsight.env deploy/hindsight-image.env; do
   touch "$HOME/cortex/$file"
 done
@@ -118,6 +128,16 @@ grep -qx 'WantedBy=multi-user.target' "$HOME/system-units/cortex-stack.service"
 grep -qx 'Environment=CORTEX_EMBED_PORT=48935' "$HOME/system-units/$encoder.d/10-migrated-environment.conf"
 grep -qx 'Description=Site unit' "$HOME"/cortex/rollback/user-units-*/cortex-local-model.service
 tag=$(git -C "$checkout" rev-parse HEAD)
+for image in server worker; do
+  grep -Fxq "build --target $image -t ghcr.io/amperie/cortex-$image:$tag ." "$TRACE"
+done
+grep -Fxq "ExecStopPost=/bin/bash \"$HOME/cortex/releases/$tag/deploy/z440-service.sh\" stop-stack" "$HOME/system-units/cortex-stack.service"
+for job in import-worker source-sync passage-index replay; do
+  test -f "$HOME/system-units/cortex-$job.service"
+done
+if command -v systemd-analyze >/dev/null; then
+  systemd-analyze verify "$HOME/system-units"/cortex-*.{service,timer,path}
+fi
 grep -qx "CORTEX_TAG=$tag" "$HOME/cortex/.env"
 grep -qx CORTEX_TAG=previous "$HOME/cortex/rollback/before-$tag.env"
 : > "$TRACE"

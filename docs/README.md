@@ -7,6 +7,8 @@ Cortex turns imported chats, documents and experiment records into searchable pa
 
 ## Manual Z440 installation
 
+Deliver changes by pushing the release commit to Git. Run the installer locally on the host from a clean checkout containing that commit on an origin remote-tracking branch. Use `./cortex.sh up` and `./cortex.sh down` to start and stop the stack through `cortex-stack.service`.
+
 Run these commands as the existing Cortex service user. Use a Git checkout in `~/Programming/cortex` and keep the deployed configuration, secrets, corpora and databases in their existing locations. To create the checkout once, run `git clone --branch main https://github.com/amperie/cortex.git ~/Programming/cortex`. If the checkout already exists on the integration branch, run `git -C ~/Programming/cortex switch main`.
 
 ```bash

@@ -20,19 +20,18 @@ case ${1:-} in
 Usage: ./cortex.sh COMMAND
 
   install  Build this revision, migrate the database and install the services.
-  start    Start core services and enabled ingestion schedules.
-  stop     Stop Cortex schedules, jobs and core services.
+  up       Start core services and enabled ingestion schedules (alias: start).
+  down     Stop Cortex schedules, jobs and core services (alias: stop).
   status   Show Cortex system-wide units.
   help     Show this help (-h or --help).
 HELP
     exit 0 ;;
-  start|stop)
-    ctl "$1" cortex-stack.service
-    exit ;;
+  up|start) ctl start cortex-stack.service; exit ;;
+  down|stop) ctl stop cortex-stack.service; exit ;;
   status)
     exec systemctl --no-pager list-units --all 'cortex*' ;;
   install) ;;
-  *) fail "Usage: bash cortex.sh {install|start|stop|status}" ;;
+  *) fail "Usage: bash cortex.sh {install|up|down|start|stop|status}" ;;
 esac
 
 [[ $(id -u) != 0 ]] || fail "Run as the Cortex service account. The installer invokes sudo for systemd."
@@ -41,6 +40,8 @@ service_user=$(id -un)
 # Use the checked-out revision even if the operator runs this from elsewhere.
 tag=$(git -C "$here" rev-parse HEAD)
 [[ -z $(git -C "$here" status --porcelain) ]] || fail "Install from a clean checkout."
+[[ -n $(git -C "$here" for-each-ref --contains "$tag" --format='%(refname)' refs/remotes/origin/) ]] ||
+  fail "Push this revision to origin and fetch it in the install checkout first."
 release="$base/releases/$tag"
 for path in .env config.yaml compose.yaml replay-ui.yaml deploy/hindsight.env deploy/hindsight-image.env; do
   [[ -r "$base/$path" ]] || fail "Missing existing Z440 configuration: $base/$path"
@@ -129,7 +130,7 @@ for name in stack local-model passage-encoder import-worker source-sync passage-
     printf '[Service]\nUser=%s\nEnvironment="HOME=%s"\nWorkingDirectory=%s\nExecStart=/bin/bash "%s/deploy/z440-service.sh" %s\n' "$service_user" "$HOME" "$release" "$release" "$name"
     case "$name" in
       local-model|passage-encoder) printf 'Type=simple\nRestart=on-failure\nRestartSec=3\n' ;;
-      stack) printf 'Type=oneshot\nRemainAfterExit=yes\nTimeoutStartSec=300\nExecStop=/bin/bash "%s/deploy/z440-service.sh" stop-stack\n' "$release" ;;
+      stack) printf 'Type=oneshot\nRemainAfterExit=yes\nTimeoutStartSec=300\nExecStopPost=/bin/bash "%s/deploy/z440-service.sh" stop-stack\n' "$release" ;;
       import-worker) printf 'Type=oneshot\nExecStop=-/snap/bin/docker stop cortex-scheduled-import\n' ;;
       *) printf 'Type=oneshot\n' ;;
     esac

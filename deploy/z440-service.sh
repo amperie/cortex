@@ -23,8 +23,10 @@ case "$1" in
       compose_up "${memory[@]}"
       compose_up "${app[@]}"
     else
-      "${app[@]}" stop
-      "${memory[@]}" stop
+      status=0
+      "${app[@]}" stop || status=$?
+      "${memory[@]}" stop || status=$?
+      exit "$status"
     fi ;;
   local-model) exec bash "$release/uat/local-model.sh" ;;
   passage-encoder) exec "$HOME/Programming/nuresa/.venv-transfer/bin/python" "$release/deploy/cpu-embeddings.py" ;;
