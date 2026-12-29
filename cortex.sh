@@ -56,14 +56,17 @@ python3 "$here/deploy/render-platform.py" "$here/config.yaml" "$tmp/platform" "$
 # Both managers can own units after an interrupted migration. Quiesce all
 # triggers before stopping any jobs, and remove all legacy boot links.
 quiesce() {
-  local manager=$1 listing unit
+  local manager=$1 listing unit state
   shift
   listing=$("$manager" list-unit-files --no-legend)
   for unit in "$@"; do
-    if awk -v u="$unit" '$1==u {found=1} END {exit !found}' <<< "$listing"; then
-      "$manager" stop "$unit"
-      "$manager" disable "$unit"
-    fi
+    state=$(awk -v u="$unit" '$1==u {print $2; exit}' <<< "$listing")
+    [[ -n $state ]] || continue
+    "$manager" stop "$unit"
+    case "$state" in
+      enabled|linked) "$manager" disable "$unit" ;;
+      enabled-runtime|linked-runtime) "$manager" disable --runtime "$unit" ;;
+    esac
   done
 }
 managers=(ctl)

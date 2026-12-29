@@ -17,7 +17,10 @@ case "$1" in
   show) [[ ${MOCK_BUS_DOWN:-0} != 1 ]] ;;
   list-unit-files)
     [[ $# == 2 ]] || exit 1
-    printf "%s enabled enabled\n" cortex-passage-index.timer cortex-import-worker.service cortex-local-model.service cortex-nuresa-sync.timer cortex-nuresa-sync.service ;;
+    printf "%s enabled enabled\n" cortex-passage-index.timer cortex-nuresa-sync.timer
+    printf "%s static -\n" cortex-import-worker.service cortex-local-model.service cortex-nuresa-sync.service
+    echo 'cortex-source-sync.timer enabled-runtime disabled' ;;
+  disable) [[ $* != *'.service' ]] || exit 1 ;;
   is-enabled) [[ $3 == cortex-passage-index.timer ]] ;;
 esac
 MOCK
@@ -113,6 +116,8 @@ assert_core_only() {
   if grep -E '^(--user )?(enable|start) ' "$TRACE" | grep -E '(timer|\.path|import-worker|source-sync|nuresa-sync|passage-index|replay|local-model|passage-encoder)'; then exit 1; fi
 }
 assert_core_only
+grep -qx 'stop cortex-local-model.service' "$TRACE"
+grep -qx 'disable --runtime cortex-source-sync.timer' "$TRACE"
 [[ ! -e "$units/$encoder" && -f "$HOME/system-units/cortex-replay.path" ]]
 for dir in "$units" "$HOME/system-units"; do
   [[ ! -e "$dir/cortex-nuresa-sync.service" && ! -e "$dir/cortex-nuresa-sync.timer" ]]
