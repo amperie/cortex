@@ -24,7 +24,6 @@ account=os.environ["CORTEX_CORPUS_ACCOUNT"]
 project=os.environ["CORTEX_HINDSIGHT_PROJECT"]
 tag=os.environ["CORTEX_TAG"]
 compose=["docker","compose","-p","cortex","-f",str(home/"compose.yaml"),"-f",str(home/"replay-ui.yaml")]
-timers=["cortex-import-worker","cortex-nuresa-sync","cortex-passage-index"]
 
 def run(*cmd):
     subprocess.run(cmd,cwd=release,check=True,stdin=subprocess.DEVNULL)

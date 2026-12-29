@@ -45,13 +45,13 @@ For 50 warm searches of 15 live runs after five warm-ups, skipping a duplicate i
 
 ### Commands
 
-Use an isolated PostgreSQL database, a read-only upstream identity for each source, and a separate Cortex migration identity. Configure the API and scoped administrative client as described in the [implementation README](README.md). Set `DATABASE_URL`, `CORTEX_NURESA_MONGO_URI`, and the tracker credentials in the process environment. Use `TEST_DATABASE_URL` for a separate disposable database.
+Use an isolated PostgreSQL database, a read-only upstream identity for each source, and a separate Cortex migration identity. Configure the API and scoped administrative client as described in the [implementation README](README.md). Set `DATABASE_URL`, `CORTEX_NURESA_MONGO_URI`, and the tracker credentials in the process environment. Use `TEST_DATABASE_URL` for a separate disposable database. In the pilot configuration selected by `CORTEX_CONFIG`, set `enabled: true` on the intended `syncSources` entry. The two connector passes below check replay behavior.
 
 ```sh
 npm ci
 node src/migrate.mjs
-python deploy/nuresa-sync.py --source blind-6-2
-python deploy/nuresa-sync.py --source blind-6-2
+python deploy/source_sync.py
+python deploy/source_sync.py
 node --test --test-concurrency=1 --test-reporter=spec
 ```
 

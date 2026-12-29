@@ -18,7 +18,7 @@ from pymongo import MongoClient
 
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"deploy"))
-connector=runpy.run_path(str(Path(__file__).resolve().parents[1]/"deploy/nuresa-sync.py"))
+connector=runpy.run_path(str(Path(__file__).resolve().parents[1]/"deploy/mlflow_mongo.py"))
 sync=connector["sync"]
 fingerprints={}
 

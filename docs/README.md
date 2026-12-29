@@ -22,15 +22,19 @@ Install takes Cortex offline before building images or migrating the database. I
 
 The installer targets the provisioned Z440. It uses the existing PostgreSQL database, pgvector, Compose definitions, Hindsight settings, Python environments, models and source credentials. Run it as the existing service account with Docker access. The installer prompts for sudo to manage system-wide unit files and services. It archives the checked-out commit under `~/cortex/releases`, builds matching server and worker images, and runs pending migrations against the configured application database before switching the server. The server image packages the HTML, JavaScript and CSS directly. Saved ingest databases retain their existing schemas.
 
-Install registers the Compose stack, inference controller, encoder, scheduled workers and replay handler under /etc/systemd/system. The units run as the installing account. The stack, encoder and local model start at boot. The installer disables and archives the retired user units and their drop-ins under ~/cortex/rollback. Use `systemctl status cortex-stack` to inspect the system service. Run `./cortex.sh help` or `./cortex.sh -h` for the command list. For manual ingestion control, keep the import, connector and index timers and replay path disabled. Check the running installation at [Cortex on the Z440](http://z440.lan:8840/).
+Install registers the Compose stack, inference controller, encoder, scheduled workers and replay handler under /etc/systemd/system. The units run as the installing account. Only `cortex-stack.service` is enabled at boot. It starts the encoder and local model. Stopping the stack stops its helpers, running jobs and schedules. The installer disables and archives the retired user units and their drop-ins under ~/cortex/rollback. Use `systemctl status cortex-stack` to inspect the system service. Run `./cortex.sh help` or `./cortex.sh -h` for the command list. For manual ingestion control, keep the import, connector and index timers and replay path disabled. Check the running installation at [Cortex on the Z440](http://z440.lan:8840/).
 
 ```bash
-./cortex.sh stop
-./cortex.sh start
-./cortex.sh status
+sudo systemctl disable --now cortex-stack
+sudo systemctl enable --now cortex-stack
+systemctl status cortex-stack
 ```
 
 Stop shuts down the schedules, jobs, model, encoder, API, LAN proxy and Cortex Hindsight stack. Start brings up the core services and resumes only enabled schedules. The shared PostgreSQL server, object storage and workers on other machines have independent lifecycles. Use `journalctl -u cortex-stack.service` for Compose startup failures and the matching service journal for native jobs.
+
+Use `sudo systemctl stop cortex-stack` or `sudo systemctl start cortex-stack` to change the running state while preserving the boot setting.
+
+The optional `cortex-source-sync.timer` schedules the MLflow/Mongo connector. In `~/cortex/config.yaml`, put each enrollment under `syncSources` and set the YAML boolean `enabled: true` only for sources to import. To reuse an older enrollment, move its entry from `nuresaSources` to `syncSources`, preserving the account, project and connector settings. Missing flags and legacy entries are inactive. With the stack running, use `sudo systemctl start cortex-source-sync.service` for one pass or `sudo systemctl enable --now cortex-source-sync.timer` for recurring passes. Installation disables ingestion again.
 
 ## Maintenance
 
@@ -149,7 +153,7 @@ Cortex services append JSON lines to `~/.cortex/logs/cortex.log` and write diagn
 For example, setting only `CORTEX_LOG_FILE_LEVEL=DEBUG` adds detailed events to the file while stderr stays at INFO. To run the Node and Python threshold tests together, set `CORTEX_TEST_PYTHON` to the Python executable and run `node --test test/logging.test.mjs`.
 ### Import inventory and reruns
 
-The Z440 runs migration `0022_import_inventory.sql` and release `imports-42332dd34f81410b`. Its local worker scans `~/cortex/imports/inboxes/claude` and `~/cortex/imports/inboxes/chatgpt` once per minute under separate Z440 accounts. The W11 worker remains independently managed. The `cortex-nuresa-sync.timer` user unit refreshes the enrolled MLflow/Mongo project every 15 minutes. Both timers run under the Z440 user's persistent systemd manager. The matching release backup lives under `~/cortex/rollback/`.
+The inventory shipped with migration `0022_import_inventory.sql`. The W11 worker remains independently managed. On the Z440, the optional `cortex-source-sync.timer` checks enrolled MLflow/Mongo sources every 15 minutes when enabled.
 
 Production verification used synthetic sources against the live API. The first 100-turn chat import sent 108,963 import-body bytes. An unchanged run and a forced rescan of identical turns each sent zero import-body bytes. One edit plus one append sent two turns and 395 bytes, and the archived conversation contained the edited text. Three identical PDF submissions returned extraction flags of true, false and false, one document ID and the expected original page text. Chromium verified the three structured dataset rows and opened all 15 MLflow run links. The connector reported 34 unchanged records. The synthetic chat and document records were removed after verification.
 

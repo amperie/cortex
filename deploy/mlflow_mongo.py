@@ -1,5 +1,4 @@
 """Read an enrolled NURESA experiment and its Mongo publications into Cortex."""
-import argparse
 from collections import Counter
 from datetime import datetime, timezone
 import hashlib
@@ -7,8 +6,6 @@ import json
 import math
 import os
 
-import psycopg
-from cortex_logging import log
 from psycopg.types.json import Jsonb
 from mlflow import MlflowClient
 from pymongo import MongoClient
@@ -73,7 +70,7 @@ def collect_mlflow(config, enabled):
 
 def collect_mongo(config):
     states = {}
-    with MongoClient(os.environ["CORTEX_NURESA_MONGO_URI"], serverSelectionTimeoutMS=5000) as mongo:
+    with MongoClient(os.environ[config.get("mongo_uri_env", "CORTEX_NURESA_MONGO_URI")], serverSelectionTimeoutMS=5000) as mongo:
         db = mongo[config["mongo_db"]]
         if config["collection"] not in db.list_collection_names(filter={"name":config["collection"]}):
             raise ValueError("Enrolled Mongo collection unavailable")
@@ -140,26 +137,3 @@ def sync(config, connection):
                 DO UPDATE SET cutoff=excluded.cutoff,records=excluded.records""",(*partition,cutoff,len(rows)))
             db.execute("UPDATE source_import_settings SET replay_requested=NULL WHERE account=%s AND project=%s AND source=%s AND replay_requested IS NOT NULL",partition)
     return dict(counts)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("config",nargs="?",help="Legacy single-source enrollment file")
-    parser.add_argument("--source",help="Name under nuresaSources in config.yaml")
-    args = parser.parse_args()
-    if args.source:
-        from runtime_config import read_config
-        config = read_config()["nuresaSources"][args.source]
-    elif args.config:
-        with open(args.config,encoding="utf8") as stream:
-            config = json.load(stream)
-    else:
-        parser.error("select a configured --source")
-    try:
-        with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
-            counts = sync(config, connection)
-    except Exception:
-        log.error("sources.sync_failed")
-        raise
-    log.info("sources.synced", extra={"fields": counts})
-    print(json.dumps(counts))

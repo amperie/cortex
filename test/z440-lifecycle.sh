@@ -17,7 +17,7 @@ case "$1" in
   show) [[ ${MOCK_BUS_DOWN:-0} != 1 ]] ;;
   list-unit-files)
     [[ $# == 2 ]] || exit 1
-    printf "%s enabled enabled\n" cortex-passage-index.timer cortex-import-worker.service cortex-local-model.service ;;
+    printf "%s enabled enabled\n" cortex-passage-index.timer cortex-import-worker.service cortex-local-model.service cortex-nuresa-sync.timer cortex-nuresa-sync.service ;;
   is-enabled) [[ $3 == cortex-passage-index.timer ]] ;;
 esac
 MOCK
@@ -29,13 +29,15 @@ case "$1" in
     args=()
     for arg in "${@:2}"; do args+=("${arg/#\/etc\/systemd\/system/$HOME/system-units}"); done
     exec install "${args[@]}" ;;
-  systemctl) exec "$@" ;;
+  mv|systemctl) exec "$@" ;;
   *) exit 1 ;;
 esac
 MOCK
 cat > "$tmp/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 echo "$*" >> "$TRACE"
+if [[ $* == *" config --services" ]]; then echo api; fi
+if [[ $* == *" -f - up -d" ]]; then grep -q "restart: on-failure" || exit 1; fi
 if [[ ${MOCK_BUILD_FAIL:-0} == 1 && $1 == build ]]; then exit 1; fi
 MOCK
 chmod +x "$tmp/bin/"*
@@ -45,10 +47,10 @@ for arg in help -h --help; do
 done
 [[ ! -e "$TRACE" ]]
 bash "$root/cortex.sh" start
-grep -qx -- 'start cortex-passage-index.timer' "$TRACE"
+grep -qx -- 'start cortex-stack.service' "$TRACE"
 if grep -Eq -- 'start cortex-(import-worker.timer|replay.path)' "$TRACE"; then exit 1; fi
 bash "$root/cortex.sh" stop
-grep -qx -- 'stop cortex-import-worker.service cortex-nuresa-sync.service cortex-passage-index.service cortex-replay.service' "$TRACE"
+grep -qx -- 'stop cortex-stack.service' "$TRACE"
 bash "$root/deploy/z440-service.sh" stack
 bash "$root/deploy/z440-service.sh" stop-stack
 grep -q 'cortex-hindsight .* up -d$' "$TRACE"
@@ -58,7 +60,7 @@ echo 'Lifecycle command checks passed'
 
 checkout="$tmp/checkout"
 mkdir -p "$checkout/deploy" "$HOME/cortex/deploy"
-cp "$root/cortex.sh" "$checkout/"
+sed 's|^units=/etc/systemd/system$|units="$HOME/system-units"|' "$root/cortex.sh" > "$checkout/cortex.sh"
 cp "$root/deploy/z440-service.sh" "$checkout/deploy/"
 git -C "$checkout" init -q
 git -C "$checkout" add .
@@ -79,6 +81,9 @@ echo 'Description=Cortex passage-encoder' > "$units/$encoder"
 echo 'Environment=CORTEX_EMBED_PORT=48935' > "$backup/$encoder"
 echo 'Description=Site unit' > "$units/cortex-local-model.service"
 mkdir -p "$HOME/system-units"
+for dir in "$units" "$HOME/system-units"; do
+  touch "$dir/cortex-nuresa-sync.service" "$dir/cortex-nuresa-sync.timer"
+done
 if MOCK_BUS_DOWN=1 bash "$checkout/cortex.sh" install; then exit 1; fi
 [[ -f "$units/$encoder" ]]
 : > "$TRACE"
@@ -94,10 +99,20 @@ awk '/--user disable cortex-passage-index.timer/ {t=NR}
      /^start cortex-stack.service/ {c=NR}
      END {exit !(t && t<j && j<s && s<b && b<m && m<c)}' "$TRACE"
 assert_core_only() {
-  if grep -E '^(--user )?(enable|start) ' "$TRACE" | grep -E '(timer|\.path|import-worker|nuresa-sync|passage-index|replay)'; then exit 1; fi
+  if grep -E '^(--user )?(enable|start) ' "$TRACE" | grep -E '(timer|\.path|import-worker|source-sync|nuresa-sync|passage-index|replay|local-model|passage-encoder)'; then exit 1; fi
 }
 assert_core_only
 [[ ! -e "$units/$encoder" && -f "$HOME/system-units/cortex-replay.path" ]]
+for dir in "$units" "$HOME/system-units"; do
+  [[ ! -e "$dir/cortex-nuresa-sync.service" && ! -e "$dir/cortex-nuresa-sync.timer" ]]
+done
+for unit in "$HOME/system-units"/cortex-*; do
+  [[ ! -f "$unit" || $unit == */cortex-stack.service ]] && continue
+  grep -qx 'PartOf=cortex-stack.service' "$unit"
+  grep -qx 'Requisite=cortex-stack.service' "$unit"
+done
+grep -qx 'WantedBy=cortex-stack.service' "$HOME/system-units/cortex-source-sync.timer"
+grep -qx 'Wants=cortex-local-model.service cortex-passage-encoder.service' "$HOME/system-units/cortex-stack.service"
 grep -qx "User=$(id -un)" "$HOME/system-units/$encoder"
 grep -qx 'WantedBy=multi-user.target' "$HOME/system-units/cortex-stack.service"
 grep -qx 'Environment=CORTEX_EMBED_PORT=48935' "$HOME/system-units/$encoder.d/10-migrated-environment.conf"

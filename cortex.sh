@@ -6,8 +6,8 @@ legacy="$HOME/.config/systemd/user"
 units=/etc/systemd/system
 here=$(cd "$(dirname "$0")" && pwd -P)
 core=(cortex-stack.service cortex-local-model.service cortex-passage-encoder.service)
-jobs=(cortex-import-worker cortex-nuresa-sync cortex-passage-index cortex-replay)
-triggers=(cortex-import-worker.timer cortex-nuresa-sync.timer cortex-passage-index.timer cortex-replay.path)
+jobs=(cortex-import-worker cortex-source-sync cortex-passage-index cortex-replay)
+triggers=(cortex-import-worker.timer cortex-source-sync.timer cortex-passage-index.timer cortex-replay.path)
 ctl() { sudo systemctl "$@"; }
 userctl() {
   XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus" systemctl --user "$@"
@@ -26,17 +26,8 @@ Usage: ./cortex.sh COMMAND
   help     Show this help (-h or --help).
 HELP
     exit 0 ;;
-  start)
-    ctl start "${core[@]}"
-    for unit in "${triggers[@]}"; do
-      if ctl is-enabled --quiet "$unit"; then ctl start "$unit"; fi
-    done
-    exit ;;
-  stop)
-    ctl stop "${triggers[@]}"
-    ctl stop "${jobs[@]/%/.service}"
-    ctl stop cortex-local-model.service cortex-passage-encoder.service
-    ctl stop cortex-stack.service
+  start|stop)
+    ctl "$1" cortex-stack.service
     exit ;;
   status)
     exec systemctl --no-pager list-units --all 'cortex*' ;;
@@ -74,15 +65,16 @@ quiesce() {
   done
 }
 managers=(ctl)
-for unit in "${all[@]}"; do
+retired=(cortex-nuresa-sync.timer cortex-nuresa-sync.service)
+for unit in "${all[@]}" "${retired[@]}"; do
   if [[ -e "$legacy/$unit" || -d "$legacy/$unit.d" ]]; then
     userctl show --property=Version --value >/dev/null || fail "Cannot retire the legacy user units. Check loginctl user-status $service_user."
     managers+=(userctl)
     break
   fi
 done
-for manager in "${managers[@]}"; do quiesce "$manager" "${triggers[@]}"; done
-for manager in "${managers[@]}"; do quiesce "$manager" "${jobs[@]/%/.service}" cortex-local-model.service cortex-passage-encoder.service cortex-stack.service; done
+for manager in "${managers[@]}"; do quiesce "$manager" cortex-nuresa-sync.timer "${triggers[@]}"; done
+for manager in "${managers[@]}"; do quiesce "$manager" cortex-nuresa-sync.service "${jobs[@]/%/.service}" cortex-local-model.service cortex-passage-encoder.service cortex-stack.service; done
 # Older installations started these Compose projects outside of systemd.
 bash "$here/deploy/z440-service.sh" stop-stack
 
@@ -109,7 +101,7 @@ mv "$envtmp" "$base/.env"
 
 # Copy only host environment settings, never legacy executable directives.
 # Keep the migrated settings separate so subsequent installs preserve them.
-for name in stack local-model passage-encoder import-worker nuresa-sync passage-index replay; do
+for name in stack local-model passage-encoder import-worker source-sync passage-index replay; do
   unit="cortex-$name.service"
   if [[ -f "$legacy/$unit" ]]; then
     source_unit="$legacy/$unit"
@@ -126,6 +118,11 @@ for name in stack local-model passage-encoder import-worker nuresa-sync passage-
   fi
   {
     printf '[Unit]\nDescription=Cortex %s\nAfter=network-online.target\nWants=network-online.target\nRequiresMountsFor=%s\n' "$name" "$base"
+    if [[ $name == stack ]]; then
+      printf 'Wants=cortex-local-model.service cortex-passage-encoder.service\n'
+    else
+      printf 'PartOf=cortex-stack.service\nAfter=cortex-stack.service\nRequisite=cortex-stack.service\n'
+    fi
     if [[ $name == stack || $name == import-worker || $name == replay ]]; then
       printf 'After=snap.docker.dockerd.service\nWants=snap.docker.dockerd.service\n'
     fi
@@ -136,26 +133,33 @@ for name in stack local-model passage-encoder import-worker nuresa-sync passage-
       import-worker) printf 'Type=oneshot\nExecStop=-/snap/bin/docker stop cortex-scheduled-import\n' ;;
       *) printf 'Type=oneshot\n' ;;
     esac
-    printf '[Install]\nWantedBy=multi-user.target\n'
+    if [[ $name == stack ]]; then printf '[Install]\nWantedBy=multi-user.target\n'; fi
   } > "$tmp/$unit"
 done
-for item in import-worker:1min nuresa-sync:15min passage-index:5min; do
+for item in import-worker:1min source-sync:15min passage-index:5min; do
   name=${item%:*}; interval=${item#*:}
-  printf '[Unit]\nDescription=Cortex %s schedule\n[Timer]\nOnActiveSec=%s\nOnUnitInactiveSec=%s\n[Install]\nWantedBy=timers.target\n' "$name" "$interval" "$interval" > "$tmp/cortex-$name.timer"
+  printf '[Unit]\nDescription=Cortex %s schedule\nPartOf=cortex-stack.service\nAfter=cortex-stack.service\nRequisite=cortex-stack.service\n[Timer]\nOnActiveSec=%s\nOnUnitInactiveSec=%s\n[Install]\nWantedBy=cortex-stack.service\n' "$name" "$interval" "$interval" > "$tmp/cortex-$name.timer"
 done
-printf '[Unit]\nDescription=Cortex replay requests\n[Path]\nPathExists=%s/replay-control/request\n[Install]\nWantedBy=multi-user.target\n' "$base" > "$tmp/cortex-replay.path"
+printf '[Unit]\nDescription=Cortex replay requests\nPartOf=cortex-stack.service\nAfter=cortex-stack.service\nRequisite=cortex-stack.service\n[Path]\nPathExists=%s/replay-control/request\n[Install]\nWantedBy=cortex-stack.service\n' "$base" > "$tmp/cortex-replay.path"
 for unit in "${all[@]}"; do sudo install -m 0644 "$tmp/$unit" "$units/$unit"; done
+for unit in "${retired[@]}"; do
+  for path in "$units/$unit" "$units/$unit.d"; do
+    if [[ -e $path || -L $path ]]; then
+      archive=$(mktemp -d "$base/rollback/retired-$unit.XXXXXXXX")
+      sudo mv -- "$path" "$archive/"
+    fi
+  done
+done
 ctl daemon-reload
 if [[ ${#managers[@]} == 2 ]]; then
   archive=$(mktemp -d "$base/rollback/user-units-$tag.XXXXXXXX")
-  for unit in "${all[@]}"; do
+  for unit in "${all[@]}" "${retired[@]}"; do
     for path in "$legacy/$unit" "$legacy/$unit.d"; do
       if [[ -e $path || -L $path ]]; then mv -- "$path" "$archive/"; fi
     done
   done
   userctl daemon-reload
 fi
-ctl enable "${core[@]}"
+ctl enable cortex-stack.service
 ctl start cortex-stack.service
-ctl start cortex-local-model.service cortex-passage-encoder.service
 echo "Installed Cortex $tag. Check it with systemctl status cortex-stack."

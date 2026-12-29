@@ -175,8 +175,9 @@ workers:
         root: /absolute/path/to/approved-chatgpt-exports
 encoder: {}
 logFiles: {}
-nuresaSources:
+syncSources:
   blind-6-2:
+    enabled: false
     account: nuresa
     project: blind-6-2
     tracking_uri: http://z440.lan:5000

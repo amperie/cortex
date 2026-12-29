@@ -5,13 +5,23 @@ release=$(cd "$(dirname "$0")/.." && pwd -P)
 export PATH="$PATH:/snap/bin"
 cd "$HOME/cortex"
 export CORTEX_CONFIG="$PWD/config.yaml"
+# Keep container crash recovery, but let systemd alone decide boot startup.
+compose_up() {
+  local services name
+  services=$("$@" config --services)
+  [[ -n $services ]]
+  {
+    echo 'services:'
+    for name in $services; do printf '  %s:\n    restart: on-failure\n' "$name"; done
+  } | "$@" -f - up -d
+}
 case "$1" in
   stack|stop-stack)
     app=(docker compose -p cortex -f compose.yaml -f replay-ui.yaml)
     memory=(docker compose --env-file deploy/hindsight-image.env -p cortex-hindsight -f deploy/hindsight.compose.yaml)
     if [[ $1 == stack ]]; then
-      "${memory[@]}" up -d
-      "${app[@]}" up -d
+      compose_up "${memory[@]}"
+      compose_up "${app[@]}"
     else
       "${app[@]}" stop
       "${memory[@]}" stop
@@ -24,14 +34,14 @@ case "$1" in
     exec docker run --rm --name cortex-scheduled-import --network host --user "$(id -u):$(id -g)" --env-file imports/worker.env \
       -v "$PWD/imports/worker.json:/config/worker.json:ro" -v "$PWD/imports/inboxes:/sources:ro" \
       -v "$PWD/imports/checkpoint:/state" "ghcr.io/amperie/cortex-worker:$CORTEX_TAG" /config/worker.json --once ;;
-  passage-index|nuresa-sync)
+  passage-index|source-sync)
     set -a
     . ./.env
     if [[ $1 == passage-index ]]; then
       . ./deploy/passage-index.env
       exec node "$release/deploy/run-passage-index.mjs"
     fi
-    . ./imports/connector.env
-    exec "$HOME/Programming/researcher/.venv/bin/python" "$release/deploy/nuresa-sync.py" --source "${CORTEX_NURESA_SOURCE:-blind-6-2}" ;;
+    if [[ -f ./imports/connector.env ]]; then . ./imports/connector.env; fi
+    exec "$HOME/Programming/researcher/.venv/bin/python" "$release/deploy/source_sync.py" ;;
   *) exit 2 ;;
 esac
