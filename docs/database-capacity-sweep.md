@@ -1,5 +1,8 @@
 # Z440 database performance and capacity sweep
 
+Use the figures below for the measured corpus. For an all-source deployment, budget separately for archived files, relational data and indexes in each retained ingest, and its Hindsight bank. The 51-chat comparison run also had 300 Drive entries and 13,763 passage vectors. Dividing its total storage by 51 would attribute document storage to chats. Measure these components separately before applying a per-chat estimate to a larger deployment.
+
+
 The live Cortex archive contained 10 imported chats, 2,267 turns, and 1,238,645 UTF-8 transcript bytes. Five chats were enrolled in Hindsight. They accounted for 2,019 turns and 2,018 projected documents. PostgreSQL 16 relation sizes include allocated pages. KiB, MiB and GiB use powers of 1024.
 
 ## Live storage

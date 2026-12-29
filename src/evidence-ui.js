@@ -132,10 +132,20 @@
       const receipt=await call('result',{selection:original,id});
       if(selection!==original)return;
       if(receipt.state==='completed'){
-        const r=receipt.result,panel=by('answer');panel.append(el('h3',question),el('p',r.answer||r.gap),
-          el('small',r.claims?.length?'Answered by '+(r.model?.route||'model'):'Computed by Cortex · '+(r.model?.reason||'no LLM answer')));
-        for(const id of new Set((r.highlights||[]).map(h=>h.version)))panel.append(button('Open supporting run',()=>detail(id)));
+        const r=receipt.result,panel=by('answer');panel.append(el('h3',question));
+        if(r.assessment==='insufficient')panel.append(el('p','The selected evidence is insufficient to answer this question.'));
+        if(r.assessment==='partial')panel.append(el('p','The selected evidence answers only part of this question.'));
         for(const claim of r.claims||[]){panel.append(el('p',claim.text));for(const id of claim.citations)panel.append(button('Evidence '+id,()=>passageIds?passage(id):detail(id)));}
+        const modeled=r.assessment||r.claims?.length;
+        if(!modeled)panel.append(el('p',r.status==='extractive'?'No model answer is available.':r.answer||r.gap));
+        panel.append(el('small',modeled?'Answered by '+(r.model?.route||'model'):'Computed by Cortex · '+(r.model?.reason||'no LLM answer')));
+        if(r.excerpts?.length || (r.status==='extractive' && r.answer)){
+          const previews=el('details');previews.append(el('summary','Source excerpts'));
+          for(const x of r.excerpts||[])previews.append(el('blockquote',x.text),button('Open passage '+x.passage,()=>passage(x.passage)));
+          if(!r.excerpts)previews.append(el('blockquote',r.answer));
+          panel.append(previews);
+        }
+        for(const id of new Set((r.highlights||[]).map(h=>h.version)))panel.append(button('Open supporting run',()=>detail(id)));
         if(r.citations.length){
           const sources=el('details');sources.append(el('summary','Source records ('+r.citations.length+')'));
           for(const hit of r.citations)sources.append(button(hit.title||hit.record,()=>hit.passage?passage(hit.passage):detail(hit.version)));

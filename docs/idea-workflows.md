@@ -1,5 +1,8 @@
 # Preserving and developing ideas in Cortex
 
+Explore already persists discovered topics and their links to documents and knowledge groups for the selected ingest. Use those links to inspect evidence for an idea. Topic discovery records membership. A curated idea, its review and any decision to act on it remain separate parts of the workflow below.
+
+
 Discussion draft. The proposed milestone is to recover an unfinished idea, develop it using material from elsewhere in the bank, and resume the work later. The existing capture, evidence and selected-result contracts still apply.
 
 ## Product requirements

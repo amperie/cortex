@@ -1,5 +1,8 @@
 # Cortex staged implementation plan
 
+The saved 51-chat ingest exercises real-source replay, grouped knowledge with exact citations, hybrid retrieval, persistent topics and navigation in both directions. Result-set synthesis now carries conversation history through bounded batches and reports evidence sufficiency. Migration 0042 adds document projects to maintenance scope discovery. The replicated GPU queue has automated tests. A successful local-GPU replay of the collusion question remains an open acceptance check. Use the [replay guide](acceptance-testing.md) for the baseline and keep historical stage results tied to their tested release.
+
+
 The first release must support two journeys. A user who has a question can find relevant knowledge and open the evidence behind each claim. A user who has only a starting point can browse related records, understand why they are connected, and retrace their steps. Use **“What did we discuss, which experiment tested it, and what did that run actually report?”** as one end-to-end fixture. Include an ordinary project decision and its superseding document so the experience also works outside experiment tracking.
 
 Keep the existing Node service, worker, PostgreSQL migrations, navigator, MinIO originals, and scoped Hindsight projection. Chat coverage remains the largest immediate uncertainty. The README records a Windows counts-only probe, macOS fixture coverage, manual cloud export paths, and no verified Codex cloud transcript feed. See the [implementation README](README.md) and [technical architecture](memory-system-technical-architecture.md).

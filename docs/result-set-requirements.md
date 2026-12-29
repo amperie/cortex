@@ -1,5 +1,8 @@
 # Working with a set of query results
 
+Ask the results must show the model answer and its evidence assessment before the expandable source excerpts. Partial answers should identify the gap. Insufficient evidence must be a valid completed outcome even for a large selection. If synthesis is unavailable, label the extractive preview. Validate original passage IDs after batch reduction and open them when reviewing whether a claim follows from its evidence.
+
+
 A researcher filters experiments by dataset, protocol, date, and run status. From the results they can check individual runs across pages or choose **Select all matching results**, see what is selected, and choose **Summarize** or **Ask about selection**. For example, they might ask “How many improved over baseline?”, then “What do the failures have in common?” Both answers use the same selected experiments until the researcher changes the selection.
 
 | User requirement | Acceptance condition |

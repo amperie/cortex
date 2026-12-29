@@ -1,4 +1,7 @@
-# cortex chat imports
+# Cortex knowledge navigator
+
+Cortex turns imported chats, documents and experiment records into searchable passages and linked knowledge groups. In the navigator, choose a database in Overview, search or browse saved topics in Explore, and use Compare to inspect changes between ingests. Ask the results answers questions about a selected set and links claims back to the original passages. See the [query workflow](query-execution.md), [result-set requirements](result-set-requirements.md) and [replay guide](acceptance-testing.md).
+
 
 [Technical architecture](memory-system-technical-architecture.md) · [Staged implementation plan](implementation-plan.md) · [Extension listing](store/listing.md) · [Extension privacy policy](store/privacy.md)
 
@@ -10,9 +13,9 @@ In **Explore → Graph**, **Source hierarchy** follows containment and file owne
 
 Open a saved ingest with `#maintenance` to go directly to its review queue. In Explore, **Open original file** opens a separate preview tab for PDFs, supported images, text, and notebook cells. **Open original conversation** displays the archived messages in a separate tab. Unsupported binary formats download.
 
-Automatic scheduling defaults to off, including for enrolled scopes. Open **Maintenance**, select an enrolled scope, and choose **Run maintenance now** to start or resume a full sweep. The queue refreshes when the run finishes. Deferred items retain their retry deadlines. To enable the recurring schedule later, set `settings.CORTEX_MAINTENANCE_SCHEDULE` to `true` and restart the server.
+Automatic scheduling defaults to off, including for enrolled scopes. Open **Maintenance**, select an imported workspace and project, and choose **Run maintenance now** to start or resume a full sweep. The queue refreshes when the run finishes. Deferred items retain their retry deadlines. To enable the recurring schedule later, set `settings.CORTEX_MAINTENANCE_SCHEDULE` to `true` and restart the server.
 
-Add entries to `maintenanceScopes` such as `{database: ingest_test, account: research, project: NURESA, goals: Retain findings and reproducible methods}`. Select that ready ingest database in the UI to run maintenance or review its proposals. Enroll the account's `Unassigned` scope to include documents. Configure the leased local endpoint as described in the [gateway runbook](deploy/llm-gateway.md). Restart Cortex after changing enrollment.
+Ready ingests discover maintenance scopes from their imported chats, documents and structured datasets whenever the queue opens. Documents without a project appear under **Unassigned**. Manual sweeps require no enrollment. Entries in `maintenanceScopes` can supply project-specific goals and opt scopes into recurring maintenance when scheduling is enabled.
 
 Open **Maintenance**, choose **Open review queue**, and select the scope. Expand an individual proposal to inspect the source evidence and proposed effect before approving or denying it. The approved filter offers **Reverse**. Decisions affect the default Explore record projection. The source archive, passage search and scientific evidence tools still return original evidence. Historical proposals with withdrawn evidence omit their rationale and excerpts.
 
@@ -123,7 +126,7 @@ The Z440 runs migration `0022_import_inventory.sql` and release `imports-42332dd
 
 Production verification used synthetic sources against the live API. The first 100-turn chat import sent 108,963 import-body bytes. An unchanged run and a forced rescan of identical turns each sent zero import-body bytes. One edit plus one append sent two turns and 395 bytes, and the archived conversation contained the edited text. Three identical PDF submissions returned extraction flags of true, false and false, one document ID and the expected original page text. Chromium verified the three structured dataset rows and opened all 15 MLflow run links. The connector reported 34 unchanged records. The synthetic chat and document records were removed after verification.
 
-Open **Import inventory** from the Cortex home page, or visit `/imports`, and connect with an administrator token. The page lists discovered chats, their attachments, imported PDFs and web pages, and enrolled MLflow run, metric-history and Mongo publication datasets. Filter by source or search by account, project, ID or title. Expand a structured dataset to page through its visible records. Chat attachments inherit their chat's selection.
+Open **Import inventory** from the Cortex home page, or visit `/imports`, using the configured same-origin browser access. The page lists discovered chats, their attachments, imported PDFs and web pages, and enrolled MLflow run, metric-history and Mongo publication datasets. Filter by source or search by account, project, ID or title. Expand a structured dataset to page through its visible records. Chat attachments inherit their chat's selection.
 
 Ordinary chat scans keep per-turn receipts in the worker checkpoint. An unchanged source file is skipped before parsing; a changed file sends new or edited turns with their original positions. Full-transcript workers can recover receipts from an authorized metadata-only manifest after checkpoint loss. A deliberate **Re-import** queues a full replay for the next worker scan. Project exclusions still take precedence.
 

@@ -51,7 +51,7 @@ for(const named of [false,true])test((named?'saved ingest':'live')+' manual main
   const origin='http://127.0.0.1:'+port,secret=randomUUID();
   proc=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,PORT:String(port),DATABASE_URL:url.href,ADMIN_TOKEN:secret,WORKERS:'{}',
     CORTEX_OPEN_UI_ORIGIN:origin,CORTEX_LLM_CONFIG:'config.yaml',CORTEX_LEASED_CHAT_URL:'http://127.0.0.1:'+model.address().port,
-    CORTEX_MAINTENANCE_SCOPES:JSON.stringify([{account:'demo',project:'project',database}])},stdio:'ignore'});
+    CORTEX_MAINTENANCE_SCOPES:JSON.stringify(named?[]:[{account:'demo',project:'project',database}])},stdio:'ignore'});
   for(let i=0;i<100;i++){
     if(await fetch(origin).then(r=>r.ok).catch(()=>false))break;
     await delay(100);

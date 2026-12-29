@@ -1,5 +1,8 @@
 # Cortex UI guidelines and engineering standard
 
+In Ask the results, put the answer and evidence assessment first. Identify the model route and group the supporting passages under Source excerpts. Keep exact passage links available for each cited claim. In Explore, topic members should open their document or knowledge group and offer a return path within the same selected database.
+
+
 **Status:** Required design and implementation guidance for the Cortex web UI and planned additions.
 **Scope:** Existing browser interface, future research and knowledge workspace, source/connector extensions, evidence presentation, and administration. The capture browser extension is a separate small task-oriented surface; it should share relevant design principles without becoming a second workspace.  
 **Audience:** Autonomous coding agents, UI/UX designers, reviewers, and maintainers.

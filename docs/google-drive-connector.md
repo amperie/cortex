@@ -1,5 +1,8 @@
 # Pull files from Google Drive
 
+Record the acquisition path when comparing imports. The 51-chat replay used a frozen mounted-Drive inventory of 282 files and 18 folders. Of the files, 250 supplied extracted content, 22 were archive-only and ten Google-native entries supplied metadata only. This qualifies the mounted input path. Direct OAuth synchronization requires its own enrollment and verification.
+
+
 ## Connect from Imports
 
 Open **Imports → Google Drive → Connect Google Drive**, sign in to Google, search for the folder, and pick a destination Cortex account. **Open folder in Drive** helps distinguish folders with the same name. Confirm with **Import this folder**. The first import queues immediately. Cortex checks connected folders every five minutes while the server runs and shows counts or a failure beside each folder. Disconnecting stops future checks and retains the archive. One folder enrollment is supported per destination account.

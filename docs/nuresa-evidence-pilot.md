@@ -1,5 +1,8 @@
 # NURESA evidence pilot through Phase 4
 
+When checking a passage investigation, inspect its assessment, answer and cited claims, then open each cited passage. A completed receipt can report insufficient evidence. The saved 51-chat run is a later cross-project acceptance baseline. Its source counts and replay workflow are documented in [acceptance testing](acceptance-testing.md).
+
+
 The native Z440 pilot covers the local MLflow experiment `/Shared/NURESA-Blind-6-2-Replication` (ID 7) and Mongo collection `researcher.nuresa_blind_6_2_replication_scientific_state`. Its Cortex scope is `nuresa/blind-6-2`. The archive and API ran in an isolated development instance. Both connectors read their upstream systems.
 
 | Milestone | Verified | Remaining qualification |

@@ -32,3 +32,16 @@ test('knowledge rollups preserve multi-chat categories and share exact evidence 
  assert.deepEqual(h.levels[3][0].metadata.citations,[citation]);
  assert.deepEqual(knowledgeHierarchy([],[]).levels,[]);
 });
+import {graphSlice} from '../src/graph-hierarchy.mjs';
+
+test('all relationships span every level and individual levels show connected context',()=>{
+  const records=Array.from({length:70},(_,i)=>({id:String(i)}));
+  const links=records.slice(1).map((r,i)=>({subject:String(i),object:r.id,predicate:'contains'}));
+  links.push({subject:'33',object:'35',predicate:'references'});
+  const hierarchy=graphHierarchy(records,links);
+  assert.equal(graphSlice(records,links,hierarchy.nodes,false).links.length,70);
+  const middle=graphSlice(hierarchy.levels[34],links,hierarchy.nodes,true);
+  assert.deepEqual(new Set(middle.rows.map(r=>r.id)),new Set(['33','34','35']));
+  assert.equal(middle.links.length,3);
+  for(const index of [0,69])assert.equal(graphSlice([records[index]],links,hierarchy.nodes,true).links.length,1);
+});

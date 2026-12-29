@@ -6,16 +6,20 @@ from time import monotonic
 
 
 class ModelQueue:
-    def __init__(self, capacity, max_batch=1):
-        if capacity < 1 or not 1 <= max_batch <= 32:
+    def __init__(self, capacity, max_batch=1, lanes=1):
+        if lanes < 1 or capacity < 1 or not 1 <= max_batch <= 32:
             raise ValueError("Invalid queue capacity or batch size")
         self.cv = Condition()
         self.waiters = deque()
-        self.active = False
+        self.free = deque(range(lanes))
+        self.lanes = lanes
         self.capacity = capacity
         self.max_batch = max_batch
 
     def run(self, body, key, eligible, timeout, dispatch):
+        return self.run_on_lane(body, key, eligible, timeout, lambda lane, rows: dispatch(rows))
+
+    def run_on_lane(self, body, key, eligible, timeout, dispatch):
         deadline = monotonic() + timeout
         result = Future()
         ticket = (body, key, eligible, deadline, result)
@@ -28,7 +32,7 @@ class ModelQueue:
                     self.waiters.remove(ticket)
                     self.cv.notify_all()
                     raise TimeoutError("Admission expired")
-                if self.waiters[0] is ticket and not self.active:
+                if self.waiters[0] is ticket and self.free:
                     group = [self.waiters.popleft()]
                     result.set_running_or_notify_cancel()
                     while self.waiters and len(group) < self.max_batch:
@@ -41,7 +45,7 @@ class ModelQueue:
                             continue
                         item[4].set_running_or_notify_cancel()
                         group.append(item)
-                    self.active = True
+                    lane = self.free.popleft()
                     self.cv.notify_all()
                     break
                 self.cv.wait(min(.2, max(0, deadline - monotonic())))
@@ -49,7 +53,7 @@ class ModelQueue:
                 group = []
         if group:
             try:
-                replies = dispatch([item[0] for item in group])
+                replies = dispatch(lane, [item[0] for item in group])
                 if len(replies) != len(group):
                     raise ValueError("Wrong number of inference results")
                 for item, reply in zip(group, replies):
@@ -60,10 +64,10 @@ class ModelQueue:
                         item[4].set_exception(exc)
             finally:
                 with self.cv:
-                    self.active = False
+                    self.free.append(lane)
                     self.cv.notify_all()
         return result.result()
 
     def locked(self):
         with self.cv:
-            return self.active
+            return len(self.free) < self.lanes

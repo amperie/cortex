@@ -17,7 +17,18 @@ export function graphHierarchy(records,links){
     for(const r of frontier)for(const id of children.get(r.id)||[])if(!depth.has(id))next.add(id);
     frontier=Array.from(next,id=>nodes.get(id));
   }
-  return {nodes,children,levels,unplaced:records.filter(r=>!depth.has(r.id))};
+  return {nodes,children,levels,depth,unplaced:records.filter(r=>!depth.has(r.id))};
+}
+
+export function graphSlice(records,links,nodes,includeNeighbors){
+  const selected=new Set(records.map(r=>r.id)),visible=new Set(selected);
+  if(includeNeighbors){
+    for(const {subject,object} of links){
+      if(selected.has(subject) && nodes.has(object))visible.add(object);
+      if(selected.has(object) && nodes.has(subject))visible.add(subject);
+    }
+  }
+  return {rows:Array.from(visible,id=>nodes.get(id)),links:links.filter(e=>visible.has(e.subject)&&visible.has(e.object))};
 }
 
 // This is a browsing projection over saved groups, not a second copy of their evidence.
