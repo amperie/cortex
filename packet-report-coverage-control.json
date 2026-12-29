@@ -1,0 +1,135 @@
+[
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "originalRank": 1,
+    "considered": [
+      "1000001",
+      "11254",
+      "1000004",
+      "13439",
+      "9476"
+    ],
+    "reportSpans": [
+      {
+        "id": "1000001",
+        "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+        "project": "E:\\Programming\\NURESA",
+        "spans": {
+          "1000001.1": "# NURESA | Transferring arithmetic from Qwen2.5-3B to Qwen2.5-0.5B",
+          "1000001.2": "**Experiment report · 18 December 2026 · 09:55 Pacific**",
+          "1000001.3": "## What worked",
+          "1000001.4": "On 1,024 held-out arithmetic questions, the 0.5B model answered **283 correctly (27.64%)** with the frozen rank-4 mapping.",
+          "1000001.5": "It answered **202 (19.73%)** with an independently fitted shuffled packet and **131 (12.79%)** with no packet.",
+          "1000001.6": "The real mapping answered 81 more questions correctly than the fitted shuffle.",
+          "1000001.7": "**A second, independently trained 3B packet scored 280/1,024 (27.34%) with the same frozen mapping.** Its shuffled control scored 167/1,024 (16.31%).",
+          "1000001.8": "Neither mapping was refitted.",
+          "1000001.9": "The native 0.5B packet still answered **552 correctly (53.91%)**.",
+          "1000001.10": "Matching it would require 269 more correct answers on these questions.",
+          "1000001.11": "That gap is the target of the follow-up campaign.",
+          "1000001.12": "For the original packet, the shuffled control also improved over the base m"
+        }
+      },
+      {
+        "id": "1000004",
+        "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+        "project": "E:\\Programming\\NURESA",
+        "spans": {
+          "1000004.1": "e got 51 right.",
+          "1000004.2": "The remaining questions had the same correctness outcome.",
+          "1000004.3": "Three-operation arithmetic remains difficult even with the native packet.",
+          "1000004.4": "**Question overlap audit.** The confirmation generator excluded 28,096 distinct questions from the original training, validation, calibration, pilot, test, alignment, fitting and development sets.",
+          "1000004.5": "A later audit found four matches with an older diagnostic probe set and twelve with a separate native-packet pruning study.",
+          "1000004.6": "Removing those 16 leaves **277/1,008 (27.48%)** for real and **197/1,008 (19.54%)** for shuffled.",
+          "1000004.7": "The original result above keeps the locked set intact.",
+          "1000004.8": "The exclusion check is supplementary.",
+          "1000004.9": "## How the winning mapping works",
+          "1000004.10": "Extract the change learned by the large model",
+          "1000004.11": "The donor is a Qwen2.5-3B model trained on 20,000 synthetic integer arithmetic questions.",
+          "1000004.12": "The recipient is Qwen2.5-0.5B.",
+          "1000004.13": "A native packet is a saved up"
+        }
+      }
+    ],
+    "corpus": 13970
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "originalRank": 1,
+    "considered": [
+      "1000001",
+      "1000004",
+      "11254",
+      "1000005",
+      "29"
+    ],
+    "reportSpans": [
+      {
+        "id": "1000001",
+        "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+        "project": "E:\\Programming\\NURESA",
+        "spans": {
+          "1000001.1": "# NURESA | Transferring arithmetic from Qwen2.5-3B to Qwen2.5-0.5B",
+          "1000001.2": "**Experiment report · 18 December 2026 · 09:55 Pacific**",
+          "1000001.3": "## What worked",
+          "1000001.4": "On 1,024 held-out arithmetic questions, the 0.5B model answered **283 correctly (27.64%)** with the frozen rank-4 mapping.",
+          "1000001.5": "It answered **202 (19.73%)** with an independently fitted shuffled packet and **131 (12.79%)** with no packet.",
+          "1000001.6": "The real mapping answered 81 more questions correctly than the fitted shuffle.",
+          "1000001.7": "**A second, independently trained 3B packet scored 280/1,024 (27.34%) with the same frozen mapping.** Its shuffled control scored 167/1,024 (16.31%).",
+          "1000001.8": "Neither mapping was refitted.",
+          "1000001.9": "The native 0.5B packet still answered **552 correctly (53.91%)**.",
+          "1000001.10": "Matching it would require 269 more correct answers on these questions.",
+          "1000001.11": "That gap is the target of the follow-up campaign.",
+          "1000001.12": "For the original packet, the shuffled control also improved over the base m"
+        }
+      },
+      {
+        "id": "1000004",
+        "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+        "project": "E:\\Programming\\NURESA",
+        "spans": {
+          "1000004.1": "e got 51 right.",
+          "1000004.2": "The remaining questions had the same correctness outcome.",
+          "1000004.3": "Three-operation arithmetic remains difficult even with the native packet.",
+          "1000004.4": "**Question overlap audit.** The confirmation generator excluded 28,096 distinct questions from the original training, validation, calibration, pilot, test, alignment, fitting and development sets.",
+          "1000004.5": "A later audit found four matches with an older diagnostic probe set and twelve with a separate native-packet pruning study.",
+          "1000004.6": "Removing those 16 leaves **277/1,008 (27.48%)** for real and **197/1,008 (19.54%)** for shuffled.",
+          "1000004.7": "The original result above keeps the locked set intact.",
+          "1000004.8": "The exclusion check is supplementary.",
+          "1000004.9": "## How the winning mapping works",
+          "1000004.10": "Extract the change learned by the large model",
+          "1000004.11": "The donor is a Qwen2.5-3B model trained on 20,000 synthetic integer arithmetic questions.",
+          "1000004.12": "The recipient is Qwen2.5-0.5B.",
+          "1000004.13": "A native packet is a saved up"
+        }
+      },
+      {
+        "id": "1000005",
+        "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+        "project": "E:\\Programming\\NURESA",
+        "spans": {
+          "1000005.1": "g training and the reference accuracy at evaluation.",
+          "1000005.2": "In the original M+C packet, M records per-neuron statistics and C stores learned projection weights.",
+          "1000005.3": "The transfer uses committed changes in C.",
+          "1000005.4": "It does not copy the donor’s M values to the recipient.",
+          "1000005.5": "This transfer uses the feed-forward network’s output projection, called `down_proj`.",
+          "1000005.6": "For each donor layer, subtract the original weight matrix from the packet’s learned matrix and zero the columns that were never committed.",
+          "1000005.7": "Call the result **Δ**.",
+          "1000005.8": "This isolates the change contributed by the donor packet.",
+          "1000005.9": "Translate between model widths",
+          "1000005.10": "The donor has 36 layers and the recipient has 24.",
+          "1000005.11": "The mapper pairs 24 donor layers with the 24 recipient layers by relative depth, preserving order.",
+          "1000005.12": "The donor update is 2,048 × 11,008.",
+          "1000005.13": "The recipient needs 896 × 4,864.",
+          "1000005.14": "The original alignment run collected paired activations at corresponding token posi"
+        }
+      }
+    ],
+    "corpus": 13970
+  }
+]

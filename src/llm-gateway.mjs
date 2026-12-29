@@ -23,7 +23,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
   if (!Number.isSafeInteger(attemptTimeoutMs) || attemptTimeoutMs < 1) throw Error('Invalid attempt deadline');
   const revision = digest(config);
   const cooling = new Map();
-  return async function dispatch({workspace,id,task,prompt,sourceVersion,accept,commit,responseSchema}) {
+  return async function dispatch({workspace,id,task,prompt,sourceVersion,accept,commit,responseSchema,provider}) {
     if (!Object.hasOwn(config.tasks,task) || ![workspace,id,prompt,sourceVersion].every(x=>typeof x==='string' && x.length)
         || typeof accept!=='function' || typeof commit!=='function') throw Error('Incomplete inference job');
     const profile=config.tasks[task];
@@ -38,7 +38,8 @@ export function createGateway({pool, config, environment=process.env, localEndpo
       if (!routes.length || new Set(routes).size!==routes.length || routes.some(r=>!profile.routes.includes(r))
           || routes.some((r,i)=>i>0 && config.routes[r].provider==='local')) throw Error('Invalid task override');
       let attempts=0, reason='no eligible route', localUnavailable=false;
-      const queue=[...routes];let repair=false;
+      const queue=routes.filter(name=>!provider||config.routes[name].provider===provider);let repair=false;
+      if(!queue.length)return ledger.defer('requested provider unavailable');
       for (const [index,name] of queue.entries()) {
         if (attempts>=profile.maxAttempts+Number(repair) || Date.now()>=deadline) break;
         const route=config.routes[name], local=route.provider==='local';
@@ -84,9 +85,16 @@ export function createGateway({pool, config, environment=process.env, localEndpo
           const anthropic=route.provider==='anthropic';
           const headers={'content-type':'application/json'};
           const body={model:route.model,messages:[{role:'user',content:repair&&local?'The previous response failed schema validation. Follow the requested JSON format exactly.\n'+prompt:prompt}],max_tokens:profile.maxOutputTokens,stream:false};
+          if(route.provider==='openai'&&route.model==='chat-latest'){
+            body.max_completion_tokens=body.max_tokens;delete body.max_tokens;
+          }
           if(responseSchema && (local || route.provider==='openai')){
             body.response_format={type:'json_schema',json_schema:{name:task,strict:true,schema:responseSchema}};
-            body.temperature=0;
+            if(route.model!=='chat-latest')body.temperature=0;
+          }
+          if(anthropic && responseSchema){
+            body.tools=[{name:task,description:'Return the requested structured answer.',input_schema:responseSchema}];
+            body.tool_choice={type:'tool',name:task};
           }
           if (local) {
             // The dedicated runtime must validate this lease without loading a model.
@@ -114,11 +122,18 @@ export function createGateway({pool, config, environment=process.env, localEndpo
           const content=anthropic ? data?.content?.filter(x=>x.type==='text').map(x=>x.text).join('') : data?.choices?.[0]?.message?.content;
           // Some instruction models wrap an otherwise exact JSON document in one Markdown fence.
           const fenced=typeof content==='string' && /^\s*```json\s*\n([\s\S]*?)\n```\s*$/i.exec(content);
-          try{value=JSON.parse(fenced ? fenced[1] : content);}catch{throw Error('invalid output');}
-          if (!await accept(value)) throw Error('invalid output');
+          if(anthropic && responseSchema){
+            const result=data.content?.find(x=>x.type==='tool_use'&&x.name===task);
+            if(data.stop_reason==='max_tokens')throw Error('output truncated');
+            if(!result)throw Error('missing structured response');
+            value=result.input;
+          }else{
+            try{value=JSON.parse(fenced ? fenced[1] : content);}catch{throw Error('invalid output');}
+          }
+          if (!await accept(value)) throw Error(anthropic && responseSchema?'response validation failed':'invalid output');
           usage=Object.fromEntries(Object.entries(data.usage??{}).filter(([k,v])=>['input_tokens','output_tokens','prompt_tokens','completion_tokens','total_tokens'].includes(k) && Number.isSafeInteger(v) && v>=0));
         } catch (error) {
-          reason=/^(provider HTTP \d{3}|invalid output|admission changed|deadline exceeded)$/.test(error.message) ? error.message : 'provider or output failure';
+          reason=/^(provider HTTP \d{3}|invalid output|output truncated|missing structured response|response validation failed|admission changed|deadline exceeded)$/.test(error.message) ? error.message : 'provider or output failure';
           if(local && !repair && reason==='invalid output'){repair=true;queue.splice(index+1,0,name);}
           await ledger.finish('failed',reason,null);
           log.warn('gateway.attempt_failed',{task,provider:route.provider,attempt:attempts,reason});

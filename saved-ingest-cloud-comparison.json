@@ -1,0 +1,895 @@
+[
+  {
+    "provider": "openai",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": null,
+    "citations": [],
+    "considered": [
+      "13713",
+      "13703",
+      "12028",
+      "13379",
+      "13411"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "pending",
+      "reason": "invalid output",
+      "profileRevision": "3b215d93b9d0712540bcdebf014e2692e3184e57f6606a620fcc81ce93b4d3e5"
+    }
+  },
+  {
+    "provider": "openai",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": {
+      "status": "insufficient",
+      "hypothesis": "A learned arithmetic weight-update packet contains task-specific information that can improve arithmetic performance in a frozen recipient from a different language-model family, rather than merely producing a beneficial parameter perturbation. This is an untested hypothesis, not an archived finding.",
+      "comparison": "The candidate experiment would compare four conditions on the same held-out arithmetic dataset: (1) frozen recipient without a packet, (2) recipient with the mapped learned arithmetic packet, (3) recipient with a scrambled packet preserving update magnitude and sparsity, and (4) recipient with a mapped, norm-matched random update. Keep the mapping procedure, injection locations, evaluation prompts, decoding settings, and update strength fixed across applicable conditions. Independently verify that the original packet improves arithmetic performance in its source model. Use exact-match arithmetic accuracy as the primary metric and paired bootstrap confidence intervals to quantify differences.",
+      "decision": "Evidence supporting cross-family transfer would require the learned packet to outperform both the frozen recipient and the perturbation controls by a prespecified practically meaningful accuracy margin, with confidence intervals excluding zero. If the scrambled or random controls produce comparable improvements, the task-specific transfer explanation would lose support. If the source packet works but the mapped recipient packet does not, conclude that transfer has not been demonstrated for the tested mapping and model pair, rather than that cross-family transfer is universally impossible.",
+      "limitation": "The archive contains proposed evaluation criteria and follow-up experiments, but no measured arithmetic-transfer results. In particular, it does not identify a validated arithmetic packet, a specific cross-family source-recipient pair, an implemented mapping procedure, or baseline and control performance. Consequently, the candidate experiment cannot be established as a genuinely new, feasible next experiment grounded in measured archived observations. The minimum additional evidence needed is a documented standalone arithmetic-packet experiment with numerical results, the source and recipient architectures, and the available mapping implementation. The four repeated BN-001 passages describe the same proposed criteria and do not constitute independent empirical evidence.",
+      "evidence": [
+        {
+          "id": "11254",
+          "quote": "If standalone transfer fails, composition is moot."
+        },
+        {
+          "id": "11254",
+          "quote": "Scrambled controls should show near-zero retention"
+        },
+        {
+          "id": "13385",
+          "quote": "Recipient differs from donor base"
+        },
+        {
+          "id": "13385",
+          "quote": "GSM8K packet tested on SVAMP\nor ASDiv"
+        },
+        {
+          "id": "13385",
+          "quote": "Scale and same-size limitation"
+        }
+      ]
+    },
+    "citations": [
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "If standalone transfer fails, composition is moot."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "Scrambled controls should show near-zero retention"
+      },
+      {
+        "id": "13385",
+        "project": "Unassigned",
+        "record": "a3f4a5cf609a5a69a8eac06be627842fbee337c5d97339aa6195b3d4bdf3b4c2",
+        "part": "5",
+        "quote": "Recipient differs from donor base"
+      },
+      {
+        "id": "13385",
+        "project": "Unassigned",
+        "record": "a3f4a5cf609a5a69a8eac06be627842fbee337c5d97339aa6195b3d4bdf3b4c2",
+        "part": "5",
+        "quote": "GSM8K packet tested on SVAMP\nor ASDiv"
+      },
+      {
+        "id": "13385",
+        "project": "Unassigned",
+        "record": "a3f4a5cf609a5a69a8eac06be627842fbee337c5d97339aa6195b3d4bdf3b4c2",
+        "part": "5",
+        "quote": "Scale and same-size limitation"
+      }
+    ],
+    "considered": [
+      "11254",
+      "11341",
+      "11428",
+      "11515",
+      "13385",
+      "302"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "completed",
+      "route": "guidance-openai",
+      "model": "chat-latest",
+      "profileRevision": "3b215d93b9d0712540bcdebf014e2692e3184e57f6606a620fcc81ce93b4d3e5"
+    }
+  },
+  {
+    "provider": "openai",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": {
+      "status": "proposed",
+      "hypothesis": "A learned arithmetic packet from Qwen2.5-3B can produce a measurable, structure-dependent accuracy improvement when mapped into a frozen recipient from a different model family, such as Pythia-410M. The reported within-family measurements motivate but do not establish this hypothesis: the real fitted mapping achieved 283/1024 correct (27.64%), the fitted shuffle achieved 202/1024 (19.73%), and the base achieved 131/1024 (12.79%). The real mapping therefore exceeded the fitted shuffle by 81 correct answers, approximately 7.91 percentage points. Cross-family preservation of this advantage is an untested prediction.",
+      "comparison": "Run one controlled cross-family arithmetic transfer experiment using the existing Qwen2.5-3B packet and a frozen Pythia-410M recipient. Compare three conditions: (1) the unmodified recipient, (2) the real packet transferred through a fitted cross-family mapping, and (3) shuffled versions of the same packet transferred through independently fitted mappings. Use five predetermined shuffle seeds, preserving source tensor shapes and value distributions while destroying learned positional structure. Match mapping parameter budgets, fitting objectives, calibration examples, optimization steps, recipient layer coverage, and applied update norms between real and shuffled conditions. Align heterogeneous architectures through compatible functional components and shared text calibration rather than assuming identical tensor layouts or token IDs. Freeze all recipient parameters throughout mapping fitting and evaluation; do not train a recipient arithmetic adapter. Evaluate every condition on the same 1024 held-out arithmetic problems, provided they were excluded from packet training and mapping calibration. Otherwise, construct an equivalent fresh test set. Use identical prompts, decoding settings, and exact-match numerical scoring. The primary endpoint is the paired accuracy difference between the real fitted mapping and the mean fitted-shuffle control; improvement over the frozen base is a necessary secondary endpoint.",
+      "decision": "Pre-register a minimum meaningful improvement of 5 percentage points over both the frozen base and the mean fitted-shuffle control. Use paired bootstrap confidence intervals over test problems and report results separately for every shuffle seed. Evidence for cross-family transfer requires both observed improvements to reach the pre-registered threshold, with both 95% confidence intervals excluding zero and a consistent advantage across shuffle seeds. If the real mapping improves over the base but not over the fitted shuffle, the conclusion changes to: mapping or generic update effects may explain the improvement, and learned packet structure has not demonstrated cross-family transfer. If neither mapped condition improves over the base, conclude that this mapping method has not demonstrated useful cross-family transfer for the tested pair. If uncertainty remains substantial, classify the result as inconclusive rather than evidence of impossibility.",
+      "limitation": "The archived passages prioritize standalone transfer, scrambled controls, and recipient differences, but they do not report measured cross-family transfer. The supplied within-family results are the only quantitative baseline provided. Pythia-410M is a proposed recipient, not an archived successful target. Architecture and tokenizer differences may complicate mapping, and a negative result cannot distinguish universally non-transferable arithmetic knowledge from limitations of the chosen alignment method. A positive result would establish evidence only for this model pair, arithmetic task, and mapping protocol—not general cross-family capability transfer. The proposed significance criteria, effect threshold, and recipient are experimental design choices, not measured findings.",
+      "evidence": [
+        {
+          "id": "11254",
+          "quote": "Each packet alone should improve its task above the base model."
+        },
+        {
+          "id": "11254",
+          "quote": "Controls validate causality"
+        },
+        {
+          "id": "13385",
+          "quote": "Recipient differs from donor base"
+        },
+        {
+          "id": "13385",
+          "quote": "\"Memorization, not capability\""
+        },
+        {
+          "id": "13385",
+          "quote": "Scale and same-size limitation"
+        }
+      ]
+    },
+    "citations": [
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "Each packet alone should improve its task above the base model."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "Controls validate causality"
+      },
+      {
+        "id": "13385",
+        "project": "Unassigned",
+        "record": "a3f4a5cf609a5a69a8eac06be627842fbee337c5d97339aa6195b3d4bdf3b4c2",
+        "part": "5",
+        "quote": "Recipient differs from donor base"
+      },
+      {
+        "id": "13385",
+        "project": "Unassigned",
+        "record": "a3f4a5cf609a5a69a8eac06be627842fbee337c5d97339aa6195b3d4bdf3b4c2",
+        "part": "5",
+        "quote": "\"Memorization, not capability\""
+      },
+      {
+        "id": "13385",
+        "project": "Unassigned",
+        "record": "a3f4a5cf609a5a69a8eac06be627842fbee337c5d97339aa6195b3d4bdf3b4c2",
+        "part": "5",
+        "quote": "Scale and same-size limitation"
+      }
+    ],
+    "considered": [
+      "11254",
+      "11341",
+      "11428",
+      "11515",
+      "13385"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "completed",
+      "route": "guidance-openai",
+      "model": "chat-latest",
+      "profileRevision": "3b215d93b9d0712540bcdebf014e2692e3184e57f6606a620fcc81ce93b4d3e5"
+    }
+  },
+  {
+    "provider": "openai",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": {
+      "status": "proposed",
+      "hypothesis": "An arithmetic packet learned in Qwen2.5-3B contains task-relevant weight-update structure that can be transferred into a frozen recipient from a different model family through a fitted mapping. The predicted effect is that a correctly mapped packet will outperform both the recipient base and an equivalently fitted shuffled-packet control, including when a second independently trained source packet is installed using the same frozen mapping. This remains untested across model families. The measured within-family results reported in the brief are 283/1024 for the real fitted mapping, 202/1024 for the fitted shuffle, 131/1024 for the base, 280/1024 for the independently trained second packet, and 552/1024 for the native recipient packet. These results motivate, but do not establish, cross-family transfer.",
+      "comparison": "Run one controlled cross-family arithmetic transfer experiment using the existing Qwen2.5-3B source packets and a Llama-3.2-1B base recipient. Adapt the existing mapping procedure to compatible transformer weight-update blocks, accounting for differences in layer count and tensor dimensions. Fit the mapping using only the first source packet and a dedicated calibration split, then freeze it. Evaluate on the same untouched 1,024-item arithmetic test set under six conditions: (1) unmodified recipient base; (2) real first source packet with fitted mapping; (3) shuffled first source packet with independently fitted mapping; (4) independently trained second source packet using the frozen real mapping without refitting; (5) shuffled second source packet using the same frozen real mapping; and (6) a native arithmetic packet trained directly for the recipient. Use multiple shuffle seeds, preserve packet update norms and tensor dimensions, and match mapping capacity, calibration data, optimization budget, and hyperparameter-selection procedures between real and fitted-shuffle conditions. Keep recipient base weights frozen throughout. Use identical prompts, deterministic decoding, and answer scoring. Report exact-match accuracy, paired accuracy differences, and confidence intervals. Reusing the existing source packets and evaluation harness keeps the experiment computationally bounded.",
+      "decision": "Conclude that cross-family packet transfer is supported for this specific model pair only if both independently trained real packets outperform the unmodified recipient and their corresponding shuffled controls, with paired 95% confidence intervals excluding zero after correction for the prespecified comparisons. Additionally, preregister a practical minimum advantage of 5 percentage points over the corresponding shuffle control, approximately 52 additional correct answers out of 1,024. The second packet is particularly decisive because its successful transfer would demonstrate that the mapping generalizes beyond the packet used to fit it. If the first packet succeeds but the second fails, conclude that packet-specific fitting may be responsible rather than reusable cross-family transfer. If real and shuffled packets perform similarly, conclude that the experiment provides no evidence that learned source structure contributes beyond mapping optimization. If neither real packet improves over the base while the native packet succeeds, the tested cross-family mapping is unsupported despite the recipient's demonstrated capacity to acquire the arithmetic skill.",
+      "limitation": "The supplied archived passages describe proposed within-family packet experiments and controls, not measured cross-family results. The numerical within-family observations come from the project brief rather than passage-level experimental records. The exact existing mapping implementation and calibration protocol are not supplied, so their compatibility with Llama must be verified before execution. A successful result would establish transfer for one source-recipient pair and one arithmetic benchmark, not universal model-family interoperability or architecture-independent skill representations. A failed result would reject the tested mapping approach under the specified conditions, not establish that cross-family transfer is impossible. The native recipient packet is a reference for achievable task acquisition, not a guaranteed performance ceiling.",
+      "evidence": [
+        {
+          "id": "11178",
+          "quote": "Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model."
+        },
+        {
+          "id": "11178",
+          "quote": "Confirm each packet transfers successfully into a fresh model on its own."
+        },
+        {
+          "id": "11178",
+          "quote": "without recipient training"
+        },
+        {
+          "id": "11256",
+          "quote": "Base model with no packets"
+        },
+        {
+          "id": "11343",
+          "quote": "Packet A + scrambled Packet B, and scrambled Packet A"
+        }
+      ]
+    },
+    "citations": [
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model."
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "Confirm each packet transfers successfully into a fresh model on its own."
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "without recipient training"
+      },
+      {
+        "id": "11256",
+        "project": "Unassigned",
+        "record": "6f5c34ec270a200b12cbd0e096c8ad77a003be30547491ad9a158bb8af64859d",
+        "part": "1",
+        "quote": "Base model with no packets"
+      },
+      {
+        "id": "11343",
+        "project": "Unassigned",
+        "record": "47ce7845404b2e22f7560c026ba13ebf975f59910643e68b7e8877eee639d625",
+        "part": "1",
+        "quote": "Packet A + scrambled Packet B, and scrambled Packet A"
+      }
+    ],
+    "considered": [
+      "11178",
+      "11256",
+      "11343",
+      "11430",
+      "291",
+      "302"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "completed",
+      "route": "guidance-openai",
+      "model": "chat-latest",
+      "profileRevision": "3b215d93b9d0712540bcdebf014e2692e3184e57f6606a620fcc81ce93b4d3e5"
+    }
+  },
+  {
+    "provider": "openai",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief. For this decision assume we can afford one new recipient family and one pilot. The goal is to distinguish donor-specific transfer from benefit due to supervised fitting.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": {
+      "status": "proposed",
+      "hypothesis": "Run one controlled cross-family arithmetic-transfer pilot from Qwen2.5 3B into a comparably sized non-Qwen recipient, such as SmolLM2 360M, subject to a preliminary mapping-compatibility check. The hypothesis is that learned donor-packet structure contains arithmetic-relevant information that survives cross-family mapping and produces gains beyond those attributable to supervised mapping alone. The supplied within-family measurements motivate this hypothesis: real fitted mapping achieved 283/1024 correct, fitted shuffle achieved 202/1024, and the frozen base achieved 131/1024. A second independently trained source packet achieved 280/1024 using the same frozen mapping. The native recipient packet achieved 552/1024. These are measured within-family results, not evidence of cross-family transfer.",
+      "comparison": "Use one new recipient family, one fixed mapping parameterization, and a shared arithmetic fitting dataset with a disjoint 1024-example evaluation set. Compare six conditions within the same pilot: (1) frozen recipient base; (2) first real donor packet with supervised fitted mapping; (3) shuffled donor packet with independently fitted mapping, preserving layerwise dimensions, norms and weight distributions while disrupting learned structure; (4) structure-matched random donor packet with independently fitted mapping; (5) second independently trained real donor packet applied through the frozen mapping learned in condition 2, without refitting; and (6) a native arithmetic packet trained directly for the new recipient as a capability reference. Keep recipient base weights frozen. Match mapping capacity, initialization protocol, fitting examples, optimization steps, hyperparameter-selection budget and effective update scale across fitted conditions. Use a small preregistered set of control seeds to reduce dependence on a favorable shuffle or random initialization. The primary comparison is real fitted mapping against the strongest fitted negative control. The independent second-packet condition tests whether the learned mapping generalizes beyond the particular donor packet used during fitting. Report exact-answer accuracy, absolute improvement over base, improvement over fitted controls and paired bootstrap confidence intervals.",
+      "decision": "Preregister a minimum practically meaningful donor-specific advantage of 5 percentage points, approximately 52 additional correct answers out of 1024. Conclude that this pilot supports donor-specific cross-family transfer only if the first real packet exceeds both fitted negative controls by at least this margin, the paired confidence intervals exclude zero after accounting for the primary comparisons, and the second independently trained packet retains a positive advantage over the fitted negative controls without mapping refitting. If fitted shuffle or random controls match the real packet, revise the interpretation toward supervised fitting rather than donor-specific transfer. If only the first real packet succeeds, interpret the result as potentially packet-specific fitting rather than reusable transfer. If the native recipient packet succeeds but all transferred conditions fail, conclude that the tested cross-family mapping has not demonstrated transfer. If the native packet also fails, treat the pilot as inconclusive because recipient capability or experimental setup may be limiting.",
+      "limitation": "The supplied brief contains no measured cross-family results. The archived passages support standalone capability testing and scrambled controls as experimental principles, but provide no demonstrated cross-family mapping method, architecture-compatibility result or relevant numerical measurements. The numerical observations above come exclusively from the supplied project brief. The proposed recipient and decision threshold are prospective choices. A compatibility check must establish that a fixed, capacity-controlled mapping between donor and recipient update tensors is implementable without introducing an unrestricted trainable recipient update. A successful result would establish evidence only for the tested donor-recipient pair, arithmetic distribution and mapping procedure; it would not establish general cross-family transfer or prove that supervised fitting contributes nothing. A negative result would not rule out alternative cross-family mappings.",
+      "evidence": [
+        {
+          "id": "11254",
+          "quote": "Each packet alone should improve its task above the base model."
+        },
+        {
+          "id": "11254",
+          "quote": "If standalone transfer fails, composition is moot."
+        },
+        {
+          "id": "11254",
+          "quote": "Scrambled controls should show near-zero retention"
+        },
+        {
+          "id": "11254",
+          "quote": "without recipient retraining"
+        }
+      ]
+    },
+    "citations": [
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "Each packet alone should improve its task above the base model."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "If standalone transfer fails, composition is moot."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "Scrambled controls should show near-zero retention"
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "without recipient retraining"
+      }
+    ],
+    "considered": [
+      "11254",
+      "11341",
+      "11428",
+      "11515",
+      "163"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "completed",
+      "route": "guidance-openai",
+      "model": "chat-latest",
+      "profileRevision": "3b215d93b9d0712540bcdebf014e2692e3184e57f6606a620fcc81ce93b4d3e5"
+    }
+  },
+  {
+    "provider": "anthropic",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": null,
+    "citations": [],
+    "considered": [
+      "13713",
+      "13703",
+      "12028",
+      "13379",
+      "13411"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "pending",
+      "reason": "invalid output",
+      "profileRevision": "3b215d93b9d0712540bcdebf014e2692e3184e57f6606a620fcc81ce93b4d3e5"
+    }
+  },
+  {
+    "provider": "anthropic",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": null,
+    "citations": [],
+    "considered": [
+      "11254",
+      "11341",
+      "11428",
+      "11515",
+      "13385",
+      "302"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "pending",
+      "reason": "invalid output",
+      "profileRevision": "3b215d93b9d0712540bcdebf014e2692e3184e57f6606a620fcc81ce93b4d3e5"
+    }
+  },
+  {
+    "provider": "anthropic",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": null,
+    "citations": [],
+    "considered": [
+      "11254",
+      "11341",
+      "11428",
+      "11515",
+      "13385"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "pending",
+      "reason": "invalid output",
+      "profileRevision": "3b215d93b9d0712540bcdebf014e2692e3184e57f6606a620fcc81ce93b4d3e5"
+    }
+  },
+  {
+    "provider": "anthropic",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": null,
+    "citations": [],
+    "considered": [
+      "11178",
+      "11256",
+      "11343",
+      "11430",
+      "291",
+      "302"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "pending",
+      "reason": "invalid output",
+      "profileRevision": "3b215d93b9d0712540bcdebf014e2692e3184e57f6606a620fcc81ce93b4d3e5"
+    }
+  },
+  {
+    "provider": "anthropic",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief. For this decision assume we can afford one new recipient family and one pilot. The goal is to distinguish donor-specific transfer from benefit due to supervised fitting.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": null,
+    "citations": [],
+    "considered": [
+      "11254",
+      "11341",
+      "11428",
+      "11515",
+      "163"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "pending",
+      "reason": "invalid output",
+      "profileRevision": "3b215d93b9d0712540bcdebf014e2692e3184e57f6606a620fcc81ce93b4d3e5"
+    }
+  }
+]

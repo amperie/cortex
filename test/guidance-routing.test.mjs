@@ -11,13 +11,13 @@ test('guidance routing and restrictions with synthetic transport',{skip:!process
   const c=catalog(readConfig()),calls=[];
   const state={authorized:true,policies:[['openai']],workspaceDailyUsd:1,allocation:null};
   const start=()=>createGateway({pool,config:c,readState:async()=>state,environment:{OPENAI_API_KEY:'fixture'},
-    localEndpoint:'http://127.0.0.1:1',cloudCostBounds:{openai:.05},fetchImpl:async(url,opts)=>{
+    localEndpoint:'http://127.0.0.1:1',cloudCostBounds:{'guidance-openai':.05},fetchImpl:async(url,opts)=>{
       calls.push([url,JSON.parse(opts.body).model]);return Response.json({choices:[{message:{content:'{}'}}]});
     }});
   let run=start();
   const invoke=()=>run({workspace:'synthetic',id:randomUUID(),task:'guidance',sourceVersion:'v1',prompt:'Synthetic data',
     accept:()=>true,commit:async()=>{}});
-  assert.equal((await invoke()).route,'openai');
+  assert.equal((await invoke()).route,'guidance-openai');
   assert.equal(calls[0][0],'https://api.openai.com/v1/chat/completions');
   state.policies.push([]);assert.equal((await invoke()).status,'pending');state.policies.pop();
   state.workspaceDailyUsd=.01;assert.equal((await invoke()).status,'pending');state.workspaceDailyUsd=1;

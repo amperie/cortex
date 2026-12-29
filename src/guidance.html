@@ -25,6 +25,12 @@ function action(id,event,fn){el(id).addEventListener(event,async e=>{e.preventDe
 action('preview','submit',async()=>{
   const target=el('result');target.replaceChildren();
   const r=await api('evidence/guidance',{project_brief:val('brief'),task:val('task'),constraints:lines('constraints'),unknowns:lines('unknowns'),references:lines('refs').map(locator=>({locator}))});
+  if(r.experiment){
+    const x=r.experiment,heading=document.createElement('h2');heading.textContent=x.status==='proposed'?'Proposed experiment':'Evidence gap';target.append(heading);
+    for(const [label,text] of [['Hypothesis',x.hypothesis],['Comparison',x.comparison],['Decision criterion',x.decision],['Limitation',x.limitation],...x.evidence.map(e=>['Passage '+e.id,e.quote])]){
+      if(text){const p=document.createElement('p');p.textContent=label+' — '+text;target.append(p)}
+    }
+  }
   for(const item of r.recommendations){const links=r.advice.filter(a=>a.rule===item.id);item.passages=links.flatMap(a=>a.passages);item.precedents=links.map(a=>'Related passage: '+a.related_excerpt)}
   for(const [title,items] of [['Instructions',r.instructions],['Recommendations',r.recommendations],['Open questions',r.open_questions]]){
     if(!items.length)continue;const h=document.createElement('h2');h.textContent=title;target.append(h);

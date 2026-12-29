@@ -43,6 +43,12 @@ routes:
       - plan_json
       - cited_answer
     credential: OPENAI_API_KEY
+  guidance-openai:
+    provider: openai
+    model: chat-latest
+    context: 32768
+    outputs: [cited_answer]
+    credential: OPENAI_API_KEY
 tasks:
   import_relevance:
     output: evidence_json
@@ -95,7 +101,7 @@ tasks:
     dailyCloudUsd: 5
   guidance:
     output: cited_answer
-    routes: [local, openai]
+    routes: [local, guidance-openai, claude]
     timeoutSeconds: 45
     maxAttempts: 2
     concurrency: 2
@@ -129,6 +135,11 @@ localRuntime:
     - ~/.nsr-execution
 runProfiles: []
 guidanceLibraries:
+  codex-w11:
+    pabloStandards: true
+    projects:
+      'E:\Programming\NURESA':
+        readProjects: ['*']
   codex-personal:
     pabloStandards: true
     # Grant additional enrolled source projects to individual calling projects.

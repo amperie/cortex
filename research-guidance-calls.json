@@ -1,0 +1,487 @@
+[
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "response": {
+      "conflicts": [],
+      "instructions": [
+        {
+          "id": "concise",
+          "revision": 0,
+          "text": "Keep code as concise as possible.",
+          "strength": "instruction",
+          "requires": [],
+          "project": null,
+          "sources": [
+            {
+              "thread": "01a2c2ca-bc78-7433-9aae-67e48ba57d32",
+              "line": 11,
+              "date": "2026-12-29T17:13:17.748Z",
+              "quote": "keep your code as concise as possible"
+            }
+          ],
+          "status": "approved"
+        }
+      ],
+      "recommendations": [],
+      "traits": [],
+      "advice": [],
+      "open_questions": [],
+      "coverage": {
+        "projects": [
+          "NURESA",
+          "Researcher",
+          "Quorum"
+        ],
+        "passages": [
+          {
+            "id": "14",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "e got 51 right. The remaining questions had the same correctness outcome. Three-operation arithmetic remains difficult even with the native packet.\n\n**Question overlap audit.** The confirmation generator excluded 28,096 distinct questions from the original training, validation, calibration, pilot, test, alignment, fitting and development sets. A later audit found four matches with an older diagnostic probe set and twelve with a separate native-packet pruning study. Removing those 16 leaves **277/1,008 (27.48%)** for real and **197/1,008 (19.54%)** for shuffled. The original result above keeps the locked set intact. The exclusion check is supplementary.\n\n## How the winning mapping works\n\n### 1. Extract the change learned by the large model\n\nThe donor is a Qwen2.5-3B model trained on 20,000 synthetic integer arithmetic questions. The recipient is Qwen2.5-0.5B. A native packet is a saved update trained for the model on which it is applied. The native 0.5B packet supplies the teacher durin"
+          },
+          {
+            "id": "6",
+            "record": "projection_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "# Learned projection packet transfer\r\n\r\nThis experiment learns rectangular maps between untouched Qwen2.5-0.5B and\r\nQwen2.5-3B activations. Matching dimensions by padding does not align features;\r\nthis method instead estimates correspondence from paired tokens. It remains a\r\nlinear approximation and cannot guarantee knowledge transfer.\r\n\r\n## Protocol\r\n\r\n1. Train source and recipient native packet controls on the same 2,000 GSM8K\r\n   examples. Select checkpoints by generated-answer accuracy on 128 separate\r\n   validation examples, including the untrained checkpoint. NLL is diagnostic.\r\n2. Collect untouched-model `down_proj` inputs and outputs on identical tokens.\r\n   Sample up to 16 positions per example. Fit on 128 examples and choose rank\r\n   (16 or 64) and ridge penalty (0.01 or 0.1) on another 64 examples.\r\n3. Pair layers by relative depth. Fit input map K from recipient to source and\r\n   output map O from source to recipient, using low-rank factors. With PyTorch\r\n   weight orientat"
+          },
+          {
+            "id": "11",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "# NURESA | Transferring arithmetic from Qwen2.5-3B to Qwen2.5-0.5B\n\n**Experiment report · 18 December 2026 · 09:55 Pacific**\n\n## What worked\n\nOn 1,024 held-out arithmetic questions, the 0.5B model answered **283 correctly (27.64%)** with the frozen rank-4 mapping. It answered **202 (19.73%)** with an independently fitted shuffled packet and **131 (12.79%)** with no packet. The real mapping answered 81 more questions correctly than the fitted shuffle.\n\n**A second, independently trained 3B packet scored 280/1,024 (27.34%) with the same frozen mapping.** Its shuffled control scored 167/1,024 (16.31%). Neither mapping was refitted.\n\nThe native 0.5B packet still answered **552 correctly (53.91%)**. Matching it would require 269 more correct answers on these questions. That gap is the target of the follow-up campaign.\n\nFor the original packet, the shuffled control also improved over the base model. Both mappings received the same correct answers and teacher guidance during fitting. The full "
+          },
+          {
+            "id": "7",
+            "record": "projection_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "ion, translate the committed source update as\r\n   `delta_target = O.T @ (C_source - W_source) @ K.T`.\r\n4. Keep the most active recipient columns, measured before recipient training.\r\n   All transfer controls share a budget of at most 30% of recipient columns,\r\n   capped by the number of committed source columns. Recipient M is measured\r\n   locally; it is not copied from the source. Record approximation errors before\r\n   and after masking, map factors, packet weights, coverage and update norms.\r\n5. Compare zero update, activation-rank mapping, learned projection, and three\r\n   shuffled-map controls. Select each condition's strength from 0, .25, .5, 1 on\r\n   another 128 examples; ties prefer the smaller update. All selection splits\r\n   are disjoint from training, calibration, gate and final evaluation examples.\r\n6. Export and reload every packet onto a fresh base. Check serialized weights,\r\n   commitment masks and unchanged base weights. Native packets must recover\r\n   trained logits. Ze"
+          },
+          {
+            "id": "1",
+            "record": "rank_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "# Cross-size Qwen rank-packet transfer\r\n\r\nThis experiment tests whether matching MLP neurons by activation rank transfers\r\na learned GSM8K packet between Qwen2.5 0.5B and 3B. It runs both directions in\r\nseparate MLflow experiments. It does not assume that equally active neurons have\r\nthe same function, or that a larger donor must improve a smaller recipient.\r\n\r\n## Run\r\n\r\nFrom the repository root, with the repository environment and configured MLflow credentials:\r\n\r\n```sh\r\nnuresa run configs/rank_transfer/qwen25_small_to_medium.yaml\r\nnuresa run configs/rank_transfer/qwen25_medium_to_small.yaml\r\n```\r\n\r\nEach configuration runs seeds 42, 43, and 44 sequentially. Experiment names:\r\n\r\n- `/Shared/nuresa-rank-packet-qwen25-small-to-medium-v2`\r\n- `/Shared/nuresa-rank-packet-qwen25-medium-to-small-v2`\r\n\r\nHistorical v1 runs are retained in Databricks:\r\n[small to medium](https://8259552454991998.8.gcp.databricks.com/ml/experiments/805690212943889)\r\nand [medium to small](https://8259552454991998.8."
+          }
+        ],
+        "watermarks": [
+          {
+            "project": "NURESA",
+            "reported": []
+          },
+          {
+            "project": "Researcher",
+            "reported": []
+          },
+          {
+            "project": "Quorum",
+            "reported": []
+          }
+        ],
+        "unresolved": []
+      },
+      "inference": {
+        "status": "completed",
+        "route": "local",
+        "model": "qwen2.5:latest",
+        "profileRevision": "e32f6154b23b0fda726a73d9942d47348e5cf4657eddc181f97028090fef4d39"
+      }
+    }
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "response": {
+      "conflicts": [],
+      "instructions": [
+        {
+          "id": "concise",
+          "revision": 0,
+          "text": "Keep code as concise as possible.",
+          "strength": "instruction",
+          "requires": [],
+          "project": null,
+          "sources": [
+            {
+              "thread": "01a2c2ca-bc78-7433-9aae-67e48ba57d32",
+              "line": 11,
+              "date": "2026-12-29T17:13:17.748Z",
+              "quote": "keep your code as concise as possible"
+            }
+          ],
+          "status": "approved"
+        }
+      ],
+      "recommendations": [],
+      "traits": [],
+      "advice": [],
+      "open_questions": [],
+      "coverage": {
+        "projects": [
+          "NURESA",
+          "Researcher",
+          "Quorum"
+        ],
+        "passages": [
+          {
+            "id": "14",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "e got 51 right. The remaining questions had the same correctness outcome. Three-operation arithmetic remains difficult even with the native packet.\n\n**Question overlap audit.** The confirmation generator excluded 28,096 distinct questions from the original training, validation, calibration, pilot, test, alignment, fitting and development sets. A later audit found four matches with an older diagnostic probe set and twelve with a separate native-packet pruning study. Removing those 16 leaves **277/1,008 (27.48%)** for real and **197/1,008 (19.54%)** for shuffled. The original result above keeps the locked set intact. The exclusion check is supplementary.\n\n## How the winning mapping works\n\n### 1. Extract the change learned by the large model\n\nThe donor is a Qwen2.5-3B model trained on 20,000 synthetic integer arithmetic questions. The recipient is Qwen2.5-0.5B. A native packet is a saved update trained for the model on which it is applied. The native 0.5B packet supplies the teacher durin"
+          },
+          {
+            "id": "6",
+            "record": "projection_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "# Learned projection packet transfer\r\n\r\nThis experiment learns rectangular maps between untouched Qwen2.5-0.5B and\r\nQwen2.5-3B activations. Matching dimensions by padding does not align features;\r\nthis method instead estimates correspondence from paired tokens. It remains a\r\nlinear approximation and cannot guarantee knowledge transfer.\r\n\r\n## Protocol\r\n\r\n1. Train source and recipient native packet controls on the same 2,000 GSM8K\r\n   examples. Select checkpoints by generated-answer accuracy on 128 separate\r\n   validation examples, including the untrained checkpoint. NLL is diagnostic.\r\n2. Collect untouched-model `down_proj` inputs and outputs on identical tokens.\r\n   Sample up to 16 positions per example. Fit on 128 examples and choose rank\r\n   (16 or 64) and ridge penalty (0.01 or 0.1) on another 64 examples.\r\n3. Pair layers by relative depth. Fit input map K from recipient to source and\r\n   output map O from source to recipient, using low-rank factors. With PyTorch\r\n   weight orientat"
+          },
+          {
+            "id": "7",
+            "record": "projection_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "ion, translate the committed source update as\r\n   `delta_target = O.T @ (C_source - W_source) @ K.T`.\r\n4. Keep the most active recipient columns, measured before recipient training.\r\n   All transfer controls share a budget of at most 30% of recipient columns,\r\n   capped by the number of committed source columns. Recipient M is measured\r\n   locally; it is not copied from the source. Record approximation errors before\r\n   and after masking, map factors, packet weights, coverage and update norms.\r\n5. Compare zero update, activation-rank mapping, learned projection, and three\r\n   shuffled-map controls. Select each condition's strength from 0, .25, .5, 1 on\r\n   another 128 examples; ties prefer the smaller update. All selection splits\r\n   are disjoint from training, calibration, gate and final evaluation examples.\r\n6. Export and reload every packet onto a fresh base. Check serialized weights,\r\n   commitment masks and unchanged base weights. Native packets must recover\r\n   trained logits. Ze"
+          },
+          {
+            "id": "11",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "# NURESA | Transferring arithmetic from Qwen2.5-3B to Qwen2.5-0.5B\n\n**Experiment report · 18 December 2026 · 09:55 Pacific**\n\n## What worked\n\nOn 1,024 held-out arithmetic questions, the 0.5B model answered **283 correctly (27.64%)** with the frozen rank-4 mapping. It answered **202 (19.73%)** with an independently fitted shuffled packet and **131 (12.79%)** with no packet. The real mapping answered 81 more questions correctly than the fitted shuffle.\n\n**A second, independently trained 3B packet scored 280/1,024 (27.34%) with the same frozen mapping.** Its shuffled control scored 167/1,024 (16.31%). Neither mapping was refitted.\n\nThe native 0.5B packet still answered **552 correctly (53.91%)**. Matching it would require 269 more correct answers on these questions. That gap is the target of the follow-up campaign.\n\nFor the original packet, the shuffled control also improved over the base model. Both mappings received the same correct answers and teacher guidance during fitting. The full "
+          },
+          {
+            "id": "2",
+            "record": "rank_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "gcp.databricks.com/ml/experiments/805690212943890).\r\n\r\nThe v2 default is packet-only AdamW, one model resident at a time. The base is\r\nfrozen; C has FP32 master values, gradients and optimizer states, and its forward\r\nuses the base projection dtype. Only committed columns receive gradients; weight\r\ndecay is disabled for C. Dense C still allocates full matrices. Budget GPU memory\r\nfor those tensors, the base and activations; GPU peak memory is not yet measured.\r\nCPU RAM and artifact storage\r\nmust also accommodate the two projection profiles and all dense packet controls.\r\nNo GPU training is launched by the smoke script. Pin `source_revision`,\r\n`target_revision`, and `dataset_revision` to commit hashes for a frozen campaign;\r\nresolved model commits, dataset fingerprints, and exact rows are recorded.\r\n\r\n## Protocol\r\n\r\n### Faster pilot\r\n\r\nUse `configs/rank_transfer/qwen25_small_to_medium_pilot.yaml` and\r\n`configs/rank_transfer/qwen25_medium_to_small_pilot.yaml` for the first screening\r\nrun"
+          }
+        ],
+        "watermarks": [
+          {
+            "project": "NURESA",
+            "reported": []
+          },
+          {
+            "project": "Researcher",
+            "reported": []
+          },
+          {
+            "project": "Quorum",
+            "reported": []
+          }
+        ],
+        "unresolved": []
+      },
+      "inference": {
+        "status": "completed",
+        "route": "local",
+        "model": "qwen2.5:latest",
+        "profileRevision": "e32f6154b23b0fda726a73d9942d47348e5cf4657eddc181f97028090fef4d39"
+      }
+    }
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "response": {
+      "conflicts": [],
+      "instructions": [
+        {
+          "id": "concise",
+          "revision": 0,
+          "text": "Keep code as concise as possible.",
+          "strength": "instruction",
+          "requires": [],
+          "project": null,
+          "sources": [
+            {
+              "thread": "01a2c2ca-bc78-7433-9aae-67e48ba57d32",
+              "line": 11,
+              "date": "2026-12-29T17:13:17.748Z",
+              "quote": "keep your code as concise as possible"
+            }
+          ],
+          "status": "approved"
+        }
+      ],
+      "recommendations": [],
+      "traits": [],
+      "advice": [],
+      "open_questions": [],
+      "coverage": {
+        "projects": [
+          "NURESA",
+          "Researcher",
+          "Quorum"
+        ],
+        "passages": [
+          {
+            "id": "11",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "# NURESA | Transferring arithmetic from Qwen2.5-3B to Qwen2.5-0.5B\n\n**Experiment report · 18 December 2026 · 09:55 Pacific**\n\n## What worked\n\nOn 1,024 held-out arithmetic questions, the 0.5B model answered **283 correctly (27.64%)** with the frozen rank-4 mapping. It answered **202 (19.73%)** with an independently fitted shuffled packet and **131 (12.79%)** with no packet. The real mapping answered 81 more questions correctly than the fitted shuffle.\n\n**A second, independently trained 3B packet scored 280/1,024 (27.34%) with the same frozen mapping.** Its shuffled control scored 167/1,024 (16.31%). Neither mapping was refitted.\n\nThe native 0.5B packet still answered **552 correctly (53.91%)**. Matching it would require 269 more correct answers on these questions. That gap is the target of the follow-up campaign.\n\nFor the original packet, the shuffled control also improved over the base model. Both mappings received the same correct answers and teacher guidance during fitting. The full "
+          },
+          {
+            "id": "12",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "14.84 percentage-point gain over base therefore includes the benefit of supervised fitting. The **7.91-point advantage over the fitted shuffle** is the more informative comparison for the value of packet structure.\n\n## The two main question sets\n\nEach entry gives correct answers and exact-answer accuracy. Every configuration in a column answered the same questions. The 512-question development set informed decisions. The 1,024-question confirmation set was scored after the mapping was frozen. Compare methods within a column.\n\n| 0.5B configuration | Development · 512 | Confirmation · 1,024 |\n|---|---:|---:|\n| Base model | 71 · 13.87% | 131 · 12.79% |\n| Projected 3B packet without correction | 71 · 13.87% | 129 · 12.60% |\n| Shuffled projection, independently fitted | 118 · 23.05% | 202 · 19.73% |\n| **Real projection, fitted rank-4 correction** | **160 · 31.25%** | **283 · 27.64%** |\n| Native 0.5B arithmetic packet | 268 · 52.34% | 552 · 53.91% |\n| Real minus base | +17.38 pp | +14.84 pp "
+          },
+          {
+            "id": "14",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "e got 51 right. The remaining questions had the same correctness outcome. Three-operation arithmetic remains difficult even with the native packet.\n\n**Question overlap audit.** The confirmation generator excluded 28,096 distinct questions from the original training, validation, calibration, pilot, test, alignment, fitting and development sets. A later audit found four matches with an older diagnostic probe set and twelve with a separate native-packet pruning study. Removing those 16 leaves **277/1,008 (27.48%)** for real and **197/1,008 (19.54%)** for shuffled. The original result above keeps the locked set intact. The exclusion check is supplementary.\n\n## How the winning mapping works\n\n### 1. Extract the change learned by the large model\n\nThe donor is a Qwen2.5-3B model trained on 20,000 synthetic integer arithmetic questions. The recipient is Qwen2.5-0.5B. A native packet is a saved update trained for the model on which it is applied. The native 0.5B packet supplies the teacher durin"
+          },
+          {
+            "id": "7",
+            "record": "projection_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "ion, translate the committed source update as\r\n   `delta_target = O.T @ (C_source - W_source) @ K.T`.\r\n4. Keep the most active recipient columns, measured before recipient training.\r\n   All transfer controls share a budget of at most 30% of recipient columns,\r\n   capped by the number of committed source columns. Recipient M is measured\r\n   locally; it is not copied from the source. Record approximation errors before\r\n   and after masking, map factors, packet weights, coverage and update norms.\r\n5. Compare zero update, activation-rank mapping, learned projection, and three\r\n   shuffled-map controls. Select each condition's strength from 0, .25, .5, 1 on\r\n   another 128 examples; ties prefer the smaller update. All selection splits\r\n   are disjoint from training, calibration, gate and final evaluation examples.\r\n6. Export and reload every packet onto a fresh base. Check serialized weights,\r\n   commitment masks and unchanged base weights. Native packets must recover\r\n   trained logits. Ze"
+          },
+          {
+            "id": "6",
+            "record": "projection_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "# Learned projection packet transfer\r\n\r\nThis experiment learns rectangular maps between untouched Qwen2.5-0.5B and\r\nQwen2.5-3B activations. Matching dimensions by padding does not align features;\r\nthis method instead estimates correspondence from paired tokens. It remains a\r\nlinear approximation and cannot guarantee knowledge transfer.\r\n\r\n## Protocol\r\n\r\n1. Train source and recipient native packet controls on the same 2,000 GSM8K\r\n   examples. Select checkpoints by generated-answer accuracy on 128 separate\r\n   validation examples, including the untrained checkpoint. NLL is diagnostic.\r\n2. Collect untouched-model `down_proj` inputs and outputs on identical tokens.\r\n   Sample up to 16 positions per example. Fit on 128 examples and choose rank\r\n   (16 or 64) and ridge penalty (0.01 or 0.1) on another 64 examples.\r\n3. Pair layers by relative depth. Fit input map K from recipient to source and\r\n   output map O from source to recipient, using low-rank factors. With PyTorch\r\n   weight orientat"
+          }
+        ],
+        "watermarks": [
+          {
+            "project": "NURESA",
+            "reported": []
+          },
+          {
+            "project": "Researcher",
+            "reported": []
+          },
+          {
+            "project": "Quorum",
+            "reported": []
+          }
+        ],
+        "unresolved": []
+      },
+      "inference": {
+        "status": "completed",
+        "route": "local",
+        "model": "qwen2.5:latest",
+        "profileRevision": "e32f6154b23b0fda726a73d9942d47348e5cf4657eddc181f97028090fef4d39"
+      }
+    }
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "response": {
+      "conflicts": [],
+      "instructions": [
+        {
+          "id": "concise",
+          "revision": 0,
+          "text": "Keep code as concise as possible.",
+          "strength": "instruction",
+          "requires": [],
+          "project": null,
+          "sources": [
+            {
+              "thread": "01a2c2ca-bc78-7433-9aae-67e48ba57d32",
+              "line": 11,
+              "date": "2026-12-29T17:13:17.748Z",
+              "quote": "keep your code as concise as possible"
+            }
+          ],
+          "status": "approved"
+        }
+      ],
+      "recommendations": [],
+      "traits": [],
+      "advice": [],
+      "open_questions": [],
+      "coverage": {
+        "projects": [
+          "NURESA",
+          "Researcher",
+          "Quorum"
+        ],
+        "passages": [
+          {
+            "id": "11",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "# NURESA | Transferring arithmetic from Qwen2.5-3B to Qwen2.5-0.5B\n\n**Experiment report · 18 December 2026 · 09:55 Pacific**\n\n## What worked\n\nOn 1,024 held-out arithmetic questions, the 0.5B model answered **283 correctly (27.64%)** with the frozen rank-4 mapping. It answered **202 (19.73%)** with an independently fitted shuffled packet and **131 (12.79%)** with no packet. The real mapping answered 81 more questions correctly than the fitted shuffle.\n\n**A second, independently trained 3B packet scored 280/1,024 (27.34%) with the same frozen mapping.** Its shuffled control scored 167/1,024 (16.31%). Neither mapping was refitted.\n\nThe native 0.5B packet still answered **552 correctly (53.91%)**. Matching it would require 269 more correct answers on these questions. That gap is the target of the follow-up campaign.\n\nFor the original packet, the shuffled control also improved over the base model. Both mappings received the same correct answers and teacher guidance during fitting. The full "
+          },
+          {
+            "id": "14",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "e got 51 right. The remaining questions had the same correctness outcome. Three-operation arithmetic remains difficult even with the native packet.\n\n**Question overlap audit.** The confirmation generator excluded 28,096 distinct questions from the original training, validation, calibration, pilot, test, alignment, fitting and development sets. A later audit found four matches with an older diagnostic probe set and twelve with a separate native-packet pruning study. Removing those 16 leaves **277/1,008 (27.48%)** for real and **197/1,008 (19.54%)** for shuffled. The original result above keeps the locked set intact. The exclusion check is supplementary.\n\n## How the winning mapping works\n\n### 1. Extract the change learned by the large model\n\nThe donor is a Qwen2.5-3B model trained on 20,000 synthetic integer arithmetic questions. The recipient is Qwen2.5-0.5B. A native packet is a saved update trained for the model on which it is applied. The native 0.5B packet supplies the teacher durin"
+          },
+          {
+            "id": "12",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "14.84 percentage-point gain over base therefore includes the benefit of supervised fitting. The **7.91-point advantage over the fitted shuffle** is the more informative comparison for the value of packet structure.\n\n## The two main question sets\n\nEach entry gives correct answers and exact-answer accuracy. Every configuration in a column answered the same questions. The 512-question development set informed decisions. The 1,024-question confirmation set was scored after the mapping was frozen. Compare methods within a column.\n\n| 0.5B configuration | Development · 512 | Confirmation · 1,024 |\n|---|---:|---:|\n| Base model | 71 · 13.87% | 131 · 12.79% |\n| Projected 3B packet without correction | 71 · 13.87% | 129 · 12.60% |\n| Shuffled projection, independently fitted | 118 · 23.05% | 202 · 19.73% |\n| **Real projection, fitted rank-4 correction** | **160 · 31.25%** | **283 · 27.64%** |\n| Native 0.5B arithmetic packet | 268 · 52.34% | 552 · 53.91% |\n| Real minus base | +17.38 pp | +14.84 pp "
+          },
+          {
+            "id": "7",
+            "record": "projection_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "ion, translate the committed source update as\r\n   `delta_target = O.T @ (C_source - W_source) @ K.T`.\r\n4. Keep the most active recipient columns, measured before recipient training.\r\n   All transfer controls share a budget of at most 30% of recipient columns,\r\n   capped by the number of committed source columns. Recipient M is measured\r\n   locally; it is not copied from the source. Record approximation errors before\r\n   and after masking, map factors, packet weights, coverage and update norms.\r\n5. Compare zero update, activation-rank mapping, learned projection, and three\r\n   shuffled-map controls. Select each condition's strength from 0, .25, .5, 1 on\r\n   another 128 examples; ties prefer the smaller update. All selection splits\r\n   are disjoint from training, calibration, gate and final evaluation examples.\r\n6. Export and reload every packet onto a fresh base. Check serialized weights,\r\n   commitment masks and unchanged base weights. Native packets must recover\r\n   trained logits. Ze"
+          },
+          {
+            "id": "6",
+            "record": "projection_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "# Learned projection packet transfer\r\n\r\nThis experiment learns rectangular maps between untouched Qwen2.5-0.5B and\r\nQwen2.5-3B activations. Matching dimensions by padding does not align features;\r\nthis method instead estimates correspondence from paired tokens. It remains a\r\nlinear approximation and cannot guarantee knowledge transfer.\r\n\r\n## Protocol\r\n\r\n1. Train source and recipient native packet controls on the same 2,000 GSM8K\r\n   examples. Select checkpoints by generated-answer accuracy on 128 separate\r\n   validation examples, including the untrained checkpoint. NLL is diagnostic.\r\n2. Collect untouched-model `down_proj` inputs and outputs on identical tokens.\r\n   Sample up to 16 positions per example. Fit on 128 examples and choose rank\r\n   (16 or 64) and ridge penalty (0.01 or 0.1) on another 64 examples.\r\n3. Pair layers by relative depth. Fit input map K from recipient to source and\r\n   output map O from source to recipient, using low-rank factors. With PyTorch\r\n   weight orientat"
+          }
+        ],
+        "watermarks": [
+          {
+            "project": "NURESA",
+            "reported": []
+          },
+          {
+            "project": "Researcher",
+            "reported": []
+          },
+          {
+            "project": "Quorum",
+            "reported": []
+          }
+        ],
+        "unresolved": []
+      },
+      "inference": {
+        "status": "completed",
+        "route": "local",
+        "model": "qwen2.5:latest",
+        "profileRevision": "e32f6154b23b0fda726a73d9942d47348e5cf4657eddc181f97028090fef4d39"
+      }
+    }
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief. For this decision assume we can afford one new recipient family and one pilot. The goal is to distinguish donor-specific transfer from benefit due to supervised fitting.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "response": {
+      "conflicts": [],
+      "instructions": [
+        {
+          "id": "concise",
+          "revision": 0,
+          "text": "Keep code as concise as possible.",
+          "strength": "instruction",
+          "requires": [],
+          "project": null,
+          "sources": [
+            {
+              "thread": "01a2c2ca-bc78-7433-9aae-67e48ba57d32",
+              "line": 11,
+              "date": "2026-12-29T17:13:17.748Z",
+              "quote": "keep your code as concise as possible"
+            }
+          ],
+          "status": "approved"
+        }
+      ],
+      "recommendations": [],
+      "traits": [],
+      "advice": [],
+      "open_questions": [],
+      "coverage": {
+        "projects": [
+          "NURESA",
+          "Researcher",
+          "Quorum"
+        ],
+        "passages": [
+          {
+            "id": "11",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "# NURESA | Transferring arithmetic from Qwen2.5-3B to Qwen2.5-0.5B\n\n**Experiment report · 18 December 2026 · 09:55 Pacific**\n\n## What worked\n\nOn 1,024 held-out arithmetic questions, the 0.5B model answered **283 correctly (27.64%)** with the frozen rank-4 mapping. It answered **202 (19.73%)** with an independently fitted shuffled packet and **131 (12.79%)** with no packet. The real mapping answered 81 more questions correctly than the fitted shuffle.\n\n**A second, independently trained 3B packet scored 280/1,024 (27.34%) with the same frozen mapping.** Its shuffled control scored 167/1,024 (16.31%). Neither mapping was refitted.\n\nThe native 0.5B packet still answered **552 correctly (53.91%)**. Matching it would require 269 more correct answers on these questions. That gap is the target of the follow-up campaign.\n\nFor the original packet, the shuffled control also improved over the base model. Both mappings received the same correct answers and teacher guidance during fitting. The full "
+          },
+          {
+            "id": "14",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "e got 51 right. The remaining questions had the same correctness outcome. Three-operation arithmetic remains difficult even with the native packet.\n\n**Question overlap audit.** The confirmation generator excluded 28,096 distinct questions from the original training, validation, calibration, pilot, test, alignment, fitting and development sets. A later audit found four matches with an older diagnostic probe set and twelve with a separate native-packet pruning study. Removing those 16 leaves **277/1,008 (27.48%)** for real and **197/1,008 (19.54%)** for shuffled. The original result above keeps the locked set intact. The exclusion check is supplementary.\n\n## How the winning mapping works\n\n### 1. Extract the change learned by the large model\n\nThe donor is a Qwen2.5-3B model trained on 20,000 synthetic integer arithmetic questions. The recipient is Qwen2.5-0.5B. A native packet is a saved update trained for the model on which it is applied. The native 0.5B packet supplies the teacher durin"
+          },
+          {
+            "id": "12",
+            "record": "NURESA-Arithmetic-Packet-Transfer-2026-12-18.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "14.84 percentage-point gain over base therefore includes the benefit of supervised fitting. The **7.91-point advantage over the fitted shuffle** is the more informative comparison for the value of packet structure.\n\n## The two main question sets\n\nEach entry gives correct answers and exact-answer accuracy. Every configuration in a column answered the same questions. The 512-question development set informed decisions. The 1,024-question confirmation set was scored after the mapping was frozen. Compare methods within a column.\n\n| 0.5B configuration | Development · 512 | Confirmation · 1,024 |\n|---|---:|---:|\n| Base model | 71 · 13.87% | 131 · 12.79% |\n| Projected 3B packet without correction | 71 · 13.87% | 129 · 12.60% |\n| Shuffled projection, independently fitted | 118 · 23.05% | 202 · 19.73% |\n| **Real projection, fitted rank-4 correction** | **160 · 31.25%** | **283 · 27.64%** |\n| Native 0.5B arithmetic packet | 268 · 52.34% | 552 · 53.91% |\n| Real minus base | +17.38 pp | +14.84 pp "
+          },
+          {
+            "id": "7",
+            "record": "projection_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "ion, translate the committed source update as\r\n   `delta_target = O.T @ (C_source - W_source) @ K.T`.\r\n4. Keep the most active recipient columns, measured before recipient training.\r\n   All transfer controls share a budget of at most 30% of recipient columns,\r\n   capped by the number of committed source columns. Recipient M is measured\r\n   locally; it is not copied from the source. Record approximation errors before\r\n   and after masking, map factors, packet weights, coverage and update norms.\r\n5. Compare zero update, activation-rank mapping, learned projection, and three\r\n   shuffled-map controls. Select each condition's strength from 0, .25, .5, 1 on\r\n   another 128 examples; ties prefer the smaller update. All selection splits\r\n   are disjoint from training, calibration, gate and final evaluation examples.\r\n6. Export and reload every packet onto a fresh base. Check serialized weights,\r\n   commitment masks and unchanged base weights. Native packets must recover\r\n   trained logits. Ze"
+          },
+          {
+            "id": "8",
+            "record": "projection_packet_transfer.md",
+            "project": "NURESA",
+            "part": "1",
+            "excerpt": "ro update must reproduce the complete base evaluation.\r\n7. Evaluate on GSM8K test rows 400–799, separate from the earlier pilot's first\r\n   400 rows, with paired bootstrap intervals and WikiText retention NLL. A source\r\n   without at least 1 percentage point of gate improvement ends as `gated_out`;\r\n   it is not evidence against mapping. Selecting strength zero means no transfer\r\n   benefit was detected on validation. Report every random control, not just the\r\n   weakest one.\r\n\r\nThe fitted maps never use trained recipient weights. The native recipient run is\r\na direct-training reference. Unequal depths still require layer selection;\r\nrectangular maps address width mismatch, not arbitrary architectural differences.\r\nThis pilot uses one training seed and cannot establish robust generalization.\r\n\r\n## Validation and execution\r\n\r\nEach implementation phase receives two reviews: numerical/data correctness and\r\nintegration/failure handling. Regression tests include known rectangular maps,\r\nbot"
+          }
+        ],
+        "watermarks": [
+          {
+            "project": "NURESA",
+            "reported": []
+          },
+          {
+            "project": "Researcher",
+            "reported": []
+          },
+          {
+            "project": "Quorum",
+            "reported": []
+          }
+        ],
+        "unresolved": []
+      },
+      "inference": {
+        "status": "completed",
+        "route": "local",
+        "model": "qwen2.5:latest",
+        "profileRevision": "e32f6154b23b0fda726a73d9942d47348e5cf4657eddc181f97028090fef4d39"
+      }
+    }
+  }
+]

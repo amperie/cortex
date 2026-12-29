@@ -59,6 +59,32 @@ test('progressive guidance through stdio MCP, HTTP and PostgreSQL',{skip:!proces
   const names=(await user.listTools()).tools;
   assert(names.find(t=>t.name==='get_guidance').inputSchema.required.includes('project_brief'));
   assert(!names.some(t=>t.name==='memory_guidance_standards'));
+  const base='A lab tool records measurements.';
+  const screen=base+' Operators review each result in a dashboard.';
+  const modular=screen+' Each instrument adapter contributes its own measurements to the same workflow.';
+  const detail=modular+' Operators inspect stage evidence in readable form and can copy raw JSON.';
+  for(const [label,project_brief,task,unknowns,expected] of [
+    ['storage',base,'Implement the recorder.',[],['concise']],
+    ['tentative plans',base,'Implement the recorder.',['Will we deploy a web dashboard with plugins later?'],['concise']],
+    ['operator screen',screen,'Design the review screen.',[],['concise','ui']],
+    ['independent instruments',modular,'Design the review screen.',[],['concise','shell','ui']],
+    ['evidence inspection',detail,'Design the review screen.',[],['concise','shell','ui','readable']],
+    ['release tooling',base+' The recorder and scheduler are two systemd services.','Implement the deployment scripts.',[],['concise','deployment']],
+    ['back to storage',base,'Implement the recorder.',[],['concise']]
+  ]){
+    await t.test(label,async()=>{
+      const r=await call(user,'get_guidance',{project_brief,task,unknowns});
+      const rules=[...r.instructions,...r.recommendations],ids=rules.map(x=>x.id).sort();
+      t.diagnostic(JSON.stringify({label,ids,questions:r.open_questions,route:r.inference.route}));
+      assert.deepEqual(ids,[...expected].sort());
+      if(model)assert.equal(r.inference.route,'local');
+      for(const a of r.advice)assert(r.coverage.passages.some(p=>p.id===a.passages[0]&&p.excerpt.includes(a.related_excerpt)));
+      if(expected.includes('deployment')){
+        const rule=r.instructions.find(x=>x.id==='deployment');
+        for(const part of ['Never connect directly','pushing to Git','build the app','register its Docker images','up and down scripts','one top-level systemd unit'])assert(rule.text.includes(part));
+      }
+    });
+  }
   const cases=[
     ['Backend service for processing measurements.','Implement storage.',[],['ui','shell']],
     ['A fixed-purpose dashboard for reviewing runs.','Build the main screen.',['ui'],['shell','readable']],

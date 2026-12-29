@@ -5,6 +5,8 @@ const sources=JSON.parse(readFileSync(new URL('./guidance-sources.json',import.m
 const phrase=z.string().trim().min(1).max(500);
 const citation=phrase.refine(s=>!s.startsWith('passage:')||/^passage:[1-9]\d{0,17}$/.test(s),'Invalid passage reference');
 export const guidanceInput={
+  mode:z.enum(['standards','experiment']).optional().describe('Use experiment to propose a new study from accessible research evidence.'),
+  provider:z.enum(['local','openai','anthropic']).optional().describe('Pin inference to one configured provider for this call, without fallback.'),
   project_brief:z.string().trim().min(1).max(6000).describe('Describe users, workflow, current and planned components, responsibilities and extension points.'),
   task:z.string().trim().min(1).max(2000).describe('Describe the decision, desired outcome and alternatives.'),
   constraints:z.array(phrase).max(12).optional(),unknowns:z.array(phrase).max(12).optional(),

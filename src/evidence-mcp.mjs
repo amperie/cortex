@@ -14,16 +14,15 @@ const server=new McpServer({name:'cortex-evidence',version:'1.0.0'});
 function register(name,op,description,inputSchema,defaults={}){
   if(process.env.CORTEX_MCP_PROFILE==='worker')return;
   server.registerTool(name,{description,inputSchema},async input=>{
-    if(op.startsWith('guidance')&&process.env.CORTEX_DATABASE)return {isError:true,content:[{type:'text',text:'Guidance uses the live library. Connect a live project MCP session to request current standards.'}]};
     const response=await callApi(name,new URL('/api/evidence/'+op,url),{method:'POST',redirect:'error',
-      headers:{authorization:'Bearer '+CORTEX_TOKEN,'content-type':'application/json'},
+      headers:{authorization:'Bearer '+CORTEX_TOKEN,'content-type':'application/json',...(op.startsWith('guidance')&&process.env.CORTEX_DATABASE&&{'x-cortex-database':process.env.CORTEX_DATABASE})},
       body:JSON.stringify({...defaults,...input,account,project}),signal:AbortSignal.timeout(op==='guidance'?120000:15000)});
     if(!response.ok) return {isError:true,content:[{type:'text',text:'Evidence request failed ('+response.status+')'}]};
     return {content:[{type:'text',text:JSON.stringify(await response.json())}]};
   });
 }
 const version=z.string().regex(/^[1-9][0-9]{0,17}$/);
-register('get_guidance','guidance','Get Pablo’s applicable instructions and cited design precedents. Describe the project for someone unfamiliar with it: its users, workflow, architecture, component responsibilities and intended changes. Explain the decision, constraints and unknowns. Supply enrolled references when useful. Cortex finds analogous projects.',guidanceInput);
+register('get_guidance','guidance','Get Pablo’s applicable instructions and cited design precedents. Describe the project for someone unfamiliar with it: its users, workflow, architecture, component responsibilities and intended changes. Explain the decision, constraints and unknowns. Supply enrolled references when useful. For research decisions, use experiment mode to request a hypothesis, decisive comparison, decision criterion and cited evidence. Include prior measurements and limits on the next experiment.',guidanceInput);
 register('get_guidance_passage','guidance-passage','Open a current source passage returned by get_guidance in the permitted library.',{source_project:z.string().min(1).max(512),passage:version});
 register('memory_search_passages','passages','Search current project passages using full-text, pgvector and enrolled Hindsight recall. Returns ranked excerpts, matched channels, channel availability and passage IDs for memory_get_passage.',{query:z.string().trim().min(1).max(1000)});
 register('memory_get_passage','passage','Open an exact cited passage by its passage ID. Returns the excerpt, native record and turn or page, character offsets and current-version flag.',{passage:version});

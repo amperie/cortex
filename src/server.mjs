@@ -247,6 +247,7 @@ http
         if(!ingestName.test(selected) || (!admin && !auth.startsWith('Bearer ')))fail(403);
         const {rows:[run]}=await controlPool.query('SELECT account,status,writer_hash,started::text FROM ingest_runs WHERE name=$1',[selected]);
         if(!run || run.status==='deleting')fail(404);
+        if(route.startsWith('/api/evidence/guidance')&&run.status!=='ready')fail(409);
         const secret=req.headers['x-cortex-run-key']||auth.slice(7);
         const writer=run.status==='loading' && run.writer_hash && eq(createHash('sha256').update(secret).digest('hex'),run.writer_hash);
         if(!writer && !admin)fail(403);
@@ -254,7 +255,8 @@ http
         const maintenance=route==='/api/maintenance' && admin && req.method==='POST' && run.status==='ready';
         if(!writer && !conversation && !maintenance && !canBrowse(req.method,route))fail(403);
         if(writer && !admin)device=['ingest-worker',{accounts:[run.account]}];
-        const opts={connectionString:databaseUrl(DATABASE_URL,selected),max:4};
+        const readBase=route.startsWith('/api/evidence/guidance')&&process.env.CORTEX_INGEST_READ_DSN;
+        const opts={connectionString:databaseUrl(readBase||DATABASE_URL,selected),max:4};
         if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
         pool=scopedPool=new pg.Pool(opts);
         bank=selected;bankStarted=run.started;profiles=runProfiles;
@@ -457,16 +459,16 @@ http
         if(!admin) fail(403);
         const operation=path.slice('/api/evidence/'.length);
         if(operation==='guidance-passage'){
-          if(!str(b.project)||!str(b.source_project)||selected)fail(400);
+          if(!str(b.project)||!str(b.source_project))fail(400);
           const grants=config.guidanceLibraries?.[b.account]?.projects?.[b.project]?.readProjects??[];
-          if(b.source_project!==b.project&&!grants.includes(b.source_project))fail(403);
+          if(b.source_project!==b.project&&!grants.includes(b.source_project)&&!grants.includes('*'))fail(403);
           const p=await evidenceRequest(pool,'passage',{account:b.account,project:b.source_project,passage:b.passage});
           if(!p.current)fail(404);
           return send(200,p);
         }
         if(operation==='guidance'){
-          if(!str(b.project)||selected)fail(400);
-          return send(200,await guidance(pool,b,{config:llmConfig,library:config.guidanceLibraries?.[b.account],profiles}));
+          if(!str(b.project))fail(400);
+          return send(200,await guidance(pool,b,{config:llmConfig,control:controlPool,library:config.guidanceLibraries?.[b.account],profiles,snapshot:selected}));
         }
         const result=await evidenceRequest(pool,operation,b,bank);
         if(operation==='ask'||(operation==='result' && ['queued','synthesizing'].includes(result.state))) void runInvestigations(bank);

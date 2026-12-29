@@ -1,0 +1,766 @@
+[
+  {
+    "provider": "local",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": {
+      "status": "proposed",
+      "hypothesis": "When independently learned M+C packets are composed in a single recipient model, the acquired gains from each packet will be preserved without recipient retraining.",
+      "comparison": "The composed model should retain a large fraction of the gains from each standalone packet, compared to a model with only one packet or no packets.",
+      "decision": "If the composed model retains a significant fraction of the gains from each packet, the hypothesis is supported. If not, the hypothesis is refuted.",
+      "limitation": "The experiment does not account for the order of packet composition, which could affect the retention of acquired gains.",
+      "evidence": [
+        {
+          "id": "11178",
+          "quote": "**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?"
+        },
+        {
+          "id": "11178",
+          "quote": "Install both packets into a third fresh model without recipient training, and evaluate on both tasks."
+        },
+        {
+          "id": "11178",
+          "quote": "Repeat with independently trained LoRA adapters, using strong merging and multi-adapter baselines."
+        },
+        {
+          "id": "11178",
+          "quote": "**Controls:**"
+        },
+        {
+          "id": "11178",
+          "quote": "- Base model with no packets"
+        },
+        {
+          "id": "11178",
+          "quote": "- Packet A alone and Packet B alone"
+        },
+        {
+          "id": "11178",
+          "quote": "- Packet A + scrambled Packet B, and scrambled Packet A"
+        }
+      ]
+    },
+    "citations": [
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?"
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "Install both packets into a third fresh model without recipient training, and evaluate on both tasks."
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "Repeat with independently trained LoRA adapters, using strong merging and multi-adapter baselines."
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "**Controls:**"
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "- Base model with no packets"
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "- Packet A alone and Packet B alone"
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "- Packet A + scrambled Packet B, and scrambled Packet A"
+      }
+    ],
+    "considered": [
+      "11254",
+      "13439",
+      "13707",
+      "11178",
+      "9476"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "completed",
+      "route": "local",
+      "model": "qwen2.5:latest",
+      "profileRevision": "fb1462bf6a172f2c530121b1e3bbd83ac790b048a4f40ee886c38945e9382467"
+    }
+  },
+  {
+    "provider": "local",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": {
+      "status": "proposed",
+      "hypothesis": "Composed M+C packets will retain more acquired gain than merged LoRA adapters.",
+      "comparison": "The composed M+C packets should show higher performance on both tasks compared to the merged LoRA adapters, while retaining the gains of each individual packet.",
+      "decision": "If the composed M+C packets outperform the merged LoRA adapters in terms of task performance and gain retention, we will conclude that M+C composition works better for transferring learned packets.",
+      "limitation": "The experiment does not account for the impact of different merging strategies on the performance of LoRA adapters.",
+      "evidence": [
+        {
+          "id": "11254",
+          "quote": "**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining."
+        },
+        {
+          "id": "11254",
+          "quote": "**What to look for:**"
+        },
+        {
+          "id": "11254",
+          "quote": "**Individual transfer works:** Each packet alone should improve its task above the base model."
+        },
+        {
+          "id": "11254",
+          "quote": "If standalone transfer fails, composition is moot."
+        },
+        {
+          "id": "11254",
+          "quote": "**Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain."
+        },
+        {
+          "id": "11254",
+          "quote": "This is the primary metric."
+        },
+        {
+          "id": "11254",
+          "quote": "**Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from learned vault content."
+        },
+        {
+          "id": "11178",
+          "quote": "**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?"
+        },
+        {
+          "id": "11178",
+          "quote": "Install both packets into a third fresh model without recipient training, and evaluate on both tasks."
+        },
+        {
+          "id": "12800",
+          "quote": "When\ttesting\ttransfer,\tinject\tC\tdirectly."
+        }
+      ]
+    },
+    "citations": [
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**What to look for:**"
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Individual transfer works:** Each packet alone should improve its task above the base model."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "If standalone transfer fails, composition is moot."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "This is the primary metric."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from learned vault content."
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?"
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "Install both packets into a third fresh model without recipient training, and evaluate on both tasks."
+      },
+      {
+        "id": "12800",
+        "project": "Unassigned",
+        "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+        "part": "5",
+        "quote": "When\ttesting\ttransfer,\tinject\tC\tdirectly."
+      }
+    ],
+    "considered": [
+      "11254",
+      "11178",
+      "4030",
+      "12800",
+      "29"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "completed",
+      "route": "local",
+      "model": "qwen2.5:latest",
+      "profileRevision": "fb1462bf6a172f2c530121b1e3bbd83ac790b048a4f40ee886c38945e9382467"
+    }
+  },
+  {
+    "provider": "local",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": {
+      "status": "proposed",
+      "hypothesis": "When transferring learned packets from one language model family to another, the composed model will retain a higher fraction of the acquired gains from each packet compared to the base model, and this retention will be higher than that achieved by merging LoRA adapters.",
+      "comparison": "The composed model should outperform the base model and the model with merged LoRA adapters in terms of task accuracy, especially on tasks that the packets were trained on.",
+      "decision": "Run the experiment to transfer learned packets from Qwen2.5 3B to Qwen2.5 0.5B, both as individual packets and as a composed model, and compare their performance.",
+      "limitation": "The experiment does not account for the impact of different packet sizes or the number of packets transferred.",
+      "evidence": [
+        {
+          "id": "11178",
+          "quote": "**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?"
+        },
+        {
+          "id": "11178",
+          "quote": "Install both packets into a third fresh model without recipient training, and evaluate on both tasks."
+        },
+        {
+          "id": "11254",
+          "quote": "**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining."
+        },
+        {
+          "id": "11254",
+          "quote": "This is the primary metric."
+        },
+        {
+          "id": "11254",
+          "quote": "**Order insensitivity:** A+B and B+A retention should be similar (the averaging strategy is commutative)."
+        }
+      ]
+    },
+    "citations": [
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?"
+      },
+      {
+        "id": "11178",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "1",
+        "quote": "Install both packets into a third fresh model without recipient training, and evaluate on both tasks."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "This is the primary metric."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Order insensitivity:** A+B and B+A retention should be similar (the averaging strategy is commutative)."
+      }
+    ],
+    "considered": [
+      "11254",
+      "11178",
+      "12793",
+      "13393"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "completed",
+      "route": "local",
+      "model": "qwen2.5:latest",
+      "profileRevision": "fb1462bf6a172f2c530121b1e3bbd83ac790b048a4f40ee886c38945e9382467"
+    }
+  },
+  {
+    "provider": "local",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": {
+      "status": "proposed",
+      "hypothesis": "Independent M+C packets can be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining.",
+      "comparison": "The composed model should retain a large fraction of each standalone gain, compared to standalone models and scrambled controls.",
+      "decision": "If the composed model retains a significant fraction of the standalone gains, and scrambled controls show near-zero retention, the hypothesis is supported. Otherwise, it is not.",
+      "limitation": "The experiment does not account for the order of packet composition, which could affect the final performance.",
+      "evidence": [
+        {
+          "id": "11254",
+          "quote": "**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining."
+        },
+        {
+          "id": "11254",
+          "quote": "**What to look for:**"
+        },
+        {
+          "id": "11254",
+          "quote": "**Individual transfer works:** Each packet alone should improve its task above the base model."
+        },
+        {
+          "id": "11254",
+          "quote": "If standalone transfer fails, composition is moot."
+        },
+        {
+          "id": "11254",
+          "quote": "**Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain."
+        },
+        {
+          "id": "11254",
+          "quote": "This is the primary metric."
+        },
+        {
+          "id": "11254",
+          "quote": "**Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from learned vault content."
+        }
+      ]
+    },
+    "citations": [
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**What to look for:**"
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Individual transfer works:** Each packet alone should improve its task above the base model."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "If standalone transfer fails, composition is moot."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "This is the primary metric."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from learned vault content."
+      }
+    ],
+    "considered": [
+      "11178",
+      "12793",
+      "11254",
+      "13301"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "completed",
+      "route": "local",
+      "model": "qwen2.5:latest",
+      "profileRevision": "fb1462bf6a172f2c530121b1e3bbd83ac790b048a4f40ee886c38945e9382467"
+    }
+  },
+  {
+    "provider": "local",
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief. For this decision assume we can afford one new recipient family and one pilot. The goal is to distinguish donor-specific transfer from benefit due to supervised fitting.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "experiment": {
+      "status": "proposed",
+      "hypothesis": "Transferring a learned packet from Qwen2.5 3B to a new recipient model will yield better performance than the native recipient model, indicating that the transfer is donor-specific and not just a benefit of supervised fitting.",
+      "comparison": "The new recipient model with the transferred packet should outperform the native recipient model on the arithmetic task.",
+      "decision": "If the transferred packet from Qwen2.5 3B to the new recipient model scores higher than the native recipient model, we can conclude that the transfer is donor-specific and not just a benefit of supervised fitting.",
+      "limitation": "The experiment assumes that the new recipient model is trained on the same task as the native recipient model, which may not always be the case.",
+      "evidence": [
+        {
+          "id": "11254",
+          "quote": "**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining."
+        },
+        {
+          "id": "11254",
+          "quote": "**What to look for:**"
+        },
+        {
+          "id": "11254",
+          "quote": "**Individual transfer works:** Each packet alone should improve its task above the base model."
+        },
+        {
+          "id": "11254",
+          "quote": "If standalone transfer fails, composition is moot."
+        },
+        {
+          "id": "11254",
+          "quote": "**Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain."
+        },
+        {
+          "id": "11254",
+          "quote": "This is the primary metric."
+        },
+        {
+          "id": "11254",
+          "quote": "**Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from learned vault content."
+        }
+      ]
+    },
+    "citations": [
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**What to look for:**"
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Individual transfer works:** Each packet alone should improve its task above the base model."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "If standalone transfer fails, composition is moot."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "This is the primary metric."
+      },
+      {
+        "id": "11254",
+        "project": "Unassigned",
+        "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+        "part": "51",
+        "quote": "**Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from learned vault content."
+      }
+    ],
+    "considered": [
+      "11254",
+      "11178",
+      "12793",
+      "11220",
+      "29"
+    ],
+    "coverage": [
+      {
+        "project": "E:\\Programming\\NURESA",
+        "reported": [],
+        "searchable": 429
+      },
+      {
+        "project": "E:\\Programming\\agent_swarm",
+        "reported": [],
+        "searchable": 99
+      },
+      {
+        "project": "E:\\Programming\\Franki",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\franki-iac",
+        "reported": [],
+        "searchable": 6
+      },
+      {
+        "project": "E:\\Programming\\franki-qa",
+        "reported": [],
+        "searchable": 8
+      },
+      {
+        "project": "E:\\Programming\\FrankiRepos",
+        "reported": [],
+        "searchable": 29
+      },
+      {
+        "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+        "reported": [],
+        "searchable": 263
+      },
+      {
+        "project": "Unassigned",
+        "reported": [],
+        "searchable": 13128
+      }
+    ],
+    "inference": {
+      "status": "completed",
+      "route": "local",
+      "model": "qwen2.5:latest",
+      "profileRevision": "fb1462bf6a172f2c530121b1e3bbd83ac790b048a4f40ee886c38945e9382467"
+    }
+  }
+]
