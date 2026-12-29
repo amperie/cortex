@@ -30,11 +30,9 @@ import {actions,maintenanceStep} from './maintenance.mjs';
 import {reviewRequest} from './maintenance-review.mjs';
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
-if (!DATABASE_URL || !ADMIN_TOKEN || (!WORKERS && !config.workerGrants))
-  throw Error("Configure DATABASE_URL, ADMIN_TOKEN and worker grants");
-const legacyDevices=WORKERS?JSON.parse(WORKERS):{};
-const devices = config.workerGrants ? Object.fromEntries(Object.entries(config.workerGrants).map(([device,{tokenEnv,...grant}])=>
-  [device,{...grant,token:tokenEnv?process.env[tokenEnv]:legacyDevices[device]?.token}])) : legacyDevices;
+if (!DATABASE_URL || !ADMIN_TOKEN || !WORKERS)
+  throw Error("Configure DATABASE_URL, ADMIN_TOKEN and WORKERS");
+const devices = JSON.parse(WORKERS);
 const tokens = [ADMIN_TOKEN, ...Object.values(devices).map((d) => d.token)];
 if (
   tokens.some((t) => typeof t !== "string" || t.length < 24) ||
