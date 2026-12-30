@@ -5,7 +5,12 @@
   const defaults=()=>'ingest_'+new Date().toISOString().replace(/[-:]/g,'').replace('T','_').slice(0,15)+'_'+Math.random().toString(36).slice(2,8);
   name.value=defaults();
   let signature, busy=false,poll,requesting=false,generation=0;
-  const ordinary=()=>Array.from(list.querySelectorAll('input[type=checkbox]:checked'),c=>({id:c.value,...(c.dataset.optIn==='true'&&{enableOnce:true}),filter:c.closest('div').querySelector('input[type=search]')?.value||''}));
+  const checkedSources=()=>list.querySelectorAll('input.source:checked');
+  const ordinary=()=>Array.from(checkedSources(),c=>{
+    const row=c.closest('.source-row'), chats=row.querySelector('details');
+    return {id:c.value,...(c.dataset.optIn==='true'&&{enableOnce:true}),filter:row.querySelector('input[data-filter]')?.value||'',
+      ...(chats&&{chatIds:Array.from(chats.querySelectorAll('input:checked'),b=>b.value)})};
+  });
   const panel=document.querySelector('#ingest-drive'),picker=document.querySelector('#drive-picker'),summary=document.querySelector('#drive-selection');
   let drive, current='', folders=[], selected=new Set(), reading=[], browseVersion=0;
   const values=()=>[...ordinary(),...(drive && !drive.unavailable && selected.size?[{id:drive.id,folders:[...selected]}]:[])];
@@ -47,13 +52,21 @@
   function update(){
     const live=form.elements.destination.value==='live';
     name.disabled=live;document.querySelector('#ingest-name-label').hidden=live;
-    run.disabled=busy||requesting||!values().length;
+    const choices=values(),preview=document.querySelector('#ingest-preview');
+    const labels=Array.from(checkedSources(),(c,i)=>c.dataset.label+(choices[i].chatIds?' · '+choices[i].chatIds.length+' chats':choices[i].filter?' · matching “'+choices[i].filter+'”':c.dataset.count?' · '+c.dataset.count+' items':' · all records'));
+    if(selected.size&&!drive?.unavailable)labels.push('My Drive · '+[...selected].join(', '));
+    preview.textContent=labels.length?labels.join('\n'):'Choose a source to see what will be imported.';
+    run.disabled=busy||requesting||!choices.length||choices.some(c=>c.chatIds&&!c.chatIds.length);
+    document.querySelector('#ingest-check').disabled=run.disabled;
     run.textContent=live?'Run ingest into live database':'Run ingest';
   }
   function render(sources){
     const key=JSON.stringify(sources);if(key===signature)return;
-    const prior=new Map(Array.from(list.querySelectorAll('input[type=checkbox]'),c=>[c.value,{checked:c.checked,filter:c.closest('div').querySelector('input[type=search]')?.value}]));
+    const prior=new Map(Array.from(list.querySelectorAll('.source'),c=>[c.value,{checked:c.checked,filter:c.closest('.source-row').querySelector('[data-filter]')?.value,
+      chats:new Set(Array.from(c.closest('.source-row').querySelectorAll('details input:checked'),b=>b.value))}]));
     list.replaceChildren();signature=key;
+    const offline=document.createElement('details'),caption=document.createElement('summary');
+    caption.textContent='Unavailable sources ('+sources.filter(s=>s.unavailable&&s.kind!=='w11-drive').length+')';offline.append(caption);
     const next=sources.find(s=>s.kind==='w11-drive');
     if(!drive || next?.id!==drive.id || next?.unavailable!==drive.unavailable){
       ++browseVersion;selected.clear();reading=[];drive=next;panel.hidden=!drive;
@@ -63,17 +76,30 @@
     for(const s of sources){
       if(s.kind==='w11-drive')continue;
       const row=document.createElement('div'),label=document.createElement('label'),c=document.createElement('input');
+      row.className='source-row';c.className='source';c.dataset.label=s.label;c.dataset.count=s.count??'';
       c.dataset.reading=String(s.readingFolder===true);c.dataset.test=String(s.testPreset===true);c.dataset.optIn=String(s.optIn===true);c.type='checkbox';c.value=s.id;c.disabled=!!s.unavailable;c.checked=!c.disabled && (prior.get(s.id)?.checked??(!s.optIn && (preset.value==='all'||(preset.value==='test'&&s.testPreset)||(preset.value==='reading'&&s.readingFolder))));
-      label.append(c,' '+s.label+' · '+s.kind+' · '+s.account+(s.count!=null?' · '+s.count+' items':''));row.append(label);
-      if(s.filter&&!c.disabled){
+      const meaning={'codex-local':'Codex conversations','chatgpt-export':'ChatGPT export','claude-export':'Claude export','mounted-drive':'Frozen Drive snapshot','folder-markdown':'Markdown folder','mlflow-runs':'Experiment runs','mlflow-metrics':'Metric history','mongo-states':'Published research states','saved-website':'Saved web pages','saved-pdf':'Saved PDFs','drive-api':'Connected Drive folder'};
+      label.append(c,' '+s.label+' · '+(meaning[s.kind]||s.kind)+(s.count!=null?' · '+s.count+(s.chats?' chats':' items'):''));row.append(label);
+      if(s.chats?.length){
+        const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Choose conversations';details.append(summary);
+        const boxes=[];
+        for(const chat of s.chats){
+          const item=document.createElement('label'),box=document.createElement('input');
+          box.type='checkbox';box.value=chat.id;box.checked=prior.has(s.id)?prior.get(s.id).chats.has(chat.id):c.checked;
+          box.oninput=()=>{c.checked=boxes.some(b=>b.checked)};
+          item.append(box,' '+chat.title+' · '+chat.turns+' messages');details.append(item);boxes.push(box);
+        }
+        c.oninput=()=>boxes.forEach(b=>{b.checked=c.checked});row.append(details);
+      }else if(s.filter&&!c.disabled){
         const f=document.createElement('input');f.type='search';f.placeholder=s.filter+' (all)';f.maxLength=512;
-        f.setAttribute('aria-label',s.filter+' for '+s.label);f.value=prior.get(s.id)?.filter||'';row.append(' ',f);
+        f.dataset.filter='';f.setAttribute('aria-label',s.filter+' for '+s.label);f.value=prior.get(s.id)?.filter||'';row.append(' ',f);
       }
       if(s.detail){const detail=document.createElement('small');detail.textContent=s.detail;row.append(detail)}
       if(s.optIn)row.append(' · Enable for this run only');
       if(s.unavailable)row.append(' · '+s.unavailable);
-      list.append(row);
+      (s.unavailable?offline:list).append(row);
     }
+    if(offline.children.length>1)list.append(offline);
   }
   async function load(){
     if(tab.hidden)return;
@@ -96,7 +122,10 @@
   });
   preset.onchange=()=>{
     selected=new Set(reading);if(drive&&!drive.unavailable)draw();
-    for(const c of list.querySelectorAll('input[type=checkbox]'))c.checked=!c.disabled && c.dataset.optIn!=='true' && (preset.value==='all'||(preset.value==='test'&&c.dataset.test==='true')||(preset.value==='reading'&&c.dataset.reading==='true'));
+    for(const c of list.querySelectorAll('.source')){
+      c.checked=!c.disabled && c.dataset.optIn!=='true' && (preset.value==='all'||(preset.value==='test'&&c.dataset.test==='true')||(preset.value==='reading'&&c.dataset.reading==='true'));
+      c.oninput?.();
+    }
     for(const f of list.querySelectorAll('input[type=search]'))f.value='';
     update();
   };
@@ -107,9 +136,10 @@
     requesting=true;update();
     try{
       const destination=form.elements.destination.value;
-      const job=await api('manual-ingest',{destination,name:destination==='new'?name.value:'',sources:values()});
+      const verifyOnly=event.submitter?.id==='ingest-check';
+      const job=await api('manual-ingest',{destination,name:destination==='new'?name.value:'',sources:values(),verifyOnly});
       ++generation;busy=true;status.textContent=job.phase;
-      if(destination==='new')name.value=defaults();
+      if(destination==='new'&&!verifyOnly)name.value=defaults();
     }catch(error){status.textContent=error.message}
     finally{requesting=false;update()}
   };

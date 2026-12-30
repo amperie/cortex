@@ -42,6 +42,8 @@ def register_sources(db,root,account,originals,selected=None,project=""):
         except FileExistsError:pass
         sample=meta["id"]=="01a24a1c-a2a8-71c1-bde6-c00805393421" and len(lines)==7
         receipt=dict(sha256=sha,messages=len(lines)-1,source="Codex",collection=path.parent.name,capture="frozen excerpt" if sample else "user and assistant messages")
+        if meta.get("recovered_from"):
+            receipt.update(capture="restored saved turns",database=meta["recovered_from"],original_sha256=meta.get("original_sha256"))
         if db.execute("UPDATE chats SET source_archive=%s::jsonb WHERE account=%s AND id=%s",
                       (json.dumps(receipt),account,meta["id"])).rowcount!=1:raise ValueError("Missing source chat")
         total+=1

@@ -175,6 +175,7 @@ async function upload(chat,account,revision,feed,policy){
   return {pending,uploaded,skipped};
 }
 async function cycle() {
+  const selected=conf.manual && conf.chatIds ? new Set(conf.chatIds) : null;
   let revision;
   const applied=new Map();
   const staticFeeds=conf.feeds||[];
@@ -247,6 +248,7 @@ async function cycle() {
           continue;
         }
         if(conf.manual && conf.project && chat.project!==conf.project)continue;
+        if(selected && !selected.has(chat.id))continue;
         chats++;
         turns += chat.turns.length;
         if (probe) continue;

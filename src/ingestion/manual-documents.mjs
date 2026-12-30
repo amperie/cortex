@@ -1,6 +1,7 @@
 import pg from 'pg';
 import '../config.mjs';
 import {importDocument} from './document-import.mjs';
+import {prepareDocument} from './knowledge.mjs';
 import {readOriginal} from './file-store.mjs';
 const [account,kind,filter]=process.argv.slice(2);
 const source=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -20,7 +21,8 @@ try{
         if(!blob)throw Error('Archived PDF original unavailable');
         input.base64=(await readOriginal(blob)).toString('base64');
       }
-      await importDocument(target,input);
+      if(process.argv.includes('--check',5))await prepareDocument(input);
+      else await importDocument(target,input);
     }
   }
 }finally{await Promise.all([source.end(),target.end()])}

@@ -34,7 +34,7 @@ export const operations=[
   ['admin','ingest_sources','GET','manual-ingest','List configured sources and manual ingest status.',none],
   ['admin','browse_ingest_drive','POST','manual-ingest','List child folders on the mounted W11 Drive.',{action:z.literal('browse-drive'),folder:opt}],
   ['admin','refresh_ingest_sources','POST','manual-ingest','Refresh the manual source catalog.',{action:z.literal('refresh')}],
-  ['admin','run_ingest','POST','manual-ingest','Run selected configured sources into live or a new ingest database.',{destination:z.enum(['live','new']),name:opt,sources:z.array(z.object({id:str,filter:opt,folders:z.array(str).optional(),enableOnce:z.boolean().optional()}))}],
+  ['admin','run_ingest','POST','manual-ingest','Check or run selected sources into live or a new ingest database.',{destination:z.enum(['live','new']),name:opt,verifyOnly:z.boolean().optional(),sources:z.array(z.object({id:str,filter:opt,folders:z.array(str).optional(),chatIds:z.array(str).optional(),enableOnce:z.boolean().optional()}))}],
   ['admin','replay_status','GET','replay-status','Read the production replay status.',none],
   ['admin','replay','POST','replay','Create a new production ingest database from the enrolled corpus.',{confirm:z.literal('CREATE INGEST')}],
   ['admin','inspect','POST','inspect','Inspect records and relationships for this account.',none],

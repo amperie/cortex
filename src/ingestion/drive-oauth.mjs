@@ -150,10 +150,17 @@ export function driveConnector(db,master,{http=fetch,importer=runImporter}={}){
     }
     reject(400,'Pairing code expired or already used.');
   }
-  async function syncFolder(account,folder){
+  async function syncFolder(account,folder,checkOnly=false){
     const {rows:[c]}=await db.query('SELECT * FROM drive_connections WHERE account=$1 AND folder=$2 AND credential IS NOT NULL',[account,folder]);
     if(!c)reject(409,'Drive enrollment changed');
     const a=await app();
+    if(checkOnly){
+      const token=await google(tokenUrl,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',
+        client_id:a.client_id,client_secret:open(a.secret,'app'),refresh_token:open(c.credential,'account:'+account)})});
+      const file=await google(endpoint+'/'+encodeURIComponent(folder)+'?supportsAllDrives=true&fields=id,mimeType,trashed',{headers:{Authorization:'Bearer '+token.access_token}});
+      if(file.id!==folder||file.trashed||file.mimeType!==folderType)reject(409,'Drive folder unavailable');
+      return;
+    }
     return importer({account,roots:[folder],shared_drive:c.shared_drive,client_id:a.client_id,client_secret:open(a.secret,'app'),refresh_token:open(c.credential,'account:'+account)});
   }
   return {status,setup,start,callback,choose,disconnect,tick,pairing,claim,syncFolder};

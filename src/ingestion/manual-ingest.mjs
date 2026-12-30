@@ -40,9 +40,15 @@ export async function queueManual(dir,body){
     if(source.kind==='w11-drive'){
       if(!Array.isArray(folders)||!folders.length||folders.length>500||!folders.every(validFolder))reject(400,'Select valid Drive folders');
     }else if(folders!==undefined)reject(400,'Unexpected Drive folders');
-    ids.add(id);return {id,filter:filter.trim(),...(folders && {folders:[...new Set(folders)]}),...(source.optIn&&{enableOnce:true})};
+    const eligible=source.chats?.filter(c=>!filter.trim()||c.project===filter.trim()).map(c=>c.id);
+    const chatIds=choice.chatIds??eligible;
+    if(chatIds!==undefined){
+      const allowed=new Set(eligible);
+      if(!eligible||!Array.isArray(chatIds)||!chatIds.length||new Set(chatIds).size!==chatIds.length||chatIds.some(k=>!allowed.has(k)))reject(400,'Choose available chats');
+    }
+    ids.add(id);return {id,filter:filter.trim(),...(chatIds&&{chatIds}),...(folders && {folders:[...new Set(folders)]}),...(source.optIn&&{enableOnce:true})};
   });
-  const job={id:randomUUID(),destination:body.destination,name:body.name||'',sources:selections};
+  const job={id:randomUUID(),destination:body.destination,name:body.name||'',sources:selections,verifyOnly:body.verifyOnly===true};
   const tmp=dir+'/'+job.id+'.tmp';
   try{
     await writeFile(tmp,JSON.stringify(job),{flag:'wx',mode:0o644});

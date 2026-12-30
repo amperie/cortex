@@ -118,6 +118,8 @@ class ManualIngestBrowser(unittest.TestCase):
                         page.get_by_role("button",name="Up one folder").click()
                         page.locator("#drive-picker div").filter(has_text=lib).get_by_role("button").click()
                         page.locator("#ingest-preset").select_option("all")
+                        page.get_by_text("Choose conversations",exact=True).click()
+                        page.get_by_role("checkbox",name="excluded-fixture ·",exact=False).uncheck()
                         page.get_by_role("checkbox",name="Flight Reading",exact=True).uncheck()
                         self.assertFalse((root/"blobs"/reading_sha).exists())
                         page.get_by_role("checkbox",name="other-notes ·").uncheck()
