@@ -1,14 +1,33 @@
-import { readFileSync } from "node:fs";
+import { readConfig,catalog } from "./config.mjs";
 import { pathToFileURL } from "node:url";
 
 const outputs = { import_relevance:"evidence_json", chat_summary:"cited_summary", query_plan:"plan_json", answer_synthesis:"cited_answer", memory_reflect:"evidence_json" };
 const credentials = { openrouter:"OPENROUTER_API_KEY", anthropic:"ANTHROPIC_API_KEY", openai:"OPENAI_API_KEY" };
 const positive = n => Number.isSafeInteger(n) && n > 0;
+// One in flight and enough waiters to form a full local batch. Keep pool
+// connections available for lease checks and transactional evidence commits.
+export function ingestWindow(config,pool){
+  const cap=config.localRuntime?.maxBatchRequests??1;
+  return cap>1 && config.localRuntime?.engine!=='ollama'
+    ? Math.max(1,Math.min(cap+1,Math.floor((pool.options?.max??10)/2))) : 1;
+}
 const list = xs => Array.isArray(xs) && xs.length > 0 && xs.every(x => typeof x === "string" && x.length > 0) && new Set(xs).size === xs.length;
 function check(condition, message) { if (!condition) throw Error(message); }
 
 export function validate(config) {
   check(config.version === 1 && /^GPU-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(config.gpu), "Invalid version or GPU UUID");
+  if(config.localRuntime!==undefined){
+    const rt=config.localRuntime;
+    check(rt && ["ollama","transformers"].includes(rt.engine),"Invalid local runtime engine");
+    const local=Object.values(config.routes).find(r=>r.provider==="local");
+    const repo=rt.repository??local?.model;
+    check(typeof repo==="string" && /^[\w.-]+\/[\w.-]+$/.test(repo) && !repo.split("/").some(s=>s==="."||s===".."),"Expected Hugging Face repository ID");
+    const devices=rt.gpus??[config.gpu];
+    check(list(devices) && devices[0]===config.gpu && devices.every(g=>/^GPU-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(g)),"Invalid local GPU placement");
+    check(rt.quantization===undefined || (typeof rt.quantization==="string" && (rt.engine==="transformers"?["auto","fp16","int8","int4"].includes(rt.quantization):/^[A-Za-z0-9_]+$/.test(rt.quantization))),"Invalid local quantization");
+    check([rt.queueSize??32,rt.queueSeconds??12,rt.loadTimeoutSeconds??600].every(positive),"Invalid local runtime limits");
+    check(positive(rt.maxBatchRequests??1) && (rt.maxBatchRequests??1)<=32 && positive(rt.vramReserveMiB??512),"Invalid batch or VRAM limit");
+  }
   for (const [name,r] of Object.entries(config.routes)) {
     check(typeof r.model === "string" && r.model.trim() && positive(r.context) && list(r.outputs) && r.outputs.every(x=>Object.values(outputs).includes(x)), "Invalid model profile: "+name);
     if(r.provider === "local") check(!r.credential && !r.downstream && !/cloud/i.test(r.model), "Invalid local generation route");
@@ -50,6 +69,6 @@ export function preview(config,task,state={}) {
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
-  const config=validate(JSON.parse(readFileSync(process.argv[2] || "deploy/cortex.yaml","utf8")));
+  const config=validate(catalog(readConfig(process.argv[2])));
   for(const task of Object.keys(outputs)) console.log(task,preview(config,task).map(r=>r.name+" ("+(r.reason??"eligible")+")").join(" -> "));
 }

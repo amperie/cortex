@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {log} from './logging.mjs';
-import {preview, validate} from './llm-config.mjs';
+import {preview, validate, ingestWindow} from './llm-config.mjs';
 import {withJob} from './llm-ledger.mjs';
 import {setTimeout as wait} from 'node:timers/promises';
 
@@ -53,6 +53,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
           continue;
         }
         if(!local && !await ledger.remoteEnabled()){reason='remote inference disabled';continue;}
+        if(!local && !await ledger.admitRemote())return ledger.defer('task busy');
         const endpoint=local ? localEndpoint : cloud[route.provider];
         if (!endpoint) { reason='runtime unavailable'; continue; }
         const circuitKey=route.provider+'/'+route.model;
@@ -87,6 +88,8 @@ export function createGateway({pool, config, environment=process.env, localEndpo
             // The dedicated runtime must validate this lease without loading a model.
             if (!latest.allocation.lease) throw Error('admission changed');
             headers['x-cortex-lease']=latest.allocation.lease;
+            headers['x-cortex-task']=task;
+            headers['x-cortex-deadline-ms']=String(Date.now()+remaining);
           } else if (anthropic) {
             headers['anthropic-version']='2023-06-01'; headers['x-api-key']=environment[route.credential];
           } else headers.authorization='Bearer '+environment[route.credential];
@@ -130,7 +133,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
       const deferred=await ledger.defer(classifier && localUnavailable && !attempts?'local unavailable':reason);
       log.warn('gateway.deferred',{task,attempts});
       return {...deferred,attempts};
-    });
+    },classifier?ingestWindow(config,pool):1);
     for(let delay=1000;;delay=Math.min(delay*2,5000)){
       const result=await dispatchOnce();
       if(!classifier || !['local inference busy','local unavailable','task busy','job busy'].includes(result.reason))return result;

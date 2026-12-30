@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {config as appConfig,catalog} from './config.mjs';
 import pg from 'pg';
 import {importGateway} from './selective-import.mjs';
 import {analysisPrompt,decisionFor} from './shadow.mjs';
@@ -7,7 +7,7 @@ const workspace=process.argv[2];
 if(!workspace)throw Error('A corpus account is required');
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
 try{
-  const config=JSON.parse(await readFile(process.env.CORTEX_LLM_CONFIG,'utf8'));
+  const config=catalog(appConfig);
   const target={turn:'preflight',text:'The held-out evaluation showed no improvement over baseline.'};
   const mode=process.argv[3]||'local';
   if(!['local','openai'].includes(mode))throw Error('Unknown probe route');

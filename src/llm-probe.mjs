@@ -1,3 +1,4 @@
+import {config as appConfig,catalog} from './config.mjs';
 // Operator probe: fixed synthetic content only. No source grants are inferred.
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
@@ -8,7 +9,7 @@ import {liveAllocation} from './gpu-control.mjs';
 
 const env=process.env;
 if (!env.DATABASE_URL) throw Error('Set DATABASE_URL to the qualification database');
-const config=JSON.parse(await readFile(env.CORTEX_LLM_CONFIG || 'deploy/cortex.yaml','utf8'));
+const config=catalog(appConfig);
 const task=process.argv[2] || 'query_plan';
 const pool=new pg.Pool({connectionString:env.DATABASE_URL});
 try {

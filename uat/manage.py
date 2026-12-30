@@ -109,6 +109,7 @@ def import_and_verify(worker,secret,catalog,name):
         else:run(sys.executable,"uat/import.py")
         os.environ["WORKER_TOKEN"]=secret
         run("docker","run","--rm","--network","host","--user",f"{os.getuid()}:{os.getgid()}","-e","WORKER_TOKEN",
+            "--mount",f"type=bind,src={Path(os.getenv('CORTEX_CONFIG',home/'config.yaml')).resolve(strict=True)},dst=/etc/cortex/config.yaml,readonly",
             "-e","CODEX_HOME=/titles","-v",str(release/"uat"/"enrolled-titles")+":/titles:ro","-v",str(corpus)+":/fixture:ro","-v",state+":/state",worker,"/fixture/worker.json","--once")
     with psycopg.connect(os.environ["DATABASE_URL"],autocommit=True) as db:
         expected=json.loads((corpus/"expected.json").read_text())

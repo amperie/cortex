@@ -238,7 +238,7 @@
         gpuState=await api('local-inference',change ? {generation:gpuState.generation,enabled:gpuSwitch.checked} : undefined);
         if(!remoteSwitch.disabled)remoteSwitch.checked=(await api('remote-inference')).enabled;
         gpuPanel.hidden=false; gpuSwitch.checked=gpuState.enabled;
-        document.querySelector('#gpu-state').textContent=[gpuState.status,gpuState.gpu,gpuState.model,
+        document.querySelector('#gpu-state').textContent=[gpuState.status,(gpuState.gpus||[gpuState.gpu]).join(', '),gpuState.model,gpuState.engine,gpuState.quantization,
           gpuState.seen && `Last observation: ${gpuState.owned_mib} MiB Cortex, ${gpuState.other_mib} MiB other, ${gpuState.active} active · ${new Date(gpuState.seen).toLocaleTimeString()}`].filter(Boolean).join(' · ');
         document.querySelector('#gpu-routes').textContent=Object.entries(gpuState.fallback).map(([task,routes])=>
           task+' — '+(routes.join(' → ') || 'wait for local inference')).join('\n')+'\nCloud calls require source permission and budget.';

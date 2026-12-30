@@ -5,6 +5,7 @@ import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from runtime_config import read_config
 
 
 class EventFormatter(logging.Formatter):
@@ -15,14 +16,19 @@ class EventFormatter(logging.Formatter):
 
 
 def make_logger():
+    config = read_config()
+    settings = config.get("settings", {})
+    def setting(key, default=None):
+        value = settings.get(key)
+        return value if value is not None else os.getenv(key,default)
     logger = logging.getLogger("cortex")
     logger.propagate = False
     logger.setLevel(logging.DEBUG)
     levels = {"DEBUG": logging.DEBUG, "INFO": logging.INFO, "WARN": logging.WARNING, "ERROR": logging.ERROR}
-    path = Path(os.environ.get("CORTEX_LOG_FILE") or Path.home() / ".cortex" / "logs" / "cortex.log")
+    path = Path(config.get("logFiles",{}).get(Path(sys.argv[0]).name) or setting("CORTEX_LOG_FILE") or Path.home() / ".cortex" / "logs" / "cortex.log").expanduser()
     for destination in ("CONSOLE", "FILE"):
         key = f"CORTEX_LOG_{destination}_LEVEL"
-        level = os.environ.get(key, "INFO").upper()
+        level = setting(key, "INFO").upper()
         if level not in levels:
             raise ValueError(f"Invalid {key} (use DEBUG, INFO, WARN or ERROR)")
         if destination == "FILE":

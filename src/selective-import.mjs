@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {log} from './logging.mjs';
 import {createGateway} from './llm-gateway.mjs';
+import {ingestWindow} from './llm-config.mjs';
 import {liveAllocation} from './gpu-control.mjs';
 import {analysisPrompt,decisionFor} from './shadow.mjs';
 
@@ -32,7 +33,7 @@ export async function classifyBatch(pool,config,profiles,body,effectiveQuery,con
     const {rows}=await pool.query('SELECT turn AS id,right(body,512) AS text FROM turns WHERE account=$1 AND id=$2 AND turn=ANY($3)',[body.account,body.id,missing]);
     for(const row of rows)byId.set(row.id,row);
   }
-  for(const [i,t] of body.turns.entries()){
+  async function classifyTurn(t,i){
     if(typeof t.text!=='string'||typeof t.id!=='string'||!['assistant','user'].includes(t.role)) throw Object.assign(Error('Invalid turn'),{code:400});
     const prev=t.parent||t.previousTurn?byId.get(t.parent||t.previousTurn):body.turns[i-1];
     const prompt=analysisPrompt(profile.goals,prev&&{turn:prev.id,text:prev.text.slice(-512)},{turn:t.id,text:t.text});
@@ -70,6 +71,12 @@ export async function classifyBatch(pool,config,profiles,body,effectiveQuery,con
       decision=await lookup();
     }
     decisions.set(t.id,decision);
+  }
+  const window=ingestWindow(config,control);
+  for(let i=0;i<body.turns.length;i+=window){
+    const settled=await Promise.allSettled(body.turns.slice(i,i+window).map((t,j)=>classifyTurn(t,i+j)));
+    const failure=settled.find(r=>r.status==='rejected');
+    if(failure)throw failure.reason;
   }
   log.info('import.classified',{turns:decisions.size});
   return {project:initial.project,items:decisions};

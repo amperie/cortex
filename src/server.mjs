@@ -1,3 +1,4 @@
+import {config,catalog} from './config.mjs';
 import { digest,refreshDigest,skipReason } from "./research.mjs";
 import {markdownRequest} from './markdown-source.mjs';
 import {folderFields,saveFolder} from "./watched-folders.mjs";
@@ -41,15 +42,19 @@ if (
   new Set(tokens).size !== tokens.length
 )
   throw Error("Use distinct secrets of at least 24 characters");
-const llmConfig=process.env.CORTEX_LLM_CONFIG && validateLlmConfig(JSON.parse(await readFile(process.env.CORTEX_LLM_CONFIG,"utf8")));
+const llmConfig=config.routes && validateLlmConfig(catalog(config));
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 const controlPool=pool;
-const runProfiles=process.env.CORTEX_RUN_PROFILES?JSON.parse(await readFile(process.env.CORTEX_RUN_PROFILES,"utf8")):[];
-const analysisProfiles=process.env.CORTEX_ANALYSIS_PROFILES?JSON.parse(await readFile(process.env.CORTEX_ANALYSIS_PROFILES,'utf8')):[];
+async function sourceProfiles(section,legacyFile){
+  return !process.env.CORTEX_CONFIG && legacyFile ? JSON.parse(await readFile(legacyFile,'utf8')) : config[section]??[];
+}
+const runProfiles=await sourceProfiles('runProfiles',process.env.CORTEX_RUN_PROFILES);
+const analysisProfiles=await sourceProfiles('analysisProfiles',process.env.CORTEX_ANALYSIS_PROFILES);
 await migrate(pool);
 const drive=driveConnector(pool,process.env.CORTEX_DRIVE_SECRET_KEY||ADMIN_TOKEN);
 setInterval(drive.tick,15000).unref();
-const maintenanceScopes=JSON.parse(process.env.CORTEX_MAINTENANCE_SCOPES||'[]');
+const maintenanceScopes=(!process.env.CORTEX_CONFIG && process.env.CORTEX_MAINTENANCE_SCOPES)
+  ? JSON.parse(process.env.CORTEX_MAINTENANCE_SCOPES) : config.maintenanceScopes??[];
 if(!Array.isArray(maintenanceScopes)||maintenanceScopes.some(s=>!s || typeof s.account!=='string'||!s.account ||
   typeof s.project!=='string'||!s.project || (s.database&&!ingestName.test(s.database))))throw Error('Invalid maintenance scopes');
 if(maintenanceScopes.length&&!llmConfig)throw Error('Maintenance requires CORTEX_LLM_CONFIG');

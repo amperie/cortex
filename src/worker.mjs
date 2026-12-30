@@ -1,3 +1,4 @@
+import {config,readConfig} from './config.mjs';
 import {
   readFile,
   writeFile,
@@ -13,7 +14,11 @@ import {inboxPath} from "./watched-folders.mjs";
 import { scan } from "./sources.mjs";
 import { original } from "./attachments.mjs";
 import {log} from './logging.mjs';
-const conf = JSON.parse(await readFile(process.argv[2], "utf8"));
+const workerId=process.env.CORTEX_WORKER_ID;
+const conf=workerId?config.workers?.[workerId]:process.argv[2]&&!process.argv[2].startsWith('--')?readConfig(process.argv[2]):undefined;
+if(!conf)throw Error('Select a configured worker with CORTEX_WORKER_ID or supply a worker file');
+const uploadTurns=config.ingestion?.uploadTurns??12;
+if(!Number.isInteger(uploadTurns)||uploadTurns<1||uploadTurns>500)throw Error('ingestion.uploadTurns must be between 1 and 500');
 const probe = process.argv.includes("--probe");
 const url = conf.url && new URL(conf.url);
 if (
@@ -146,7 +151,7 @@ async function upload(chat,account,revision,feed,policy){
       if(predecessor)turn.previousHash=predecessor;
       const n=Buffer.byteLength(JSON.stringify(turn));
       if(n>1900000)throw Error("Turn exceeds upload limit");
-      if(batch.length>=12||bytes+n>1900000)await flush(false);
+      if(batch.length>=uploadTurns||bytes+n>1900000)await flush(false);
       batch.push({key:id,turn,signature,body});bytes+=n;
     }else skipped++;
     if(attachments?.length)pendingFiles.push({id,message,attachments});

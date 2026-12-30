@@ -5,7 +5,9 @@ export async function gpuStatus(pool, config) {
     CASE WHEN o.seen > now()-interval '10 seconds' AND c.generation=o.generation THEN o.status
       ELSE 'Awaiting controller' END AS status,o.model,o.revision,o.owned_mib,o.other_mib,o.active,o.seen
     FROM llm_gpu_control c LEFT JOIN llm_gpu_observation o USING(gpu_uuid) WHERE gpu_uuid=$1`,[config.gpu]);
-  return {gpu:config.gpu,...row, fallback:Object.fromEntries(Object.entries(config.tasks).map(([task,p])=>
+  return {gpu:config.gpu,gpus:config.localRuntime?.gpus??[config.gpu],engine:config.localRuntime?.engine??'transformers',
+    quantization:config.localRuntime?.quantization,maxBatchRequests:config.localRuntime?.engine==='ollama'?1:config.localRuntime?.maxBatchRequests??1,
+    vramReserveMiB:config.localRuntime?.vramReserveMiB??512,...row, fallback:Object.fromEntries(Object.entries(config.tasks).map(([task,p])=>
     [task,p.routes.filter(name=>config.routes[name].provider!=='local')]))};
 }
 

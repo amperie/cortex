@@ -1,9 +1,17 @@
+import {catalog,readConfig,defaultConfig} from '../src/config.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {preview,validate} from "../src/llm-config.mjs";
 
-const fresh=()=>JSON.parse(readFileSync(new URL("../deploy/cortex.yaml",import.meta.url)));
+const fresh=()=>catalog(readConfig(defaultConfig));
+test("local runtime validates repository, GPU placement and queue limits",()=>{
+  const c=fresh();
+  c.localRuntime={engine:"ollama",repository:"example/Phi-GGUF",quantization:"Q4_K_M",gpus:[c.gpu],queueSize:8};
+  validate(c);
+  for(const invalid of [{repository:"/weights"},{gpus:[c.gpu,c.gpu]},{queueSize:0},{maxBatchRequests:33},{vramReserveMiB:-1},{engine:"transformers",quantization:"Q4_K_M"}]){
+    assert.throws(()=>validate({...c,localRuntime:{...c.localRuntime,...invalid}}));
+  }
+});
 test("resolve all task profiles and reject bad aliases, limits, credentials and capabilities",()=>{
   const c=validate(fresh());
   for(const task of Object.keys(c.tasks)) assert.deepEqual(preview(c,task).map(x=>x.name),c.tasks[task].routes);

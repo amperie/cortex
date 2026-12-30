@@ -26,7 +26,7 @@ The host controller and experiment launcher must share an allocation lease or re
 
 ## Configure models by task
 
-Keep the versioned baseline in the Z440 deployment's `cortex.yaml`. Define named routes with provider, exact model or deployment ID, accepted capabilities, context limit, downstream destinations and secret reference. Bind each task to an ordered list of those routes. In the UI, operators can inspect effective routes, reorder or disable eligible fallbacks per task and workspace, preview a change against a synthetic request, and activate or revert a version. Store overrides and audit history in Cortex PostgreSQL. Deployment allowlists and source permissions bound every override. Jobs record the configuration revision used; recheck current restrictions and the GPU switch before every dispatch.
+Keep the versioned baseline in the Z440 deployment's `config.yaml`. Define named routes with provider, exact model or deployment ID, accepted capabilities, context limit, downstream destinations and secret reference. Bind each task to an ordered list of those routes. In the UI, operators can inspect effective routes, reorder or disable eligible fallbacks per task and workspace, preview a change against a synthetic request, and activate or revert a version. Store overrides and audit history in Cortex PostgreSQL. Deployment allowlists and source permissions bound every override. Jobs record the configuration revision used; recheck current restrictions and the GPU switch before every dispatch.
 
 Illustrative routing configuration. Route names are aliases; resolve them to tested model IDs and credential references during deployment.
 

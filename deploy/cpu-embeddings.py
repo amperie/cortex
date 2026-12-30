@@ -7,13 +7,15 @@ from pathlib import Path
 import torch
 from cortex_logging import log
 from transformers import AutoModel, AutoTokenizer
+from runtime_config import read_config
 
-snapshot = Path(os.environ["CORTEX_EMBED_SNAPSHOT"]).resolve(strict=True)
+settings = read_config().get("encoder", {})
+snapshot = Path(settings.get("snapshot") or os.environ["CORTEX_EMBED_SNAPSHOT"]).expanduser().resolve(strict=True)
 tokenizer = AutoTokenizer.from_pretrained(snapshot,local_files_only=True)
 model = AutoModel.from_pretrained(snapshot,local_files_only=True).cpu().eval()
 if model.config.hidden_size != 384:
     raise ValueError("Expected 384-dimensional encoder")
-torch.set_num_threads(int(os.environ.get("CORTEX_EMBED_THREADS","2")))
+torch.set_num_threads(int(settings.get("threads",os.getenv("CORTEX_EMBED_THREADS","2"))))
 
 
 class Encoder(BaseHTTPRequestHandler):
@@ -46,6 +48,6 @@ class Encoder(BaseHTTPRequestHandler):
             self.send_error(400)
 
 
-server = HTTPServer(("127.0.0.1",int(os.environ.get("CORTEX_EMBED_PORT","48934"))),Encoder)
+server = HTTPServer(("127.0.0.1",int(settings.get("port",os.getenv("CORTEX_EMBED_PORT","48934")))),Encoder)
 log.info("encoder.listening")
 server.serve_forever()

@@ -47,9 +47,9 @@ Use an isolated PostgreSQL database, a read-only upstream identity for each sour
 ```sh
 npm ci
 node src/migrate.mjs
-python deploy/nuresa-sync.py deploy/nuresa-local.example.json
-python deploy/nuresa-sync.py deploy/nuresa-local.example.json
+python deploy/nuresa-sync.py --source blind-6-2
+python deploy/nuresa-sync.py --source blind-6-2
 node --test --test-concurrency=1 --test-reporter=spec
 ```
 
-The sync script requires Python packages mlflow, pymongo and psycopg. For the live drill, enable `CORTEX_PILOT_DRILL=1`, set `CORTEX_URL` to the isolated API and `CORTEX_PLAYWRIGHT_MODULE` to an installed Playwright module, and run [the MCP and browser test](../test/pilot-client.test.mjs). The approved source enrollment is in [the connector configuration](../deploy/nuresa-local.example.json).
+The sync script requires Python packages PyYAML, mlflow, pymongo and psycopg. For the live drill, enable `CORTEX_PILOT_DRILL=1`, set `CORTEX_URL` to the isolated API and `CORTEX_PLAYWRIGHT_MODULE` to an installed Playwright module, and run [the MCP and browser test](../test/pilot-client.test.mjs). The approved source enrollment is in [the connector configuration](../config.yaml).

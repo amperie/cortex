@@ -1,4 +1,5 @@
 """Topics acceptance: browser -> real Cortex/PostgreSQL -> controlled encoder/LLM -> exact originals."""
+import yaml
 import json
 import os
 import socket
@@ -55,11 +56,11 @@ class TopicsBrowser(unittest.TestCase):
                 origin=f"http://127.0.0.1:{port}"
                 model=f"http://127.0.0.1:{fake.server_port}"
                 env=dict(os.environ,DATABASE_URL=server.get_uri(),PORT=str(port),HOST="127.0.0.1",WORKERS="{}",
-                    ADMIN_TOKEN="fixture-administrator-password",CORTEX_OPEN_UI_ORIGIN=origin,CORTEX_LLM_CONFIG="deploy/cortex.yaml",
+                    ADMIN_TOKEN="fixture-administrator-password",CORTEX_OPEN_UI_ORIGIN=origin,CORTEX_LLM_CONFIG="config.yaml",
                     CORTEX_EMBED_REVISION="fixture-encoder",CORTEX_EMBED_URL=model+"/embed",CORTEX_LEASED_CHAT_URL=model+"/chat",
                     CORTEX_LOG_FILE=str(Path(tmp)/"log"))
                 subprocess.run(["node","src/migrate.mjs"],cwd=ROOT,env=env,check=True)
-                config=json.loads((ROOT/"deploy/cortex.yaml").read_text())
+                config=yaml.safe_load((ROOT/"config.yaml").read_text())
                 gpu=config["gpu"]
                 with psycopg.connect(server.get_uri(),autocommit=True) as db:
                     db.execute("INSERT INTO llm_gpu_control(gpu_uuid,desired_enabled) VALUES(%s,true)",(gpu,))

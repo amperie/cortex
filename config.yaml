@@ -1,0 +1,193 @@
+# Cortex application configuration. Keep credentials in the service environment.
+version: 1
+gpu: GPU-efcb87fd-5eba-cb62-46f5-ce3a84ecd552
+routes:
+  local:
+    provider: local
+    model: Qwen/Qwen2.5-7B-Instruct
+    context: 8192
+    outputs:
+      - evidence_json
+      - cited_summary
+      - plan_json
+      - cited_answer
+  router:
+    provider: openrouter
+    model: openai/gpt-4.1-mini
+    context: 32768
+    outputs:
+      - evidence_json
+      - cited_summary
+      - plan_json
+      - cited_answer
+    credential: OPENROUTER_API_KEY
+    downstream:
+      - openai
+  claude:
+    provider: anthropic
+    model: claude-haiku-4-5-20251001
+    context: 32768
+    outputs:
+      - evidence_json
+      - cited_summary
+      - plan_json
+      - cited_answer
+    credential: ANTHROPIC_API_KEY
+  openai:
+    provider: openai
+    model: gpt-4.1-2025-04-14
+    context: 32768
+    outputs:
+      - evidence_json
+      - cited_summary
+      - plan_json
+      - cited_answer
+    credential: OPENAI_API_KEY
+tasks:
+  import_relevance:
+    output: evidence_json
+    routes:
+      - local
+      - router
+      - claude
+    timeoutSeconds: 45
+    maxAttempts: 3
+    concurrency: 1
+    maxInputTokens: 6144
+    maxOutputTokens: 1536
+    dailyCloudUsd: 3
+  chat_summary:
+    output: cited_summary
+    routes:
+      - local
+      - claude
+      - openai
+    timeoutSeconds: 90
+    maxAttempts: 3
+    concurrency: 1
+    maxInputTokens: 6144
+    maxOutputTokens: 1536
+    dailyCloudUsd: 3
+  query_plan:
+    output: plan_json
+    routes:
+      - local
+      - openai
+      - claude
+    timeoutSeconds: 35
+    maxAttempts: 3
+    concurrency: 2
+    maxInputTokens: 6144
+    maxOutputTokens: 1536
+    dailyCloudUsd: 5
+  answer_synthesis:
+    output: cited_answer
+    routes:
+      - local
+      - claude
+      - openai
+      - router
+    timeoutSeconds: 60
+    maxAttempts: 4
+    concurrency: 2
+    maxInputTokens: 6144
+    maxOutputTokens: 1536
+    dailyCloudUsd: 5
+  memory_reflect:
+    output: evidence_json
+    routes:
+      - local
+    timeoutSeconds: 90
+    maxAttempts: 1
+    concurrency: 1
+    maxInputTokens: 6144
+    maxOutputTokens: 1536
+    dailyCloudUsd: 0
+localRuntime:
+  engine: transformers
+  quantization: auto
+  # For one GPU the controller uses gpu above. For two, set gpus: [primary UUID, second UUID].
+  queueSize: 32
+  maxBatchRequests: 2
+  vramReserveMiB: 512
+  queueSeconds: 12
+  port: 48931
+  drainSeconds: 30
+  lockDirs:
+    - ~/.researcher-execution
+    - ~/.nsr-execution
+runProfiles: []
+analysisProfiles: []
+maintenanceScopes: []
+# Empty settings use the service default or its deployment environment.
+settings:
+  HOST:
+  PORT:
+  HINDSIGHT_URL:
+  CORTEX_OPEN_UI_ORIGIN:
+  CORTEX_URL:
+  CORTEX_PROJECT:
+  CORTEX_ACCOUNT:
+  CORTEX_MCP_PROFILE:
+  CORTEX_LOG_FILE:
+  CORTEX_LOG_FILE_LEVEL:
+  CORTEX_LOG_CONSOLE_LEVEL:
+  CORTEX_LEASED_CHAT_URL:
+  CORTEX_EMBED_URL:
+  CORTEX_EMBED_REVISION:
+  CORTEX_EVIDENCE_SYNTHESIS:
+  CORTEX_MAINTENANCE_SCHEDULE:
+  CORTEX_REPLAY_CONTROL:
+  CORTEX_INBOX_ROOT:
+  CORTEX_MINIO_ENDPOINT:
+  CORTEX_MINIO_BUCKET:
+  CORTEX_MINIO_REGION:
+  CORTEX_HINDSIGHT_BANK:
+  CORTEX_HINDSIGHT_PROJECT:
+  CORTEX_HINDSIGHT_READ_ONLY:
+  CORTEX_DRIVE_PYTHON:
+# Optional API enrollment, with the token value supplied to the server environment:
+# workerGrants:
+#   workstation:
+#     tokenEnv: CORTEX_WORKSTATION_TOKEN
+#     accounts: [codex-personal]
+workers:
+  example-workstation:
+    url: https://cortex.example.org
+    checkpoint: /absolute/private/path/cortex-worker-checkpoint.json
+    inboxRoot: /absolute/path/to/approved-inbox
+    inboxAccounts:
+      - codex-personal
+    feeds:
+      - kind: codex-local
+        account: codex-personal
+        root: /absolute/path/to/.codex/sessions
+      - kind: codex-local
+        account: codex-personal
+        root: /absolute/path/to/.codex/archived_sessions
+      - kind: claude-export
+        account: claude-personal
+        root: /absolute/path/to/approved-claude-exports
+      - kind: chatgpt-export
+        account: chatgpt-personal
+        root: /absolute/path/to/approved-chatgpt-exports
+encoder: {}
+logFiles: {}
+nuresaSources:
+  blind-6-2:
+    account: nuresa
+    project: blind-6-2
+    tracking_uri: http://z440.lan:5000
+    experiment_id: "7"
+    experiment_name: /Shared/NURESA-Blind-6-2-Replication
+    mongo_db: researcher
+    collection: nuresa_blind_6_2_replication_scientific_state
+    mongo_tracking_key: minio
+    params: []
+    metrics:
+      - adjacent.D-real
+      - adjacent.D-shuffle
+      - adjacent.S-real
+      - adjacent.S-shuffle
+ingestion:
+  uploadTurns: 12

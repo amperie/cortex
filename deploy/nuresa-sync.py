@@ -144,10 +144,17 @@ def sync(config, connection):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("config")
+    parser.add_argument("config",nargs="?",help="Legacy single-source enrollment file")
+    parser.add_argument("--source",help="Name under nuresaSources in config.yaml")
     args = parser.parse_args()
-    with open(args.config,encoding="utf8") as stream:
-        config = json.load(stream)
+    if args.source:
+        from runtime_config import read_config
+        config = read_config()["nuresaSources"][args.source]
+    elif args.config:
+        with open(args.config,encoding="utf8") as stream:
+            config = json.load(stream)
+    else:
+        parser.error("select a configured --source")
     try:
         with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
             counts = sync(config, connection)
