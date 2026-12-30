@@ -35,6 +35,7 @@ export function validate(config) {
     check(typeof r.model === "string" && r.model.trim() && positive(r.context) && list(r.outputs) && r.outputs.every(x=>Object.values(outputs).includes(x)), "Invalid model profile: "+name);
     if(r.provider === "local") check(!r.credential && !r.downstream && !/cloud/i.test(r.model), "Invalid local generation route");
     else check(Object.hasOwn(credentials,r.provider) && r.credential === credentials[r.provider], "Invalid provider or secret reference: "+name);
+    if(r.reasoningEffort!=null)check(r.provider==='local'&&['low','medium','high'].includes(r.reasoningEffort),'Invalid local reasoning effort');
     if(r.provider === "openrouter") check(list(r.downstream) && r.downstream.every(x=>/^[a-z0-9-]+$/.test(x)), "Explicit downstream destinations required");
   }
   const expected=config.tasks.guidance?{...outputs,guidance:'cited_answer'}:outputs;
@@ -52,11 +53,11 @@ export function validate(config) {
 }
 
 // Eligibility preview. The dispatcher separately reserves quota and checks live admission.
-export function preview(config,task,state={}) {
+export function preview(config,task,state={},routes=config.tasks[task]?.routes) {
   validate(config);
   check(Object.hasOwn(config.tasks,task),"Unknown task");
   const profile=config.tasks[task];
-  return profile.routes.map(name=>{
+  return routes.map(name=>{
     const r=config.routes[name];
     let reason=null;
     if(r.provider==="local"){

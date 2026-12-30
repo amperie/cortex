@@ -6,7 +6,7 @@ import {liveAllocation} from './gpu-control.mjs';
 import {analysisPrompt,decisionFor} from './shadow.mjs';
 
 export function importGateway(pool,config,authorized,profile={},control=pool,local=true,attemptTimeoutMs=15000){
-  const destinations=profile.cloudDestinations?.includes("openai")?["openai"]:[];
+  const destinations=(profile.cloudDestinations??[]).filter(p=>['openai','anthropic'].includes(p));
   return createGateway({pool:control,config,attemptTimeoutMs,cloudCostBounds:{openai:0.05},localEndpoint:process.env.CORTEX_LEASED_CHAT_URL,
     readState:async job=>({authorized:await authorized(pool),allocation:local?await liveAllocation(control,config.gpu):null,
       workspaceDailyUsd:destinations.length?config.tasks[job.task].dailyCloudUsd:0,policies:[destinations]})});

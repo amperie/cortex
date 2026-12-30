@@ -41,8 +41,10 @@ export async function withJob(pool, job, profile, run, localSlots=1) {
       },
       async remoteEnabled(){return (await db.query("SELECT enabled FROM llm_remote_setting WHERE singleton")).rows[0]?.enabled===true;},
       async override() {
-        const {rows} = await db.query('SELECT routes,revision FROM llm_route_overrides WHERE workspace=$1 AND task=$2 ORDER BY revision DESC LIMIT 1',[job.workspace,job.task]);
-        return rows[0];
+        const {rows:[row]}=await db.query(`SELECT
+          (SELECT to_jsonb(s) FROM llm_task_routing s WHERE s.task=$2) AS settings,
+          (SELECT to_jsonb(o) FROM llm_route_overrides o WHERE workspace=$1 AND task=$2 ORDER BY revision DESC LIMIT 1) AS scope`,[job.workspace,job.task]);
+        return {settings:row.settings,routes:row.scope?.routes,revision:[row.settings?.revision??0,row.scope?.revision??0].join('.')};
       },
       async start(route, model, revision, cost, workspaceLimit) {
         await db.query('BEGIN');

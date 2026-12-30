@@ -54,9 +54,9 @@ export async function explainSelection(pool,config,job,result,localEndpoint,cont
       await client.query("SELECT set_config('cortex.account',$1,true),set_config('cortex.project',$2,true)",scope);
       const authorized=await available(client);
       await client.query('COMMIT');
-      const allowOpenAI=job.inference!=='local' && profile.cloudDestinations?.includes('openai');
+      const destinations=job.inference==='local'?[]:(profile.cloudDestinations??[]).filter(p=>['openai','anthropic'].includes(p));
       return {authorized,allocation:job.inference==='remote'?null:await liveAllocation(control,config.gpu),
-        policies:[allowOpenAI?['openai']:[]],workspaceDailyUsd:allowOpenAI?config.tasks.answer_synthesis.dailyCloudUsd:0};
+        policies:[destinations],workspaceDailyUsd:destinations.length?config.tasks.answer_synthesis.dailyCloudUsd:0};
     }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
   };
   const gateway=createGateway({config,pool:control,localEndpoint,readState,attemptTimeoutMs:30000,cloudCostBounds:{openai:0.05}});

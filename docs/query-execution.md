@@ -1,5 +1,17 @@
 # Query execution workflow
 
+See the [investigation loop specification](investigation-loop.md) for stage contracts, the tool registry, external evidence and saving sources.
+
+## General questions and cross-dataset connections
+
+Design the investigation loop around the user's question. Research guidance is one caller. The same executor should handle recall, explanation, comparison, design guidance and open-ended discovery from the UI and MCP. Start with the smallest read that could answer the question. Choose subsequent reads from the evidence already found. An investigation can begin without a selection and cross into another permitted dataset or project.
+
+At each step, record the outstanding question, candidate relationship, supporting record versions or passages, and what additional observation would change the answer. Use native lookup for an explicit reference. For an analogy, search for the relevant constraint or behavior in other datasets, open the candidates, then test whether the apparent similarity survives inspection. For comparisons, align entities, time windows, units and populations before computing differences. Stop when the question is answered, the next action repeats a previous read, accessible sources are exhausted, or the investigation reaches its budget.
+
+Return both endpoints of each material connection, the basis for relating them, their provenance, and the implication for this request. A verified reference, an analogy and a proposed change have different meanings. An analogy can inspire a recommendation without establishing common identity or creating an approved owner standard. Preserve conflicting evidence and missing coverage. Let users open either endpoint or continue from the connection in the UI. MCP should expose the same evidence handles and follow-up scope.
+
+For example, a developer asking how to present data from interchangeable providers need not know the names Quorum or Researcher. Search across projects for the division of responsibilities, open the relevant design or implementation evidence for each, and check who owns navigation, rendering and provider-specific behavior. If both support a shared host with plugin-contributed content, explain how that applies to the new brief and where the analogy breaks. If only one is documented, attribute the precedent to that project alone.
+
 The proposed library entry points accept a task before a selection exists. Use [connection discovery and agent guidance](memory-system-technical-architecture.md#shared-read-and-review-operations) for authorized library-wide questions. A user may pin the returned evidence and continue with the existing selection workflow below. Follow-ups keep the chosen scope visible.
 
 For a follow-up in Ask the results, Cortex uses the active selection and its prior question-and-answer history within the context budget. Larger sets pass through bounded batches and reduction. Original passage IDs survive those steps and are checked against the selection. The final response distinguishes supported, partial and insufficient evidence. Open the labeled source excerpts to inspect what the model used.

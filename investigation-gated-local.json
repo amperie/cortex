@@ -1,0 +1,972 @@
+[
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "id": "f00de1f5-85bb-4475-ad24-105317f9d6c0",
+    "objective": {
+      "objective": "Determine whether transferring learned packet representations from one language‑model family to another improves downstream task performance.",
+      "sufficient": "Show that a model trained with transferred packets outperforms a baseline trained from scratch on a held‑out benchmark, with statistically significant gains in accuracy or loss.",
+      "clarification": ""
+    },
+    "standards": [
+      "Keep code as concise as possible."
+    ],
+    "experiment": {
+      "status": "insufficient",
+      "hypothesis": "",
+      "comparison": "",
+      "decision": "",
+      "limitation": "The experiment requires that the packet format (tokenization, layer mapping, and activation semantics) be compatible across families. It also assumes that the target model’s capacity is sufficient to accommodate the transferred packets without saturation. No evidence yet exists that packets transfer across families, so the design is speculative.",
+      "evidence": []
+    },
+    "claims": [],
+    "gap": "The experiment requires that the packet format (tokenization, layer mapping, and activation semantics) be compatible across families. It also assumes that the target model’s capacity is sufficient to accommodate the transferred packets without saturation. No evidence yet exists that packets transfer across families, so the design is speculative.",
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "discover_sources",
+        "project": "E:\\Programming\\NURESA",
+        "origin": "internal",
+        "data": {
+          "hits": [
+            {
+              "project": "Unassigned",
+              "record": "5eef98f7c3ffd0c9b113b48b5c147e3a48fe46da5f87601da76e0880c24f7eee",
+              "passage": "12844",
+              "text": "a\nbaseline. I expected them to run into intractable feature fragments in superposition. That would produce a new baseline for how clean neurons really are, then\nthe agents could continue with some cleaner learned basis. But it never came, because the neurons kept coming, resolving to a simple explanation that made\nsurprising predictions that held.\nIn a frontier language model, I found a neuron that mostly fired on “pr”, but also on a bunch of Base64 URL strings as well as some Bengali. I thought this must\nfinally be an arbitrary mixture. But decode the URLs: “pr” words. Translate the Bengali: “pr”.\nEnglish Please ap\nprove the \nproject \npropos"
+            },
+            {
+              "project": "Unassigned",
+              "record": "665d91895ad9606f041bb0abe1a5c03f9834177793ba50f3d4e69b722fc6d85e",
+              "passage": "13708",
+              "text": "SM8K \n 1.5B-parameter LLM \n At 50% commitment, GSM8K zero-shot accuracy reached 55.8%, approximately 88.15% of the supervised fine-tuning reference. The recipient received no additional gradient updates. \n 55.8% GSM8K · 50% commitment \n \n \n \n \n The neurons find themselves \n At 30% commitment, M-selected neurons recovered  91.5%  of full fine-tuning performance on GSM8K. Random selections and largest-weight-change selections at the same 30% level recovered at most 28.5%. The memory register isn't a bookkeeping device. It's autonomously identifying the computational core of what the model learned: a sparse population of units that captures disp"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11178",
+              "text": "# BN-001: Independent Skill Acquisition and Composition\n### NURESA M+C Composition vs. LoRA on Qwen\n\n**CONFIDENTIAL** -- Big Neuron, PBC. NURESA SDK: UCLA Cases 2025-327/328.\n\n---\n\n**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?\n\n**Setup:**\n1. Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model.\n2. Confirm each packet transfers successfully into a fresh model on its own.\n3. Install both packets into a third fresh model without recipient training, and evaluate on "
+            },
+            {
+              "project": "Unassigned",
+              "record": "90c54b53e851a90504173fce32a23f79aae5deb65c5a6511489bc23ecc45a9b4",
+              "passage": "13667",
+              "text": "gure 4 comparison in  Neurons Are All You Need . Not a general performance guarantee; other commitment and selection settings yield different results. \n NURESA was tested on a simple classifier (MLP, 269K parameters), a mid-range language model (GPT-2, 345M), and a modern LLM (Qwen2.5, 1.5B). In every case, a memory packet extracted from a trained model and injected into a fresh one produced immediate capability gains with zero training. \n \n \n \n \n MLP / MNIST \n Simple classifier \n Vault injected into a randomly initialized network. No training. Random and shuffled packets degraded to chance, confirming the transferred information has neuron-s"
+            },
+            {
+              "project": "Unassigned",
+              "record": "8d60d7217aa3a2fb268e15f5afcdaecf26c0ed5e34a077e976c4c43252796796",
+              "passage": "13411",
+              "text": "tention score patterns to identify which cached tokens are worth keeping. Both\nperform importance-based sparsification of a state register.\n6.4 The Key Distinction: Portability\nKV cache is read-only and input-determined. Once a key-value pair is computed for a token, it's fixed. You\ncan't extract it from one model and inject it into another, because the K and V projections are functions of\nthat specific model's learned weight matrices.\nThe vault is model-transcendent. The consolidated M_vec can be extracted and injected into a different\nmodel instance and still produce correct behavior. This is the distinction that makes the vault genuinely\nn"
+            }
+          ],
+          "coverage": [
+            {
+              "project": "E:\\Programming\\NURESA",
+              "reported": [],
+              "searchable": 429
+            },
+            {
+              "project": "E:\\Programming\\agent_swarm",
+              "reported": [],
+              "searchable": 99
+            },
+            {
+              "project": "E:\\Programming\\Franki",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\franki-iac",
+              "reported": [],
+              "searchable": 6
+            },
+            {
+              "project": "E:\\Programming\\franki-qa",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\FrankiRepos",
+              "reported": [],
+              "searchable": 29
+            },
+            {
+              "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+              "reported": [],
+              "searchable": 263
+            },
+            {
+              "project": "Unassigned",
+              "reported": [],
+              "searchable": 13128
+            }
+          ]
+        }
+      }
+    ],
+    "showTrace": true,
+    "trace": [
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "purpose": "discover_sources",
+        "result": "E1"
+      },
+      {
+        "stage": "review",
+        "status": "reviewed"
+      }
+    ],
+    "receipts": [
+      {
+        "stage": "understand",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "answer",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "review",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      }
+    ],
+    "stop": "insufficient evidence"
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "id": "e53cca90-2e21-44f5-8a57-da0f132f623c",
+    "objective": {
+      "objective": "Determine whether transferring a single learned packet from one language‑model family to a frozen recipient improves arithmetic performance more than random or no transfer.",
+      "sufficient": "A statistically significant increase in arithmetic accuracy on a held‑out test set when the recipient receives the transferred packet versus when it receives a random packet or none.",
+      "clarification": ""
+    },
+    "standards": [
+      "Keep code as concise as possible."
+    ],
+    "experiment": {
+      "status": "insufficient",
+      "hypothesis": "",
+      "comparison": "",
+      "decision": "",
+      "limitation": "All design elements are logically sound and directly address the brief’s requirement to test the effect of a single transferred packet. The only unsupported factual assertion is the statement about the absence of archived measurements, which is correctly flagged. No other claims rely on unverified premises, and the proposed comparison and decision rule are appropriate for a decisive experiment.",
+      "evidence": []
+    },
+    "quality": {
+      "passed": false,
+      "answersQuestion": true,
+      "reason": "All design elements are logically sound and directly address the brief’s requirement to test the effect of a single transferred packet. The only unsupported factual assertion is the statement about the absence of archived measurements, which is correctly flagged. No other claims rely on unverified premises, and the proposed comparison and decision rule are appropriate for a decisive experiment.",
+      "checks": [
+        {
+          "index": 0,
+          "unsupportedPremise": "",
+          "basis": "This claim is an untested hypothesis; no past measurement is asserted, so no source is required.",
+          "sources": [],
+          "supported": true,
+          "claim": "Transferring a single arithmetic‑learning packet from a source language‑model family (e.g., Qwen) to a frozen recipient model will increase the recipient’s arithmetic accuracy on a held‑out test set by at least 5 % relative to the recipient receiving a random packet or no packet."
+        },
+        {
+          "index": 1,
+          "unsupportedPremise": "",
+          "basis": "This is a proposed comparison; it does not assert a past fact, so no source is required.",
+          "sources": [],
+          "supported": true,
+          "claim": "Recipient model with transferred packet vs. recipient model with random packet vs. recipient model with no packet, all evaluated on the same arithmetic test set."
+        },
+        {
+          "index": 2,
+          "unsupportedPremise": "",
+          "basis": "This is a conditional decision rule; it does not assert a past fact, so no source is required.",
+          "sources": [],
+          "supported": true,
+          "claim": "If the arithmetic accuracy of the transferred‑packet recipient is statistically significantly higher (p < 0.05) than both the random‑packet and no‑packet controls, the hypothesis is supported; otherwise it is rejected."
+        },
+        {
+          "index": 3,
+          "unsupportedPremise": "No archived measurements of arithmetic accuracy are available in the brief; the experiment relies on collecting new test‑set results.",
+          "basis": "The claim states a factual condition that is not supported by any of the provided sources (Q0–Q2).",
+          "sources": [],
+          "supported": false,
+          "claim": "No archived measurements of arithmetic accuracy are available in the brief; the experiment relies on collecting new test‑set results. The design assumes the packet transfer mechanism and frozen recipient architecture are identical across conditions."
+        }
+      ],
+      "citations": {
+        "Q0": {
+          "id": "11178",
+          "quote": "Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model."
+        },
+        "Q1": {
+          "id": "11178",
+          "quote": "Confirm each packet transfers successfully into a fresh model on its own."
+        },
+        "Q2": {
+          "id": "11178",
+          "quote": "Install both packets into a third fresh model without recipient training, and evaluate on"
+        }
+      }
+    },
+    "claims": [],
+    "gap": "All design elements are logically sound and directly address the brief’s requirement to test the effect of a single transferred packet. The only unsupported factual assertion is the statement about the absence of archived measurements, which is correctly flagged. No other claims rely on unverified premises, and the proposed comparison and decision rule are appropriate for a decisive experiment.",
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "discover_sources",
+        "project": "E:\\Programming\\NURESA",
+        "origin": "internal",
+        "data": {
+          "hits": [
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11178",
+              "text": "# BN-001: Independent Skill Acquisition and Composition\n### NURESA M+C Composition vs. LoRA on Qwen\n\n**CONFIDENTIAL** -- Big Neuron, PBC. NURESA SDK: UCLA Cases 2025-327/328.\n\n---\n\n**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?\n\n**Setup:**\n1. Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model.\n2. Confirm each packet transfers successfully into a fresh model on its own.\n3. Install both packets into a third fresh model without recipient training, and evaluate on "
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11254",
+              "text": "## Summary\n\n### BN-001 Decision: Does M+C composition work?\n\n**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining.\n\n**What to look for:**\n\n1. **Individual transfer works:** Each packet alone should improve its task above the base model. If standalone transfer fails, composition is moot.\n2. **Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain. This is the primary metric.\n3. **Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from le"
+            },
+            {
+              "project": "Unassigned",
+              "record": "df289f817d9fd831fe42be5d3e71777b6f303a6698737450b736d8247b48500e",
+              "passage": "13463",
+              "text": "simpler and may be better when consolidation only happens after training.\n\n## Stage 8: Validate the Source Model's Memory Path\n\nBefore transferring memory into another model, it is useful to test the source model with the memory path active.\n\nThe goal is to compare:\n\n```text\nsource model with vault off\nsource model with vault on\n```\n\n### Vault Off\n\nThe model uses its normal trained weights.\n\n### Vault On\n\nThe model uses `C` for committed units.\n\nFor an FFN projection, a generic vault path is:\n\n```python\neffective_weight = projection_weight.clone()\neffective_weight[committed] = C[committed]\noutput = activation @ effective_weight + bias\n```\n\n##"
+            },
+            {
+              "project": "Unassigned",
+              "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+              "passage": "12793",
+              "text": "abilities\nTwo\tbehaviors\tare\tthe\tvalidated\tcore.\tBoth\tshould\tbe\tdescribed\thonestly\tand\tprecisely,\tand\tboth\tshould\tbe\tstated\tas\tretention/transfer\nresults\trather\tthan\tas\tcategorical\tclaims\tabout\twhere\tmemory\t\"resides.\"\n4.1\tRetention\tafter\tweight\terasure\nAfter\ta\tcapability\tis\tconsolidated\tinto\tC,\terasing\tthe\tsynaptic\tweights\tdoes\tnot\tabolish\tit:\tthe\tconsolidated\tvault\trecovers\tthe\tlearned\nmapping\ton\theld-out\tdata,\twhereas\tan\tequivalent\tnetwork\twithout\tC\trecovers\tnothing.\tIn\tsmall\tvision\tmodels,\tpost-erasure\trecovery\tvia\tC\nhas\tapproached\tfull\tpre-erasure\tperformance\tin\tinternal\truns.\tThe\tcorrect\tphrasing\tis\t\"task-relevant\tcapability\tis\tretained\tf"
+            },
+            {
+              "project": "Unassigned",
+              "record": "8a3af2c8542b4eef6b7fb7a29edc33a28ba412c89e90eb1b9ff267717b016fe0",
+              "passage": "13345",
+              "text": "el)) are injected directly into recipient units (inject_C(recipient_model, C_bundle)). The recipient recovers source capability zero-shot, without gradient steps or exposure to source training data.\nAgent-Level Latent Transfer: \nThe collective memory of multi-unit populations is encoded into a compact latent vector z (z = encode_agent(source_agent)) and decoded into a recipient agent (decode_agent(recipient_agent, z)).\n4 Training & Benchmarking Regime\nEvaluations span three model tiers: Multi-Layer Perceptrons (MLPs) on MNIST/CIFAR vision benchmarks, GPT-2 language models, and modern frontier-class architectures (Qwen3 4B). Models are evaluat"
+            }
+          ],
+          "coverage": [
+            {
+              "project": "E:\\Programming\\NURESA",
+              "reported": [],
+              "searchable": 429
+            },
+            {
+              "project": "E:\\Programming\\agent_swarm",
+              "reported": [],
+              "searchable": 99
+            },
+            {
+              "project": "E:\\Programming\\Franki",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\franki-iac",
+              "reported": [],
+              "searchable": 6
+            },
+            {
+              "project": "E:\\Programming\\franki-qa",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\FrankiRepos",
+              "reported": [],
+              "searchable": 29
+            },
+            {
+              "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+              "reported": [],
+              "searchable": 263
+            },
+            {
+              "project": "Unassigned",
+              "reported": [],
+              "searchable": 13128
+            }
+          ]
+        }
+      }
+    ],
+    "showTrace": true,
+    "trace": [
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "purpose": "discover_sources",
+        "result": "E1"
+      },
+      {
+        "stage": "review",
+        "status": "reviewed"
+      },
+      {
+        "stage": "quality",
+        "passed": false
+      }
+    ],
+    "receipts": [
+      {
+        "stage": "understand",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "answer",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "review",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "quality",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      }
+    ],
+    "stop": "reasoning gate withheld answer"
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "id": "8b1eb4ee-2d13-4ce3-95aa-4ea37d731e80",
+    "objective": {
+      "objective": "Determine whether transferring learned packet updates between different language‑model families improves arithmetic accuracy more than within‑family transfers.",
+      "sufficient": "Run a cross‑family transfer experiment: take the same 1024‑packet set used for Qwen2.5 3B→0.5B, map each packet into a frozen recipient from a different family (e.g., GPT‑4‑small), and evaluate arithmetic accuracy on the same 1024 test cases.",
+      "clarification": ""
+    },
+    "standards": [
+      "Keep code as concise as possible."
+    ],
+    "experiment": {
+      "status": "insufficient",
+      "hypothesis": "",
+      "comparison": "",
+      "decision": "",
+      "limitation": "Missing cross‑family transfer data; without an actual measurement of the cross‑family transfer outcome, a decisive comparison cannot be made.",
+      "evidence": []
+    },
+    "claims": [],
+    "gap": "Missing cross‑family transfer data; without an actual measurement of the cross‑family transfer outcome, a decisive comparison cannot be made.",
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "discover_sources",
+        "project": "E:\\Programming\\NURESA",
+        "origin": "internal",
+        "data": {
+          "hits": [
+            {
+              "project": "Unassigned",
+              "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+              "passage": "12793",
+              "text": "abilities\nTwo\tbehaviors\tare\tthe\tvalidated\tcore.\tBoth\tshould\tbe\tdescribed\thonestly\tand\tprecisely,\tand\tboth\tshould\tbe\tstated\tas\tretention/transfer\nresults\trather\tthan\tas\tcategorical\tclaims\tabout\twhere\tmemory\t\"resides.\"\n4.1\tRetention\tafter\tweight\terasure\nAfter\ta\tcapability\tis\tconsolidated\tinto\tC,\terasing\tthe\tsynaptic\tweights\tdoes\tnot\tabolish\tit:\tthe\tconsolidated\tvault\trecovers\tthe\tlearned\nmapping\ton\theld-out\tdata,\twhereas\tan\tequivalent\tnetwork\twithout\tC\trecovers\tnothing.\tIn\tsmall\tvision\tmodels,\tpost-erasure\trecovery\tvia\tC\nhas\tapproached\tfull\tpre-erasure\tperformance\tin\tinternal\truns.\tThe\tcorrect\tphrasing\tis\t\"task-relevant\tcapability\tis\tretained\tf"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11178",
+              "text": "# BN-001: Independent Skill Acquisition and Composition\n### NURESA M+C Composition vs. LoRA on Qwen\n\n**CONFIDENTIAL** -- Big Neuron, PBC. NURESA SDK: UCLA Cases 2025-327/328.\n\n---\n\n**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?\n\n**Setup:**\n1. Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model.\n2. Confirm each packet transfers successfully into a fresh model on its own.\n3. Install both packets into a third fresh model without recipient training, and evaluate on "
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11254",
+              "text": "## Summary\n\n### BN-001 Decision: Does M+C composition work?\n\n**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining.\n\n**What to look for:**\n\n1. **Individual transfer works:** Each packet alone should improve its task above the base model. If standalone transfer fails, composition is moot.\n2. **Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain. This is the primary metric.\n3. **Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from le"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+              "passage": "12517",
+              "text": "hese benchmarks, \nattaining the top performance on a vast array of other Japanese LLM \nbenchmarks, even exceeding the performance of some previous SOTA \n70B parameter Japanese LLMs.\nWith these promising initial results, we believe we are just scratch-\ning the surface of unlocking the full capabilities of evolutionary model \nShisa Gamma 7B v1\nMGSM-JA\nProblem ID\n0 50 100 150 200\nWizardMath 7B v1.1\nAbel 7B 002\nOurs (PS)\nOurs (DFS)\nOurs (PS + DFS)\nNo. 0–14 No. 20–34\nNo. 0–14 No. 20–34\nFig. 2 | Performance overview. The success of various models on the MGSM-JA task, with each of the 250 test problems represented along the x axis by problem \nidenti"
+            },
+            {
+              "project": "Unassigned",
+              "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+              "passage": "12481",
+              "text": "Figure 9: Mapper application (solid) vs. target re-prefill (dashed) across sequence length, 8×H100\nbf16. The mapper is near-flat at short sequences, where fixed dispatch cost dominates, then rises\nlinearly. Re-prefill sits above the mapper for every pair at every sequence length.\nCaveats. Both conditions operate on synthetic inputs, which isolates compute cost. End-to-end\ntransfer would also include shipping the mapped cache to the target process, which we do not measure.\nMinistral 3 re-prefill is timed on the language-model decoder body, excluding the vision tower, which\nis the correct comparison for text cache transfer but not a full-model "
+            }
+          ],
+          "coverage": [
+            {
+              "project": "E:\\Programming\\NURESA",
+              "reported": [],
+              "searchable": 429
+            },
+            {
+              "project": "E:\\Programming\\agent_swarm",
+              "reported": [],
+              "searchable": 99
+            },
+            {
+              "project": "E:\\Programming\\Franki",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\franki-iac",
+              "reported": [],
+              "searchable": 6
+            },
+            {
+              "project": "E:\\Programming\\franki-qa",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\FrankiRepos",
+              "reported": [],
+              "searchable": 29
+            },
+            {
+              "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+              "reported": [],
+              "searchable": 263
+            },
+            {
+              "project": "Unassigned",
+              "reported": [],
+              "searchable": 13128
+            }
+          ]
+        }
+      }
+    ],
+    "showTrace": true,
+    "trace": [
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "purpose": "discover_sources",
+        "result": "E1"
+      },
+      {
+        "stage": "review",
+        "status": "reviewed"
+      }
+    ],
+    "receipts": [
+      {
+        "stage": "understand",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "answer",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "review",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      }
+    ],
+    "stop": "insufficient evidence"
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "id": "bab84374-385d-467d-98e7-8e2bb81d1757",
+    "objective": {
+      "objective": "Determine whether cross‑family transfer of learned packet updates yields comparable arithmetic accuracy to within‑family transfer.",
+      "sufficient": "Run a single experiment that applies a Qwen2.5‑3B‑derived packet to a frozen Qwen2‑1.5B recipient and compare its arithmetic accuracy to that of a frozen Qwen2‑1.5B packet trained independently, measuring correct answers out of 1024.",
+      "clarification": ""
+    },
+    "standards": [
+      "Keep code as concise as possible."
+    ],
+    "experiment": {
+      "status": "insufficient",
+      "hypothesis": "",
+      "comparison": "",
+      "decision": "",
+      "limitation": "The reasoning audit could not be verified.",
+      "evidence": []
+    },
+    "quality": {
+      "passed": false,
+      "reason": "The reasoning audit could not be verified.",
+      "checks": [],
+      "citations": {
+        "Q0": {
+          "id": "11178",
+          "quote": "Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model."
+        },
+        "Q1": {
+          "id": "11178",
+          "quote": "Confirm each packet transfers successfully into a fresh model on its own."
+        },
+        "Q2": {
+          "id": "11178",
+          "quote": "Install both packets into a third fresh model without recipient training, and evaluate on"
+        }
+      }
+    },
+    "claims": [],
+    "gap": "The reasoning audit could not be verified.",
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "discover_sources",
+        "project": "E:\\Programming\\NURESA",
+        "origin": "internal",
+        "data": {
+          "hits": [
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11178",
+              "text": "# BN-001: Independent Skill Acquisition and Composition\n### NURESA M+C Composition vs. LoRA on Qwen\n\n**CONFIDENTIAL** -- Big Neuron, PBC. NURESA SDK: UCLA Cases 2025-327/328.\n\n---\n\n**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?\n\n**Setup:**\n1. Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model.\n2. Confirm each packet transfers successfully into a fresh model on its own.\n3. Install both packets into a third fresh model without recipient training, and evaluate on "
+            },
+            {
+              "project": "Unassigned",
+              "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+              "passage": "12793",
+              "text": "abilities\nTwo\tbehaviors\tare\tthe\tvalidated\tcore.\tBoth\tshould\tbe\tdescribed\thonestly\tand\tprecisely,\tand\tboth\tshould\tbe\tstated\tas\tretention/transfer\nresults\trather\tthan\tas\tcategorical\tclaims\tabout\twhere\tmemory\t\"resides.\"\n4.1\tRetention\tafter\tweight\terasure\nAfter\ta\tcapability\tis\tconsolidated\tinto\tC,\terasing\tthe\tsynaptic\tweights\tdoes\tnot\tabolish\tit:\tthe\tconsolidated\tvault\trecovers\tthe\tlearned\nmapping\ton\theld-out\tdata,\twhereas\tan\tequivalent\tnetwork\twithout\tC\trecovers\tnothing.\tIn\tsmall\tvision\tmodels,\tpost-erasure\trecovery\tvia\tC\nhas\tapproached\tfull\tpre-erasure\tperformance\tin\tinternal\truns.\tThe\tcorrect\tphrasing\tis\t\"task-relevant\tcapability\tis\tretained\tf"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11254",
+              "text": "## Summary\n\n### BN-001 Decision: Does M+C composition work?\n\n**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining.\n\n**What to look for:**\n\n1. **Individual transfer works:** Each packet alone should improve its task above the base model. If standalone transfer fails, composition is moot.\n2. **Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain. This is the primary metric.\n3. **Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from le"
+            },
+            {
+              "project": "Unassigned",
+              "record": "471d8087587705d37b26e1266d6be8926f82ec01ee8952f0206e44bfdac47562",
+              "passage": "722",
+              "text": "# NURESA × ESM2 8M — AAV fitness prediction\n\nWraps the NURESA overlay (M register, C vault, memory-gated plasticity) around\n**ESM2 8M** on the FLIP AAV landscape, and tests whether the vault alone transfers\nwhat fine-tuning learned.\n\nThree experiments, run in order:\n\n| | experiment | backbone | trained |\n|---|---|---|---|\n| **A** | Base | pretrained ESM2 8M, frozen | head only |\n| **B** | SFT + NURESA tracking | pretrained, fully fine-tuned | whole model |\n| **C** | Vault overlay | **fresh instance, same seed**, + injected vault | head only |\n\nA and C are identical in every respect except the injected vault rows, so\n**C − A is what the vault "
+            },
+            {
+              "project": "Unassigned",
+              "record": "2752aa542ebea814c78066ef32f3c93d76f34009a95ce9bbce4e9f820e41e487",
+              "passage": "13301",
+              "text": "task, up to ~3.8X from the untrained base. Different overlay injections are color-coded per the inset legend.\nM+C Sweep and Zero-Shot Capability Transfer in MLP. \nTo determine the range of memory transfer fidelity with M+C for a MLP on MNIST data sets, we transferred M+C packets of various neuronal commitments, ranging from 10-50%, into a fresh instanced MLP. We observed that top-1 classification accuracy on the full MNIST test set increasingly scaled with commitments from 22.4% at 10% to 42% at 50% (\nFigure 2\n). The 50% result is a ~3.8X increase versus Model B’s base of 11%, but remains less than the ceiling of a trained, source model's acc"
+            }
+          ],
+          "coverage": [
+            {
+              "project": "E:\\Programming\\NURESA",
+              "reported": [],
+              "searchable": 429
+            },
+            {
+              "project": "E:\\Programming\\agent_swarm",
+              "reported": [],
+              "searchable": 99
+            },
+            {
+              "project": "E:\\Programming\\Franki",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\franki-iac",
+              "reported": [],
+              "searchable": 6
+            },
+            {
+              "project": "E:\\Programming\\franki-qa",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\FrankiRepos",
+              "reported": [],
+              "searchable": 29
+            },
+            {
+              "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+              "reported": [],
+              "searchable": 263
+            },
+            {
+              "project": "Unassigned",
+              "reported": [],
+              "searchable": 13128
+            }
+          ]
+        }
+      }
+    ],
+    "showTrace": true,
+    "trace": [
+      {
+        "stage": "act",
+        "tool": "search_records",
+        "error": "No matches; try an alternative source or library-wide search"
+      },
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "purpose": "Locate evidence before answering",
+        "result": "E1"
+      },
+      {
+        "stage": "review",
+        "status": "unavailable"
+      },
+      {
+        "stage": "quality",
+        "passed": false
+      }
+    ],
+    "receipts": [
+      {
+        "stage": "understand",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "assess",
+        "status": "pending",
+        "reason": "provider or output failure"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "answer",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "review",
+        "status": "pending",
+        "reason": "invalid output"
+      },
+      {
+        "stage": "quality",
+        "status": "pending",
+        "reason": "provider or output failure"
+      }
+    ],
+    "stop": "reasoning gate withheld answer"
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief. For this decision assume we can afford one new recipient family and one pilot. The goal is to distinguish donor-specific transfer from benefit due to supervised fitting.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "id": "e9823da2-ad66-43ee-ad25-1426944b4c02",
+    "objective": {
+      "objective": "Determine whether the observed performance gains are due to donor‑specific knowledge transfer or merely to the supervised fitting process.",
+      "sufficient": "Run a cross‑family transfer experiment: take a Qwen2.5‑3B source packet, fit it to a frozen recipient from a different family (e.g., Llama‑2‑7B), and compare its arithmetic accuracy to (1) the same packet fitted to a Qwen2.5‑0.5B recipient and (2) a baseline Llama‑2‑7B packet trained directly on the task. If the cross‑family fitted packet outperforms the baseline but not the within‑family fitted packet, the benefit is attributable to supervised fitting; if it also outperforms the baseline, donor‑specific transfer is demonstrated. No additional requirements or design details are provided.",
+      "clarification": ""
+    },
+    "standards": [
+      "Keep code as concise as possible."
+    ],
+    "experiment": {
+      "status": "insufficient",
+      "hypothesis": "",
+      "comparison": "",
+      "decision": "",
+      "limitation": "All cited sources (Q0–Q9) are generic and do not provide direct textual support for any of the claims. The only claim that could be considered justified by the brief is the design logic of the proposed experiment, but none of the sources substantiate the feasibility or expected outcomes. Consequently, every claim either lacks supporting evidence or is an untested hypothesis/decision rule that does not require past evidence. The overall verdict is that the proposal is not supported by the provided sources.",
+      "evidence": []
+    },
+    "quality": {
+      "passed": false,
+      "answersQuestion": false,
+      "reason": "All cited sources (Q0–Q9) are generic and do not provide direct textual support for any of the claims. The only claim that could be considered justified by the brief is the design logic of the proposed experiment, but none of the sources substantiate the feasibility or expected outcomes. Consequently, every claim either lacks supporting evidence or is an untested hypothesis/decision rule that does not require past evidence. The overall verdict is that the proposal is not supported by the provided sources.",
+      "checks": [
+        {
+          "index": 0,
+          "unsupportedPremise": "The arithmetic accuracy gains observed when fitting a Qwen2.5‑3B source packet to a frozen recipient are due to donor‑specific knowledge transfer rather than merely the supervised fitting process.",
+          "basis": "No source in the list provides any factual statement about donor‑specific transfer or supervised fitting. All cited sources (Q0–Q9) contain generic or unrelated content about abilities, behaviors, retention, and consolidation, none of which directly supports the claim that the observed gains are donor‑specific. Therefore the premise is unsupported.",
+          "sources": [],
+          "supported": false,
+          "claim": "The arithmetic accuracy gains observed when fitting a Qwen2.5‑3B source packet to a frozen recipient are due to donor‑specific knowledge transfer rather than merely the supervised fitting process."
+        },
+        {
+          "index": 1,
+          "unsupportedPremise": "Run a cross‑family transfer experiment: (1) fit the Qwen2.5‑3B source packet to a frozen Llama‑2‑7B recipient and evaluate arithmetic accuracy; (2) fit the same packet to a frozen Qwen2.5‑0.5B recipient (within‑family baseline); (3) evaluate a baseline Llama‑2‑7B packet trained directly on the arithmetic task. A significant drop in accuracy for the cross‑family fit relative to the within‑family fit, while the baseline Llama‑2‑7B packet remains low, would falsify the hypothesis that donor‑specific knowledge is responsible for the gains.",
+          "basis": "The proposal is a future‑looking experimental design; it does not assert any past fact. The brief contains no evidence that such a cross‑family fit is feasible or that the Llama‑2‑7B architecture can accept a Qwen2.5‑3B packet mapping. None of the cited sources (Q0–Q9) discuss cross‑family transfer, architectural compatibility, or baseline performance on arithmetic. Thus the claim contains no unsupported factual assertion, but it also lacks any empirical support for feasibility. The design logic is acceptable given the brief’s constraints, but the proposal cannot be justified by the provided sources.",
+          "sources": [],
+          "supported": false,
+          "claim": "Run a cross‑family transfer experiment: (1) fit the Qwen2.5‑3B source packet to a frozen Llama‑2‑7B recipient and evaluate arithmetic accuracy; (2) fit the same packet to a frozen Qwen2.5‑0.5B recipient (within‑family baseline); (3) evaluate a baseline Llama‑2‑7B packet trained directly on the arithmetic task. A significant drop in accuracy for the cross‑family fit relative to the within‑family fit, while the baseline Llama‑2‑7B packet remains low, would falsify the hypothesis that donor‑specific knowledge is responsible for the gains."
+        },
+        {
+          "index": 2,
+          "unsupportedPremise": "Proceed with the cross‑family transfer experiment as the single new study.",
+          "basis": "This is a conditional decision rule, not an assertion of a past fact. No source is required to support the decision itself. The brief does not provide evidence that the cross‑family experiment is feasible or that it would be the best next step, but the rule does not claim that it has already been done. Therefore the premise is not an unsupported factual assertion.",
+          "sources": [],
+          "supported": false,
+          "claim": "Proceed with the cross‑family transfer experiment as the single new study."
+        },
+        {
+          "index": 3,
+          "unsupportedPremise": "The experiment assumes that the frozen Llama‑2‑7B recipient can accept the Qwen2.5‑3B packet mapping; if architectural incompatibilities prevent fitting, the comparison cannot be made.",
+          "basis": "This is an inference about a potential limitation. It does not state a fact that has already been observed; it merely anticipates a possible obstacle. No source in the list provides evidence about architectural compatibility between Qwen2.5‑3B and Llama‑2‑7B. Thus the premise is not an unsupported factual assertion, but it also lacks empirical backing.",
+          "sources": [],
+          "supported": false,
+          "claim": "The experiment assumes that the frozen Llama‑2‑7B recipient can accept the Qwen2.5‑3B packet mapping; if architectural incompatibilities prevent fitting, the comparison cannot be made."
+        }
+      ],
+      "citations": {
+        "Q0": {
+          "id": "12793",
+          "quote": "abilities"
+        },
+        "Q1": {
+          "id": "12793",
+          "quote": "Two\tbehaviors\tare\tthe\tvalidated\tcore."
+        },
+        "Q2": {
+          "id": "12793",
+          "quote": "Both\tshould\tbe\tdescribed\thonestly\tand\tprecisely,\tand\tboth\tshould\tbe\tstated\tas\tretention/transfer"
+        },
+        "Q3": {
+          "id": "12793",
+          "quote": "results\trather\tthan\tas\tcategorical\tclaims\tabout\twhere\tmemory\t\"resides.\""
+        },
+        "Q4": {
+          "id": "12793",
+          "quote": "4.1\tRetention\tafter\tweight\terasure"
+        },
+        "Q5": {
+          "id": "12793",
+          "quote": "After\ta\tcapability\tis\tconsolidated\tinto\tC,\terasing\tthe\tsynaptic\tweights\tdoes\tnot\tabolish\tit:\tthe\tconsolidated\tvault\trecovers\tthe\tlearned"
+        },
+        "Q6": {
+          "id": "12793",
+          "quote": "mapping\ton\theld-out\tdata,\twhereas\tan\tequivalent\tnetwork\twithout\tC\trecovers\tnothing."
+        },
+        "Q7": {
+          "id": "12793",
+          "quote": "In\tsmall\tvision\tmodels,\tpost-erasure\trecovery\tvia\tC"
+        },
+        "Q8": {
+          "id": "12793",
+          "quote": "has\tapproached\tfull\tpre-erasure\tperformance\tin\tinternal\truns."
+        },
+        "Q9": {
+          "id": "12793",
+          "quote": "The\tcorrect\tphrasing\tis\t\"task-relevant\tcapability\tis\tretained\tf"
+        }
+      }
+    },
+    "claims": [],
+    "gap": "All cited sources (Q0–Q9) are generic and do not provide direct textual support for any of the claims. The only claim that could be considered justified by the brief is the design logic of the proposed experiment, but none of the sources substantiate the feasibility or expected outcomes. Consequently, every claim either lacks supporting evidence or is an untested hypothesis/decision rule that does not require past evidence. The overall verdict is that the proposal is not supported by the provided sources.",
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "discover_sources",
+        "project": "E:\\Programming\\NURESA",
+        "origin": "internal",
+        "data": {
+          "hits": [
+            {
+              "project": "Unassigned",
+              "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+              "passage": "12793",
+              "text": "abilities\nTwo\tbehaviors\tare\tthe\tvalidated\tcore.\tBoth\tshould\tbe\tdescribed\thonestly\tand\tprecisely,\tand\tboth\tshould\tbe\tstated\tas\tretention/transfer\nresults\trather\tthan\tas\tcategorical\tclaims\tabout\twhere\tmemory\t\"resides.\"\n4.1\tRetention\tafter\tweight\terasure\nAfter\ta\tcapability\tis\tconsolidated\tinto\tC,\terasing\tthe\tsynaptic\tweights\tdoes\tnot\tabolish\tit:\tthe\tconsolidated\tvault\trecovers\tthe\tlearned\nmapping\ton\theld-out\tdata,\twhereas\tan\tequivalent\tnetwork\twithout\tC\trecovers\tnothing.\tIn\tsmall\tvision\tmodels,\tpost-erasure\trecovery\tvia\tC\nhas\tapproached\tfull\tpre-erasure\tperformance\tin\tinternal\truns.\tThe\tcorrect\tphrasing\tis\t\"task-relevant\tcapability\tis\tretained\tf"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11178",
+              "text": "# BN-001: Independent Skill Acquisition and Composition\n### NURESA M+C Composition vs. LoRA on Qwen\n\n**CONFIDENTIAL** -- Big Neuron, PBC. NURESA SDK: UCLA Cases 2025-327/328.\n\n---\n\n**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?\n\n**Setup:**\n1. Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model.\n2. Confirm each packet transfers successfully into a fresh model on its own.\n3. Install both packets into a third fresh model without recipient training, and evaluate on "
+            },
+            {
+              "project": "Unassigned",
+              "record": "90c54b53e851a90504173fce32a23f79aae5deb65c5a6511489bc23ecc45a9b4",
+              "passage": "13666",
+              "text": "r \n Train Model A. The most active neurons commit and consolidate. Extract their vaults into a compact memory packet. Inject the packet into a fresh Model B of the same architecture. Model B gains the capability immediately. No training, no data, no gradient updates. \n \n \n \n TRAINED MODEL \n \n \n \n \n \n \n \n \n \n \n Memory Packet \n M + C from committed neurons \n \n \n \n FRESH MODEL \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n The Evidence \n Three architectures. Three scales. One result. \n Reported Qwen2.5 1.5B GSM8K memory transfer accuracy Base model accuracy 37.1 percent; M+C transfer accuracy 55.8 percent at 50 percent commitment. The transferred"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11254",
+              "text": "## Summary\n\n### BN-001 Decision: Does M+C composition work?\n\n**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining.\n\n**What to look for:**\n\n1. **Individual transfer works:** Each packet alone should improve its task above the base model. If standalone transfer fails, composition is moot.\n2. **Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain. This is the primary metric.\n3. **Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from le"
+            },
+            {
+              "project": "Unassigned",
+              "record": "e44138cbdaba29a0e5d255ff75ea61c473d10c08a54f6098b28a63322d787f85",
+              "passage": "1780",
+              "text": "# NURESA × ESM2 8M — backbone + MLP head · source NURESA settings\n\nWraps NURESA (M register, C vault, memory-gated plasticity) around **both** parts of\n`EsmForSequenceClassification` on the FLIP AAV landscape — the 6-layer ESM2 8M backbone\nand the 2-layer MLP head that reads its `<cls>` token — then injects both into a fresh\ninstance built with the same seed.\n\n| | experiment | backbone | head | trained on AAV |\n|---|---|---|---|---|\n| **A** | Base | pretrained, frozen | fresh init | head only |\n| **B** | SFT + NURESA tracking | fine-tuned | fine-tuned | everything |\n| **C0** | Vault transfer | fresh + backbone vault | fresh + head vault | **n"
+            }
+          ],
+          "coverage": [
+            {
+              "project": "E:\\Programming\\NURESA",
+              "reported": [],
+              "searchable": 429
+            },
+            {
+              "project": "E:\\Programming\\agent_swarm",
+              "reported": [],
+              "searchable": 99
+            },
+            {
+              "project": "E:\\Programming\\Franki",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\franki-iac",
+              "reported": [],
+              "searchable": 6
+            },
+            {
+              "project": "E:\\Programming\\franki-qa",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\FrankiRepos",
+              "reported": [],
+              "searchable": 29
+            },
+            {
+              "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+              "reported": [],
+              "searchable": 263
+            },
+            {
+              "project": "Unassigned",
+              "reported": [],
+              "searchable": 13128
+            }
+          ]
+        }
+      }
+    ],
+    "showTrace": true,
+    "trace": [
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "purpose": "discover_sources",
+        "result": "E1"
+      },
+      {
+        "stage": "review",
+        "status": "unavailable"
+      },
+      {
+        "stage": "quality",
+        "passed": false
+      }
+    ],
+    "receipts": [
+      {
+        "stage": "understand",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "answer",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      },
+      {
+        "stage": "review",
+        "status": "pending",
+        "reason": "invalid output"
+      },
+      {
+        "stage": "quality",
+        "status": "completed",
+        "route": "local",
+        "model": "gpt-oss:20b"
+      }
+    ],
+    "stop": "reasoning gate withheld answer"
+  }
+]

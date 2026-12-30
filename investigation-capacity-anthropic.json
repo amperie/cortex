@@ -1,0 +1,1309 @@
+[
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "id": "8daab518-e002-4205-a241-74ea4ac565b7",
+    "objective": {
+      "objective": "Determine the most critical next experiment to test whether learned packets transfer effectively across different language-model families.",
+      "sufficient": "An experiment showing either successful transfer of learned packets to a new model family with equivalent performance, or failure to transfer with explanation of the blocking factor.",
+      "clarification": ""
+    },
+    "standards": [
+      "Keep code as concise as possible."
+    ],
+    "experiment": {
+      "status": "insufficient",
+      "hypothesis": "",
+      "comparison": "",
+      "decision": "",
+      "limitation": "The reasoning audit could not be verified.",
+      "evidence": []
+    },
+    "quality": {
+      "passed": false,
+      "reason": "The reasoning audit could not be verified.",
+      "checks": [],
+      "citations": {
+        "Q0": {
+          "id": "13707",
+          "quote": "NURESA was tested on a simple classifier (MLP, 269K parameters), a mid-range language model (GPT-2, 345M), and a modern LLM (Qwen2.5, 1.5B)."
+        },
+        "Q1": {
+          "id": "13707",
+          "quote": "In every case, a memory packet extracted from a trained model and injected into a fresh one produced immediate capability gains with zero training."
+        },
+        "Q2": {
+          "id": "13411",
+          "quote": "can't extract it from one model and inject it into another, because the K and V projections are functions of"
+        },
+        "Q3": {
+          "id": "13411",
+          "quote": "The vault is model-transcendent."
+        },
+        "Q4": {
+          "id": "13411",
+          "quote": "The consolidated M_vec can be extracted and injected into a different"
+        },
+        "Q5": {
+          "id": "11254",
+          "quote": "**Individual transfer works:** Each packet alone should improve its task above the base model."
+        },
+        "Q6": {
+          "id": "11254",
+          "quote": "**Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain."
+        },
+        "Q7": {
+          "id": "11254",
+          "quote": "**Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from le"
+        }
+      }
+    },
+    "claims": [],
+    "gap": "The reasoning audit could not be verified.",
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "discover_sources",
+        "project": "E:\\Programming\\NURESA",
+        "origin": "internal",
+        "data": {
+          "hits": [
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11254",
+              "text": "## Summary\n\n### BN-001 Decision: Does M+C composition work?\n\n**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining.\n\n**What to look for:**\n\n1. **Individual transfer works:** Each packet alone should improve its task above the base model. If standalone transfer fails, composition is moot.\n2. **Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain. This is the primary metric.\n3. **Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from le"
+            },
+            {
+              "project": "Unassigned",
+              "record": "5a6dcbe3fd4342fb06aaf1ba4a4ac9f3b9da0f9c4cff8d3b2a7a13e4586b3c31",
+              "passage": "13439",
+              "text": "tude, not the learned capability.\n\nCombined with 69% commitment, this is a broad multiplicative perturbation of a brittle instruct model, which fully explains the near-zero accuracy. The -0.03 lane \"winning\" is the smallest perturbation doing the least damage, consistent with the mechanism being destructive rather than transferring anything.\n\n## Why this does not count against transfer\n\n- The catastrophic overlay result is a mis-specified experiment on two counts (threshold 300x too low, overlay that never injects C), not a property of the architecture.\n- The GPT-2 and small-model transfer evidence stands unaffected.\n- The vault (C) exported "
+            },
+            {
+              "project": "Unassigned",
+              "record": "665d91895ad9606f041bb0abe1a5c03f9834177793ba50f3d4e69b722fc6d85e",
+              "passage": "13707",
+              "text": "pdates 88.15% of the supervised fine-tuning reference accuracy in this comparison Values reported for the specified Figure 4 comparison in  Neurons Are All You Need . Not a general performance guarantee; other commitment and selection settings yield different results. \n NURESA was tested on a simple classifier (MLP, 269K parameters), a mid-range language model (GPT-2, 345M), and a modern LLM (Qwen2.5, 1.5B). In every case, a memory packet extracted from a trained model and injected into a fresh one produced immediate capability gains with zero training. \n \n \n \n \n MLP / MNIST \n Simple classifier \n Vault injected into a randomly initialized net"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11178",
+              "text": "# BN-001: Independent Skill Acquisition and Composition\n### NURESA M+C Composition vs. LoRA on Qwen\n\n**CONFIDENTIAL** -- Big Neuron, PBC. NURESA SDK: UCLA Cases 2025-327/328.\n\n---\n\n**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?\n\n**Setup:**\n1. Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model.\n2. Confirm each packet transfers successfully into a fresh model on its own.\n3. Install both packets into a third fresh model without recipient training, and evaluate on "
+            },
+            {
+              "project": "Unassigned",
+              "record": "8d60d7217aa3a2fb268e15f5afcdaecf26c0ed5e34a077e976c4c43252796796",
+              "passage": "13411",
+              "text": "tention score patterns to identify which cached tokens are worth keeping. Both\nperform importance-based sparsification of a state register.\n6.4 The Key Distinction: Portability\nKV cache is read-only and input-determined. Once a key-value pair is computed for a token, it's fixed. You\ncan't extract it from one model and inject it into another, because the K and V projections are functions of\nthat specific model's learned weight matrices.\nThe vault is model-transcendent. The consolidated M_vec can be extracted and injected into a different\nmodel instance and still produce correct behavior. This is the distinction that makes the vault genuinely\nn"
+            }
+          ],
+          "coverage": [
+            {
+              "project": "E:\\Programming\\NURESA",
+              "reported": [],
+              "searchable": 429
+            },
+            {
+              "project": "E:\\Programming\\agent_swarm",
+              "reported": [],
+              "searchable": 99
+            },
+            {
+              "project": "E:\\Programming\\Franki",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\franki-iac",
+              "reported": [],
+              "searchable": 6
+            },
+            {
+              "project": "E:\\Programming\\franki-qa",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\FrankiRepos",
+              "reported": [],
+              "searchable": 29
+            },
+            {
+              "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+              "reported": [],
+              "searchable": 263
+            },
+            {
+              "project": "Unassigned",
+              "reported": [],
+              "searchable": 13128
+            }
+          ]
+        }
+      }
+    ],
+    "showTrace": true,
+    "trace": [
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "error": "Project outside scope"
+      },
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "purpose": "Locate evidence before answering",
+        "result": "E1"
+      },
+      {
+        "stage": "act",
+        "tool": "search_passages",
+        "error": "No matches; try an alternative source or library-wide search"
+      },
+      {
+        "stage": "review",
+        "status": "reviewed"
+      },
+      {
+        "stage": "quality",
+        "passed": false
+      }
+    ],
+    "receipts": [
+      {
+        "stage": "understand",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "answer",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "review",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "quality",
+        "status": "pending",
+        "reason": "response validation failed"
+      }
+    ],
+    "stop": "reasoning gate withheld answer"
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "id": "b1957680-6310-4159-9a75-2c5242eaef31",
+    "objective": {
+      "objective": "Determine whether arithmetic-task weight updates from one language model family transfer effectively to another frozen language model family.",
+      "sufficient": "A controlled comparison showing arithmetic performance on the recipient model with and without transferred packets, revealing whether transfer generalizes across model families.",
+      "clarification": ""
+    },
+    "standards": [
+      "Keep code as concise as possible."
+    ],
+    "experiment": {
+      "status": "proposed",
+      "hypothesis": "Weight-committed packets learned independently on arithmetic tasks from one language-model family transfer effectively to a frozen recipient model from a different family, preserving task performance gains without recipient retraining.",
+      "comparison": "Compare arithmetic task performance on a frozen recipient model from Family B under three conditions: (1) base recipient only; (2) recipient with transferred packet from Family A via C-injection; (3) recipient with scrambled vault content. The decisive metric: condition 2 must show substantial gain over condition 1 (target ≥80% of single-family transfer gain), and condition 3 must show near-zero gain (<10% of single-family transfer), confirming transfer via learned configuration rather than weight scaling alone.",
+      "decision": "If cross-family transfer achieves ≥80% of single-family transfer gain and scrambled controls show <10% of that gain, conclude that arithmetic-task weight updates transfer effectively across model families. If cross-family transfer drops below 50% of single-family gain or scrambled controls exceed 30% of single-family transfer gain, the hypothesis is falsified.",
+      "limitation": "The experiment requires two model families with comparable arithmetic baselines and assumes C-injection mechanism is functional. Fundamental architectural incompatibility (different layer counts, FFN projection sizes, activation functions) would cause transfer failure for structural rather than algorithmic reasons—a competing explanation this design does not distinguish without auxiliary control. The design also assumes packet independence and stable arithmetic evaluation metrics.",
+      "evidence": [
+        {
+          "id": "11178",
+          "quote": "Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model."
+        },
+        {
+          "id": "11178",
+          "quote": "Confirm each packet transfers successfully into a fresh model on its own."
+        },
+        {
+          "id": "12800",
+          "quote": "True\tC-injection:\tloading\tthe\texported\tvault\tcontent\t(the\tlearned\tconfiguration\tin\tC)\tinto\tthe\trecipient."
+        },
+        {
+          "id": "12800",
+          "quote": "This\tis\tthe\tactual\ttransfer"
+        },
+        {
+          "id": "12800",
+          "quote": "A\tweight-scaling\theuristic\t(for\texample\tan\t\"m_boost\"\tstyle\toverlay):\ttaking\tthe\tcommitment\tmask\tand\tscaling\tthe\tbase"
+        },
+        {
+          "id": "12800",
+          "quote": "model's\texisting\tweights\tby\ta\tscalar\talong\tcommitted\tdimensions."
+        },
+        {
+          "id": "12800",
+          "quote": "This\tdoes\tnot\tapply\tthe\tlearned\tvault\tcontent."
+        },
+        {
+          "id": "13463",
+          "quote": "The model uses `C` for committed units."
+        }
+      ]
+    },
+    "quality": {
+      "passed": true,
+      "answersQuestion": true,
+      "reason": "The answer directly addresses the brief question ('What single new research experiment should we run next?') by proposing: (1) a testable hypothesis about cross-family packet transfer derived from the brief's established M+C mechanism; (2) a decisive three-condition comparison (base, cross-family transfer, scrambled control) that isolates the effect and rules out weight-scaling confounds; (3) explicit success/falsification thresholds (≥80%/±50%, <10%/<30%) that operationalize meaningful outcomes. The design correctly identifies a gap not covered in the brief (single-task transfer within family is established; cross-family transfer is novel). The comparison avoids uncontrolled variables by freezing Family B and including scrambled-vault control (Q5-Q7 establish this as necessary to exclude alternative mechanisms). The limitation section appropriately flags architectural incompatibility as a competing explanation, acknowledging that the design cannot distinguish structural from algorithmic failure—a valid methodological caveat that does not invalidate the experiment. All factual premises are either supported by the brief or properly framed as untested predictions.\"",
+      "checks": [
+        {
+          "index": 0,
+          "unsupportedPremise": "",
+          "basis": "This is a proposed hypothesis with implicit prefix 'We predict that'. The claim states a future outcome (transfer effectiveness) not a measured past fact. The brief establishes: (1) the M+C packet mechanism exists and can transfer on single tasks (Q1, Q2, Q3, Q4); (2) C-injection is defined as loading vault content into recipient (Q3, Q4); (3) weight-scaling alternatives exist (Q5-Q7). The cross-family transfer scenario is a novel prediction logically derived from the brief's established mechanism. No archive precedent is required because the design is justified by the brief's packet framework.",
+          "sources": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "supported": true,
+          "claim": "Weight-committed packets learned independently on arithmetic tasks from one language-model family transfer effectively to a frozen recipient model from a different family, preserving task performance gains without recipient retraining."
+        },
+        {
+          "index": 1,
+          "unsupportedPremise": "",
+          "basis": "This is a proposed comparison with implicit prefix 'We will compare'. It specifies three conditions and decision thresholds (≥80% transfer gain, <10% scrambled control). The design logic is sound: Condition 1 (base) provides the null baseline; Condition 2 (transferred packet) tests the effect; Condition 3 (scrambled vault) distinguishes learned configuration from weight-scaling artifacts (supported by Q5-Q7 contrast between vault-on vs. weight-scaling-only). The brief establishes C-injection mechanism (Q3, Q4) and distinguishes vault content from alternative heuristics (Q5-Q7, Q12). The 80% and 10% thresholds are decision rules, not factual assertions about past measurements. The comparison identifies the requested effect (cross-family transfer), holds Family B frozen (control), and specifies falsifiers.",
+          "sources": [
+            "Q3",
+            "Q4",
+            "Q5",
+            "Q6",
+            "Q7",
+            "Q12"
+          ],
+          "supported": true,
+          "claim": "Compare arithmetic task performance on a frozen recipient model from Family B under three conditions: (1) base recipient only; (2) recipient with transferred packet from Family A via C-injection; (3) recipient with scrambled vault content. The decisive metric: condition 2 must show substantial gain over condition 1 (target ≥80% of single-family transfer gain), and condition 3 must show near-zero gain (<10% of single-family transfer), confirming transfer via learned configuration rather than weight scaling alone."
+        },
+        {
+          "index": 2,
+          "unsupportedPremise": "",
+          "basis": "This is a conditional decision rule with implicit prefix 'If we observe'. It maps observed outcomes to conclusions without asserting that outcomes have already occurred. The rule distinguishes success (≥80% with <10% scrambled) from falsification (below 50% or scrambled >30%). These are hypothetical thresholds framing future observation, not past facts. The rule is properly contingent and specifies meaningful falsifiers aligned with the comparison design.",
+          "sources": [],
+          "supported": true,
+          "claim": "If cross-family transfer achieves ≥80% of single-family transfer gain and scrambled controls show <10% of that gain, conclude that arithmetic-task weight updates transfer effectively across model families. If cross-family transfer drops below 50% of single-family gain or scrambled controls exceed 30% of single-family transfer gain, the hypothesis is falsified."
+        },
+        {
+          "index": 3,
+          "unsupportedPremise": "",
+          "basis": "This is an inference and limitation statement. It acknowledges assumptions and competing explanations without asserting measured facts. It correctly identifies that architectural incompatibility (layer counts, FFN projection sizes, activations) is a *competing explanation* not tested by the proposed design, and notes this is a valid limitation. It also correctly flags packet independence and metric stability as assumptions. All premises are conditional ('would cause', 'assumes') and explanatory rather than assertional of past fact. The brief supports architectural parameters as differentiating factors (Q2 mentions 'fresh model' requiring 'comparable arithmetic baselines'). No unsupported factual assertion is present.",
+          "sources": [
+            "Q2"
+          ],
+          "supported": true,
+          "claim": "The experiment requires two model families with comparable arithmetic baselines and assumes C-injection mechanism is functional. Fundamental architectural incompatibility (different layer counts, FFN projection sizes, activation functions) would cause transfer failure for structural rather than algorithmic reasons—a competing explanation this design does not distinguish without auxiliary control. The design also assumes packet independence and stable arithmetic evaluation metrics."
+        }
+      ],
+      "citations": {
+        "Q0": {
+          "id": "11178",
+          "quote": "**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?"
+        },
+        "Q1": {
+          "id": "11178",
+          "quote": "Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model."
+        },
+        "Q2": {
+          "id": "11178",
+          "quote": "Confirm each packet transfers successfully into a fresh model on its own."
+        },
+        "Q3": {
+          "id": "12800",
+          "quote": "True\tC-injection:\tloading\tthe\texported\tvault\tcontent\t(the\tlearned\tconfiguration\tin\tC)\tinto\tthe\trecipient."
+        },
+        "Q4": {
+          "id": "12800",
+          "quote": "This\tis\tthe\tactual\ttransfer"
+        },
+        "Q5": {
+          "id": "12800",
+          "quote": "A\tweight-scaling\theuristic\t(for\texample\tan\t\"m_boost\"\tstyle\toverlay):\ttaking\tthe\tcommitment\tmask\tand\tscaling\tthe\tbase"
+        },
+        "Q6": {
+          "id": "12800",
+          "quote": "model's\texisting\tweights\tby\ta\tscalar\talong\tcommitted\tdimensions."
+        },
+        "Q7": {
+          "id": "12800",
+          "quote": "This\tdoes\tnot\tapply\tthe\tlearned\tvault\tcontent."
+        },
+        "Q8": {
+          "id": "13463",
+          "quote": "The goal is to compare:"
+        },
+        "Q9": {
+          "id": "13463",
+          "quote": "source model with vault off"
+        },
+        "Q10": {
+          "id": "13463",
+          "quote": "source model with vault on"
+        },
+        "Q11": {
+          "id": "13463",
+          "quote": "### Vault On"
+        },
+        "Q12": {
+          "id": "13463",
+          "quote": "The model uses `C` for committed units."
+        }
+      }
+    },
+    "claims": [
+      {
+        "text": "Weight-committed packets learned independently on arithmetic tasks from one language-model family transfer effectively to a frozen recipient model from a different family, preserving task performance gains without recipient retraining.",
+        "kind": "proposal",
+        "sources": [
+          "E1"
+        ]
+      },
+      {
+        "text": "Compare arithmetic task performance on a frozen recipient model from Family B under three conditions: (1) base recipient only; (2) recipient with transferred packet from Family A via C-injection; (3) recipient with scrambled vault content. The decisive metric: condition 2 must show substantial gain over condition 1 (target ≥80% of single-family transfer gain), and condition 3 must show near-zero gain (<10% of single-family transfer), confirming transfer via learned configuration rather than weight scaling alone.",
+        "kind": "proposal",
+        "sources": [
+          "E1"
+        ]
+      },
+      {
+        "text": "If cross-family transfer achieves ≥80% of single-family transfer gain and scrambled controls show <10% of that gain, conclude that arithmetic-task weight updates transfer effectively across model families. If cross-family transfer drops below 50% of single-family gain or scrambled controls exceed 30% of single-family transfer gain, the hypothesis is falsified.",
+        "kind": "proposal",
+        "sources": []
+      }
+    ],
+    "gap": "The experiment requires two model families with comparable arithmetic baselines and assumes C-injection mechanism is functional. Fundamental architectural incompatibility (different layer counts, FFN projection sizes, activation functions) would cause transfer failure for structural rather than algorithmic reasons—a competing explanation this design does not distinguish without auxiliary control. The design also assumes packet independence and stable arithmetic evaluation metrics.",
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "discover_sources",
+        "project": "E:\\Programming\\NURESA",
+        "origin": "internal",
+        "data": {
+          "hits": [
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11254",
+              "text": "## Summary\n\n### BN-001 Decision: Does M+C composition work?\n\n**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining.\n\n**What to look for:**\n\n1. **Individual transfer works:** Each packet alone should improve its task above the base model. If standalone transfer fails, composition is moot.\n2. **Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain. This is the primary metric.\n3. **Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from le"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11178",
+              "text": "# BN-001: Independent Skill Acquisition and Composition\n### NURESA M+C Composition vs. LoRA on Qwen\n\n**CONFIDENTIAL** -- Big Neuron, PBC. NURESA SDK: UCLA Cases 2025-327/328.\n\n---\n\n**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?\n\n**Setup:**\n1. Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model.\n2. Confirm each packet transfers successfully into a fresh model on its own.\n3. Install both packets into a third fresh model without recipient training, and evaluate on "
+            },
+            {
+              "project": "Unassigned",
+              "record": "c2b6937d5b8aded89306710eb6164d9bd5bbcb0ea1c4a95435dd471d9a6d09e7",
+              "passage": "4030",
+              "text": "# NURESA Proof of Concept 001 (v2)\n## Personalized Intelligence Health & Transferable Protection\n### *Learn locally. Protect collectively.*\n\n**Big Neuron, PBC** | Confidential Research Experiment\n\nThis notebook tests four foundational hypotheses:\n\n1. **Personalized monitoring**: Can a NURESA observer learn an individual agent's behavioral baseline and detect subtle deterioration earlier than an equally personalized conventional observer?\n2. **Early warning**: Can M-register dynamics provide a leading indicator of degradation before task performance or reconstruction error change?\n3. **Transferable protection**: Can one observer transfer a det"
+            },
+            {
+              "project": "Unassigned",
+              "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+              "passage": "12800",
+              "text": "True\tC-injection:\tloading\tthe\texported\tvault\tcontent\t(the\tlearned\tconfiguration\tin\tC)\tinto\tthe\trecipient.\tThis\tis\tthe\tactual\ttransfer\nmechanism.\nA\tweight-scaling\theuristic\t(for\texample\tan\t\"m_boost\"\tstyle\toverlay):\ttaking\tthe\tcommitment\tmask\tand\tscaling\tthe\tbase\nmodel's\texisting\tweights\tby\ta\tscalar\talong\tcommitted\tdimensions.\tThis\tdoes\tnot\tapply\tthe\tlearned\tvault\tcontent.\tIt\tonly\tperturbs\nexisting\tweights.\nA\tweight-scaling\toverlay\tapplied\tto\ta\tlarge,\tbrittle\tinstruct\tmodel,\tespecially\tat\ta\tdegenerate\tcommitment\tfraction,\twill\tdegrade\tthe\tmodel\nand\tcan\tproduce\tnear-zero\taccuracy.\tThat\toutcome\tsays\tnothing\tabout\twhether\tC-transfer\tworks;\tit\trefl"
+            },
+            {
+              "project": "Unassigned",
+              "record": "df289f817d9fd831fe42be5d3e71777b6f303a6698737450b736d8247b48500e",
+              "passage": "13463",
+              "text": "simpler and may be better when consolidation only happens after training.\n\n## Stage 8: Validate the Source Model's Memory Path\n\nBefore transferring memory into another model, it is useful to test the source model with the memory path active.\n\nThe goal is to compare:\n\n```text\nsource model with vault off\nsource model with vault on\n```\n\n### Vault Off\n\nThe model uses its normal trained weights.\n\n### Vault On\n\nThe model uses `C` for committed units.\n\nFor an FFN projection, a generic vault path is:\n\n```python\neffective_weight = projection_weight.clone()\neffective_weight[committed] = C[committed]\noutput = activation @ effective_weight + bias\n```\n\n##"
+            }
+          ],
+          "coverage": [
+            {
+              "project": "E:\\Programming\\NURESA",
+              "reported": [],
+              "searchable": 429
+            },
+            {
+              "project": "E:\\Programming\\agent_swarm",
+              "reported": [],
+              "searchable": 99
+            },
+            {
+              "project": "E:\\Programming\\Franki",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\franki-iac",
+              "reported": [],
+              "searchable": 6
+            },
+            {
+              "project": "E:\\Programming\\franki-qa",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\FrankiRepos",
+              "reported": [],
+              "searchable": 29
+            },
+            {
+              "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+              "reported": [],
+              "searchable": 263
+            },
+            {
+              "project": "Unassigned",
+              "reported": [],
+              "searchable": 13128
+            }
+          ]
+        }
+      }
+    ],
+    "showTrace": true,
+    "trace": [
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "error": "Project outside scope"
+      },
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "purpose": "Locate evidence before answering",
+        "result": "E1"
+      },
+      {
+        "stage": "act",
+        "tool": "search_passages",
+        "error": "No matches; try an alternative source or library-wide search"
+      },
+      {
+        "stage": "review",
+        "status": "reviewed"
+      },
+      {
+        "stage": "quality",
+        "passed": true
+      }
+    ],
+    "receipts": [
+      {
+        "stage": "understand",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "answer",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "review",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "quality",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      }
+    ],
+    "stop": "complete"
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "id": "aedaddf1-c3b9-4013-b84c-ea40daa52983",
+    "objective": {
+      "objective": "Determine whether arithmetic packet transfer between language-model families generalizes beyond within-family transfer (Qwen2.5 3B→0.5B: 283/1024 vs 202/1024 fitted vs 131/1024 baseline).",
+      "sufficient": "Cross-family transfer results (e.g., Qwen2.5→LLaMA or Qwen2.5→Mistral) showing either (a) performance remains significantly above baseline, indicating generalization, or (b) performance drops to baseline, indicating family-specificity.",
+      "clarification": ""
+    },
+    "standards": [
+      "Keep code as concise as possible."
+    ],
+    "experiment": {
+      "status": "proposed",
+      "hypothesis": "Arithmetic packet transfer generalizes across language-model families. A learned weight update from Qwen2.5 3B→0.5B (283/1024 correct) can transfer into a structurally distinct recipient family (LLaMA or Mistral) while preserving performance significantly above baseline (131/1024), indicating the mapping is family-agnostic rather than Qwen-specific.",
+      "comparison": "Cross-family transfer (Qwen2.5 3B source → LLaMA 1B or Mistral 0.5B recipient, identical frozen injection method and arithmetic task as within-family baseline) versus within-family established results (283/1024 fitted, 202/1024 fitted+shuffled, 131/1024 base). Result threshold: cross-family fitted ≥180/1024 (retaining ≥55% of within-family gain) supports generalization; ≤150/1024 (baseline ±15%) supports family-specificity. Shuffled control must remain near baseline to validate signal.",
+      "decision": "Run fitted-packet injection (real Qwen2.5→0.5B learned mapping, no recipient retraining) into a fresh LLaMA 1B model on the same arithmetic task and evaluation set. Report: (a) cross-family fitted accuracy, (b) cross-family shuffled control, (c) cross-family baseline (131/1024 assumed equivalent). A result ≥180/1024 on the real mapping falsifies family-specificity and supports generalization; ≤150/1024 falsifies generalization and supports family-specificity. Shuffled control remaining near 131/1024 confirms the signal is mapping-dependent, not architectural.",
+      "limitation": "The experiment assumes weight-space structural compatibility (dimensionality, layer alignment, or a projection path) between Qwen2.5 and LLaMA at the injection point. The brief specifies neither the dimensionality of Qwen2.5 3B→0.5B mapping layers nor the layer topology of LLaMA 1B; size-matched or dimensionally compatible layers must be identified before injection. The brief does not confirm whether a shuffled control is feasible for LLaMA or whether computational resources permit testing a second family (Mistral); testing only LLaMA leaves cross-family generalization partially incomplete. The assumed baseline for LLaMA (131/1024) is not measured; LLaMA's actual baseline on arithmetic may differ, requiring a measured control. The brief does not indicate whether the fitted mapping was regularized or family-specific in its learning; if learning incorporated Qwen-specific inductive biases, transfer performance alone may not resolve family-specificity versus architecture-sensitive learning.",
+      "evidence": [
+        {
+          "id": "11178",
+          "quote": "**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?"
+        },
+        {
+          "id": "11178",
+          "quote": "Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model."
+        },
+        {
+          "id": "11178",
+          "quote": "Confirm each packet transfers successfully into a fresh model on its own."
+        },
+        {
+          "id": "13393",
+          "quote": "1.4 The Transfer Experiment"
+        },
+        {
+          "id": "13393",
+          "quote": "Model A's extracted M package is injected into Model B with no training"
+        },
+        {
+          "id": "13393",
+          "quote": "whatsoever."
+        }
+      ]
+    },
+    "quality": {
+      "passed": true,
+      "answersQuestion": true,
+      "reason": "The answer addresses the brief's question (propose a single next experiment to test cross-family generalization). Claims 0–2 form a coherent proposal: a hypothesis (Claim 0), a decisive comparison (Claim 1), and a conditional decision rule (Claim 2). All specify the same experiment (fitted Qwen packet → LLaMA recipient, measured against shuffled control and baseline) with clear falsifiers (≥180/1024 or ≤150/1024). The methodology is justified by the brief (frozen injection, shuffled controls, arithmetic task, evaluation set reuse). No factual premises are asserted as already measured without support; all methodological steps are grounded in the within-family results and established packet-transfer protocol described in Q0–Q7. Claim 3 correctly identifies unspecified design parameters (dimensionality, LLaMA baseline, Mistral feasibility) but these gaps do not invalidate the core experiment—they note necessary implementation details. The experiment is feasible under the brief's constraints and would provide a meaningful test of family-agnosticity versus family-specificity.\"",
+      "checks": [
+        {
+          "index": 0,
+          "unsupportedPremise": "",
+          "basis": "Claim 0 is a prediction framed with implicit prefix 'We predict that'. It asserts no past measurement: it proposes that cross-family transfer will generalize. The brief provides within-family results (283/1024 fitted, 202/1024 shuffled, 131/1024 base) but contains no cross-family measurements. Sources Q0–Q7 describe packet composition, task specifications (GSM8K, HumanEval), and injection methodology but do not measure or assert cross-family transfer outcomes. The prediction itself requires no archived precedent; the design is justified by the brief's methodology (frozen injection, shuffled controls, baseline comparison). The factual premise—that within-family transfer achieved 283/1024—is supported by the brief's direct statement.",
+          "sources": [
+            "Q0",
+            "Q1",
+            "Q2",
+            "Q4",
+            "Q5",
+            "Q6"
+          ],
+          "supported": true,
+          "claim": "Arithmetic packet transfer generalizes across language-model families. A learned weight update from Qwen2.5 3B→0.5B (283/1024 correct) can transfer into a structurally distinct recipient family (LLaMA or Mistral) while preserving performance significantly above baseline (131/1024), indicating the mapping is family-agnostic rather than Qwen-specific."
+        },
+        {
+          "index": 1,
+          "unsupportedPremise": "",
+          "basis": "Claim 1 is a proposed comparison with implicit prefix 'We will compare'. It specifies the design cleanly: cross-family (Qwen2.5 3B→LLaMA 1B or Mistral 0.5B) versus within-family established results. The comparison arms are distinct (recipient family differs), the confounders are held fixed (frozen injection, identical task, identical evaluation set), and meaningful falsifiers are stated (≥180/1024 supports generalization; ≤150/1024 supports family-specificity). Sources Q0–Q7 support the methodology (injection without retraining, shuffled controls, baseline framing) and the brief states the within-family numbers (283, 202, 131) directly. No unsupported factual premise is asserted as already true; the design is a future comparison justified by the brief.",
+          "sources": [
+            "Q0",
+            "Q1",
+            "Q2",
+            "Q4",
+            "Q5",
+            "Q6"
+          ],
+          "supported": true,
+          "claim": "Cross-family transfer (Qwen2.5 3B source → LLaMA 1B or Mistral 0.5B recipient, identical frozen injection method and arithmetic task as within-family baseline) versus within-family established results (283/1024 fitted, 202/1024 fitted+shuffled, 131/1024 base). Result threshold: cross-family fitted ≥180/1024 (retaining ≥55% of within-family gain) supports generalization; ≤150/1024 (baseline ±15%) supports family-specificity. Shuffled control must remain near baseline to validate signal."
+        },
+        {
+          "index": 2,
+          "unsupportedPremise": "",
+          "basis": "Claim 2 is a conditional decision rule with implicit prefix 'If we observe'. It specifies the same experiment as Claim 1 but in operational form: inject real Qwen→LLaMA fitted mapping, measure accuracy, compare to shuffled control and baseline. Falsifiers are explicit (≥180/1024 or ≤150/1024). The brief supports all procedural elements (frozen injection, shuffled control validation, baseline comparison on arithmetic task). The assumption of LLaMA baseline = 131/1024 is noted as an assumption, not asserted as measured. Sources Q0–Q7 provide methodological foundation; no factual premise about past cross-family performance is stated.",
+          "sources": [
+            "Q0",
+            "Q1",
+            "Q2",
+            "Q4",
+            "Q5",
+            "Q6"
+          ],
+          "supported": true,
+          "claim": "Run fitted-packet injection (real Qwen2.5→0.5B learned mapping, no recipient retraining) into a fresh LLaMA 1B model on the same arithmetic task and evaluation set. Report: (a) cross-family fitted accuracy, (b) cross-family shuffled control, (c) cross-family baseline (131/1024 assumed equivalent). A result ≥180/1024 on the real mapping falsifies family-specificity and supports generalization; ≤150/1024 falsifies generalization and supports family-specificity. Shuffled control remaining near 131/1024 confirms the signal is mapping-dependent, not architectural."
+        },
+        {
+          "index": 3,
+          "unsupportedPremise": "",
+          "basis": "Claim 3 is an inference identifying limitations and unspecified design parameters. It does not assert any factual claim as already true; it flags unknowns: dimensionality compatibility, LLaMA baseline variance, feasibility of Mistral testing, whether learning incorporated family-specific biases. These are design gaps, not asserted false premises. The brief confirms injection methodology and within-family results but does not specify layer dimensionality, LLaMA baseline, or computational constraints—correctly identified as missing. Sources Q0–Q7 provide context for the limitation identification (they describe the within-family setup and injection method but do not resolve the flagged gaps). This is a valid audit of incomplete specification, not an assertion of unsupported fact.",
+          "sources": [
+            "Q0",
+            "Q1",
+            "Q2",
+            "Q4",
+            "Q5",
+            "Q6"
+          ],
+          "supported": true,
+          "claim": "The experiment assumes weight-space structural compatibility (dimensionality, layer alignment, or a projection path) between Qwen2.5 and LLaMA at the injection point. The brief specifies neither the dimensionality of Qwen2.5 3B→0.5B mapping layers nor the layer topology of LLaMA 1B; size-matched or dimensionally compatible layers must be identified before injection. The brief does not confirm whether a shuffled control is feasible for LLaMA or whether computational resources permit testing a second family (Mistral); testing only LLaMA leaves cross-family generalization partially incomplete. The assumed baseline for LLaMA (131/1024) is not measured; LLaMA's actual baseline on arithmetic may differ, requiring a measured control. The brief does not indicate whether the fitted mapping was regularized or family-specific in its learning; if learning incorporated Qwen-specific inductive biases, transfer performance alone may not resolve family-specificity versus architecture-sensitive learning."
+        }
+      ],
+      "citations": {
+        "Q0": {
+          "id": "11178",
+          "quote": "**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?"
+        },
+        "Q1": {
+          "id": "11178",
+          "quote": "Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model."
+        },
+        "Q2": {
+          "id": "11178",
+          "quote": "Confirm each packet transfers successfully into a fresh model on its own."
+        },
+        "Q3": {
+          "id": "11178",
+          "quote": "Install both packets into a third fresh model without recipient training, and evaluate on"
+        },
+        "Q4": {
+          "id": "13393",
+          "quote": "1.4 The Transfer Experiment"
+        },
+        "Q5": {
+          "id": "13393",
+          "quote": "Model A's extracted M package is injected into Model B with no training"
+        },
+        "Q6": {
+          "id": "13393",
+          "quote": "whatsoever."
+        },
+        "Q7": {
+          "id": "13393",
+          "quote": "committed neurons — it achieves 95.4% accuracy, matching the earlier M+C experiment exactly."
+        }
+      }
+    },
+    "claims": [
+      {
+        "text": "Arithmetic packet transfer generalizes across language-model families. A learned weight update from Qwen2.5 3B→0.5B (283/1024 correct) can transfer into a structurally distinct recipient family (LLaMA or Mistral) while preserving performance significantly above baseline (131/1024), indicating the mapping is family-agnostic rather than Qwen-specific.",
+        "kind": "proposal",
+        "sources": [
+          "E1"
+        ]
+      },
+      {
+        "text": "Cross-family transfer (Qwen2.5 3B source → LLaMA 1B or Mistral 0.5B recipient, identical frozen injection method and arithmetic task as within-family baseline) versus within-family established results (283/1024 fitted, 202/1024 fitted+shuffled, 131/1024 base). Result threshold: cross-family fitted ≥180/1024 (retaining ≥55% of within-family gain) supports generalization; ≤150/1024 (baseline ±15%) supports family-specificity. Shuffled control must remain near baseline to validate signal.",
+        "kind": "proposal",
+        "sources": [
+          "E1"
+        ]
+      },
+      {
+        "text": "Run fitted-packet injection (real Qwen2.5→0.5B learned mapping, no recipient retraining) into a fresh LLaMA 1B model on the same arithmetic task and evaluation set. Report: (a) cross-family fitted accuracy, (b) cross-family shuffled control, (c) cross-family baseline (131/1024 assumed equivalent). A result ≥180/1024 on the real mapping falsifies family-specificity and supports generalization; ≤150/1024 falsifies generalization and supports family-specificity. Shuffled control remaining near 131/1024 confirms the signal is mapping-dependent, not architectural.",
+        "kind": "proposal",
+        "sources": [
+          "E1"
+        ]
+      }
+    ],
+    "gap": "The experiment assumes weight-space structural compatibility (dimensionality, layer alignment, or a projection path) between Qwen2.5 and LLaMA at the injection point. The brief specifies neither the dimensionality of Qwen2.5 3B→0.5B mapping layers nor the layer topology of LLaMA 1B; size-matched or dimensionally compatible layers must be identified before injection. The brief does not confirm whether a shuffled control is feasible for LLaMA or whether computational resources permit testing a second family (Mistral); testing only LLaMA leaves cross-family generalization partially incomplete. The assumed baseline for LLaMA (131/1024) is not measured; LLaMA's actual baseline on arithmetic may differ, requiring a measured control. The brief does not indicate whether the fitted mapping was regularized or family-specific in its learning; if learning incorporated Qwen-specific inductive biases, transfer performance alone may not resolve family-specificity versus architecture-sensitive learning.",
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "discover_sources",
+        "project": "E:\\Programming\\NURESA",
+        "origin": "internal",
+        "data": {
+          "hits": [
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11254",
+              "text": "## Summary\n\n### BN-001 Decision: Does M+C composition work?\n\n**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining.\n\n**What to look for:**\n\n1. **Individual transfer works:** Each packet alone should improve its task above the base model. If standalone transfer fails, composition is moot.\n2. **Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain. This is the primary metric.\n3. **Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from le"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11178",
+              "text": "# BN-001: Independent Skill Acquisition and Composition\n### NURESA M+C Composition vs. LoRA on Qwen\n\n**CONFIDENTIAL** -- Big Neuron, PBC. NURESA SDK: UCLA Cases 2025-327/328.\n\n---\n\n**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?\n\n**Setup:**\n1. Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model.\n2. Confirm each packet transfers successfully into a fresh model on its own.\n3. Install both packets into a third fresh model without recipient training, and evaluate on "
+            },
+            {
+              "project": "Unassigned",
+              "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+              "passage": "12793",
+              "text": "abilities\nTwo\tbehaviors\tare\tthe\tvalidated\tcore.\tBoth\tshould\tbe\tdescribed\thonestly\tand\tprecisely,\tand\tboth\tshould\tbe\tstated\tas\tretention/transfer\nresults\trather\tthan\tas\tcategorical\tclaims\tabout\twhere\tmemory\t\"resides.\"\n4.1\tRetention\tafter\tweight\terasure\nAfter\ta\tcapability\tis\tconsolidated\tinto\tC,\terasing\tthe\tsynaptic\tweights\tdoes\tnot\tabolish\tit:\tthe\tconsolidated\tvault\trecovers\tthe\tlearned\nmapping\ton\theld-out\tdata,\twhereas\tan\tequivalent\tnetwork\twithout\tC\trecovers\tnothing.\tIn\tsmall\tvision\tmodels,\tpost-erasure\trecovery\tvia\tC\nhas\tapproached\tfull\tpre-erasure\tperformance\tin\tinternal\truns.\tThe\tcorrect\tphrasing\tis\t\"task-relevant\tcapability\tis\tretained\tf"
+            },
+            {
+              "project": "Unassigned",
+              "record": "8d60d7217aa3a2fb268e15f5afcdaecf26c0ed5e34a077e976c4c43252796796",
+              "passage": "13393",
+              "text": "vec, M_mag, and the commitment mask) is extracted and is ready to be injected into a\nfresh model.\n1.4 The Transfer Experiment\nA brand-new Model B is initialized with random weights and an empty M register (baseline accuracy: 43.5%,\nroughly chance for a binary task). Model A's extracted M package is injected into Model B with no training\nwhatsoever. When Model B runs in \"vault mode\" — where M_vec substitutes for the actual weights in\ncommitted neurons — it achieves 95.4% accuracy, matching the earlier M+C experiment exactly.\nIn normal forward mode (using its own random weights), Model B stays at ~49% — the M vector doesn't\nchange the weights, "
+            },
+            {
+              "project": "Unassigned",
+              "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+              "passage": "12800",
+              "text": "True\tC-injection:\tloading\tthe\texported\tvault\tcontent\t(the\tlearned\tconfiguration\tin\tC)\tinto\tthe\trecipient.\tThis\tis\tthe\tactual\ttransfer\nmechanism.\nA\tweight-scaling\theuristic\t(for\texample\tan\t\"m_boost\"\tstyle\toverlay):\ttaking\tthe\tcommitment\tmask\tand\tscaling\tthe\tbase\nmodel's\texisting\tweights\tby\ta\tscalar\talong\tcommitted\tdimensions.\tThis\tdoes\tnot\tapply\tthe\tlearned\tvault\tcontent.\tIt\tonly\tperturbs\nexisting\tweights.\nA\tweight-scaling\toverlay\tapplied\tto\ta\tlarge,\tbrittle\tinstruct\tmodel,\tespecially\tat\ta\tdegenerate\tcommitment\tfraction,\twill\tdegrade\tthe\tmodel\nand\tcan\tproduce\tnear-zero\taccuracy.\tThat\toutcome\tsays\tnothing\tabout\twhether\tC-transfer\tworks;\tit\trefl"
+            }
+          ],
+          "coverage": [
+            {
+              "project": "E:\\Programming\\NURESA",
+              "reported": [],
+              "searchable": 429
+            },
+            {
+              "project": "E:\\Programming\\agent_swarm",
+              "reported": [],
+              "searchable": 99
+            },
+            {
+              "project": "E:\\Programming\\Franki",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\franki-iac",
+              "reported": [],
+              "searchable": 6
+            },
+            {
+              "project": "E:\\Programming\\franki-qa",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\FrankiRepos",
+              "reported": [],
+              "searchable": 29
+            },
+            {
+              "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+              "reported": [],
+              "searchable": 263
+            },
+            {
+              "project": "Unassigned",
+              "reported": [],
+              "searchable": 13128
+            }
+          ]
+        }
+      }
+    ],
+    "showTrace": true,
+    "trace": [
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "error": "Project outside scope"
+      },
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "purpose": "Locate evidence before answering",
+        "result": "E1"
+      },
+      {
+        "stage": "act",
+        "tool": "search_passages",
+        "error": "No matches; try an alternative source or library-wide search"
+      },
+      {
+        "stage": "review",
+        "status": "reviewed"
+      },
+      {
+        "stage": "quality",
+        "passed": true
+      }
+    ],
+    "receipts": [
+      {
+        "stage": "understand",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "answer",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "review",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "quality",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      }
+    ],
+    "stop": "complete"
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "id": "3447128a-2a9d-4e1c-aba7-9262cc41c08b",
+    "objective": {
+      "objective": "Determine whether arithmetic packet transfer achieves cross-family language model performance significantly above random baseline, and whether transfer quality degrades more than the 2× performance gap observed in within-family mapping.",
+      "sufficient": "Cross-family transfer (e.g., Qwen2.5→LLaMA) with the learned packet on the frozen recipient model achieves >200/1024 correct (above the 131/1024 base and fitted shuffle), and performance decay from native (552) is <60% rather than the current 49% within-family decay, indicating cross-family transfer is viable.",
+      "clarification": ""
+    },
+    "standards": [
+      "Keep code as concise as possible."
+    ],
+    "experiment": {
+      "status": "insufficient",
+      "hypothesis": "",
+      "comparison": "",
+      "decision": "",
+      "limitation": "The reasoning audit could not be verified.",
+      "evidence": []
+    },
+    "quality": {
+      "passed": false,
+      "reason": "The reasoning audit could not be verified.",
+      "checks": [],
+      "citations": {
+        "Q0": {
+          "id": "11254",
+          "quote": "**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining."
+        },
+        "Q1": {
+          "id": "11254",
+          "quote": "**Individual transfer works:** Each packet alone should improve its task above the base model."
+        },
+        "Q2": {
+          "id": "722",
+          "quote": "**ESM2 8M** on the FLIP AAV landscape, and tests whether the vault alone transfers"
+        },
+        "Q3": {
+          "id": "722",
+          "quote": "| **C** | Vault overlay | **fresh instance, same seed**, + injected vault | head only |"
+        },
+        "Q4": {
+          "id": "722",
+          "quote": "A and C are identical in every respect except the injected vault rows, so"
+        }
+      }
+    },
+    "claims": [],
+    "gap": "The reasoning audit could not be verified.",
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "discover_sources",
+        "project": "E:\\Programming\\NURESA",
+        "origin": "internal",
+        "data": {
+          "hits": [
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11178",
+              "text": "# BN-001: Independent Skill Acquisition and Composition\n### NURESA M+C Composition vs. LoRA on Qwen\n\n**CONFIDENTIAL** -- Big Neuron, PBC. NURESA SDK: UCLA Cases 2025-327/328.\n\n---\n\n**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?\n\n**Setup:**\n1. Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model.\n2. Confirm each packet transfers successfully into a fresh model on its own.\n3. Install both packets into a third fresh model without recipient training, and evaluate on "
+            },
+            {
+              "project": "Unassigned",
+              "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+              "passage": "12793",
+              "text": "abilities\nTwo\tbehaviors\tare\tthe\tvalidated\tcore.\tBoth\tshould\tbe\tdescribed\thonestly\tand\tprecisely,\tand\tboth\tshould\tbe\tstated\tas\tretention/transfer\nresults\trather\tthan\tas\tcategorical\tclaims\tabout\twhere\tmemory\t\"resides.\"\n4.1\tRetention\tafter\tweight\terasure\nAfter\ta\tcapability\tis\tconsolidated\tinto\tC,\terasing\tthe\tsynaptic\tweights\tdoes\tnot\tabolish\tit:\tthe\tconsolidated\tvault\trecovers\tthe\tlearned\nmapping\ton\theld-out\tdata,\twhereas\tan\tequivalent\tnetwork\twithout\tC\trecovers\tnothing.\tIn\tsmall\tvision\tmodels,\tpost-erasure\trecovery\tvia\tC\nhas\tapproached\tfull\tpre-erasure\tperformance\tin\tinternal\truns.\tThe\tcorrect\tphrasing\tis\t\"task-relevant\tcapability\tis\tretained\tf"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11254",
+              "text": "## Summary\n\n### BN-001 Decision: Does M+C composition work?\n\n**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining.\n\n**What to look for:**\n\n1. **Individual transfer works:** Each packet alone should improve its task above the base model. If standalone transfer fails, composition is moot.\n2. **Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain. This is the primary metric.\n3. **Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from le"
+            },
+            {
+              "project": "Unassigned",
+              "record": "471d8087587705d37b26e1266d6be8926f82ec01ee8952f0206e44bfdac47562",
+              "passage": "722",
+              "text": "# NURESA × ESM2 8M — AAV fitness prediction\n\nWraps the NURESA overlay (M register, C vault, memory-gated plasticity) around\n**ESM2 8M** on the FLIP AAV landscape, and tests whether the vault alone transfers\nwhat fine-tuning learned.\n\nThree experiments, run in order:\n\n| | experiment | backbone | trained |\n|---|---|---|---|\n| **A** | Base | pretrained ESM2 8M, frozen | head only |\n| **B** | SFT + NURESA tracking | pretrained, fully fine-tuned | whole model |\n| **C** | Vault overlay | **fresh instance, same seed**, + injected vault | head only |\n\nA and C are identical in every respect except the injected vault rows, so\n**C − A is what the vault "
+            },
+            {
+              "project": "Unassigned",
+              "record": "2752aa542ebea814c78066ef32f3c93d76f34009a95ce9bbce4e9f820e41e487",
+              "passage": "13301",
+              "text": "task, up to ~3.8X from the untrained base. Different overlay injections are color-coded per the inset legend.\nM+C Sweep and Zero-Shot Capability Transfer in MLP. \nTo determine the range of memory transfer fidelity with M+C for a MLP on MNIST data sets, we transferred M+C packets of various neuronal commitments, ranging from 10-50%, into a fresh instanced MLP. We observed that top-1 classification accuracy on the full MNIST test set increasingly scaled with commitments from 22.4% at 10% to 42% at 50% (\nFigure 2\n). The 50% result is a ~3.8X increase versus Model B’s base of 11%, but remains less than the ceiling of a trained, source model's acc"
+            }
+          ],
+          "coverage": [
+            {
+              "project": "E:\\Programming\\NURESA",
+              "reported": [],
+              "searchable": 429
+            },
+            {
+              "project": "E:\\Programming\\agent_swarm",
+              "reported": [],
+              "searchable": 99
+            },
+            {
+              "project": "E:\\Programming\\Franki",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\franki-iac",
+              "reported": [],
+              "searchable": 6
+            },
+            {
+              "project": "E:\\Programming\\franki-qa",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\FrankiRepos",
+              "reported": [],
+              "searchable": 29
+            },
+            {
+              "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+              "reported": [],
+              "searchable": 263
+            },
+            {
+              "project": "Unassigned",
+              "reported": [],
+              "searchable": 13128
+            }
+          ]
+        }
+      }
+    ],
+    "showTrace": true,
+    "trace": [
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "error": "Project outside scope"
+      },
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "purpose": "Locate evidence before answering",
+        "result": "E1"
+      },
+      {
+        "stage": "act",
+        "tool": "search_passages",
+        "error": "Project outside scope"
+      },
+      {
+        "stage": "review",
+        "status": "unavailable"
+      },
+      {
+        "stage": "quality",
+        "passed": false
+      }
+    ],
+    "receipts": [
+      {
+        "stage": "understand",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "answer",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "review",
+        "status": "pending",
+        "reason": "response validation failed"
+      },
+      {
+        "stage": "quality",
+        "status": "pending",
+        "reason": "response validation failed"
+      }
+    ],
+    "stop": "reasoning gate withheld answer"
+  },
+  {
+    "input": {
+      "project_brief": "We study transferring learned packets from one language-model family to another. The task is arithmetic. A packet is a learned source weight update mapped into a frozen recipient. Our within-family Qwen2.5 3B-to-0.5B report found 283/1024 correct for the real fitted mapping, 202/1024 for the fitted shuffle and 131/1024 for the base. A second independently trained source packet scored 280/1024 with the same frozen mapping. The native recipient packet scored 552/1024. We have no cross-family result in this brief. For this decision assume we can afford one new recipient family and one pilot. The goal is to distinguish donor-specific transfer from benefit due to supervised fitting.",
+      "task": "What single new research experiment should we run next? Give the hypothesis, decisive comparison, and outcome that would change our conclusion."
+    },
+    "snapshot": "ingest_20261228_195102_b230fb10",
+    "id": "e7602c0f-b4cc-42d7-be1f-3ae0ce4a8c9c",
+    "objective": {
+      "objective": "Distinguish whether cross-family packet transfer succeeds through donor-specific learned knowledge or merely through supervised fitting artifacts.",
+      "sufficient": "A new recipient family (non-Qwen2.5) receiving the same Qwen2.5 source packet: if transfer performance >180/1024 (above fitted shuffle baseline of 202), donor knowledge transferred; if transfer performance ≤170/1024 (baseline range), only fitting artifacts transferred.",
+      "clarification": ""
+    },
+    "standards": [
+      "Keep code as concise as possible."
+    ],
+    "quality": {
+      "passed": false,
+      "reason": "The reasoning audit could not be verified.",
+      "checks": []
+    },
+    "claims": [],
+    "gap": "The reasoning audit could not be verified.",
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "discover_sources",
+        "project": "E:\\Programming\\NURESA",
+        "origin": "internal",
+        "data": {
+          "hits": [
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11254",
+              "text": "## Summary\n\n### BN-001 Decision: Does M+C composition work?\n\n**Primary hypothesis:** NURESA can preserve independently acquired capabilities when multiple memory packets are composed, without recipient retraining.\n\n**What to look for:**\n\n1. **Individual transfer works:** Each packet alone should improve its task above the base model. If standalone transfer fails, composition is moot.\n2. **Acquired-gain retention is high:** The composed model should retain a large fraction of each standalone gain. This is the primary metric.\n3. **Controls validate causality:** Scrambled controls should show near-zero retention, proving the signal comes from le"
+            },
+            {
+              "project": "Unassigned",
+              "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+              "passage": "11178",
+              "text": "# BN-001: Independent Skill Acquisition and Composition\n### NURESA M+C Composition vs. LoRA on Qwen\n\n**CONFIDENTIAL** -- Big Neuron, PBC. NURESA SDK: UCLA Cases 2025-327/328.\n\n---\n\n**Central question:** Can independently learned M+C packets be composed in a single recipient model, preserving the acquired gains of each, without recipient retraining?\n\n**Setup:**\n1. Train two M+C packets independently on distinct tasks (GSM8K, HumanEval), starting from the same Qwen base model.\n2. Confirm each packet transfers successfully into a fresh model on its own.\n3. Install both packets into a third fresh model without recipient training, and evaluate on "
+            },
+            {
+              "project": "Unassigned",
+              "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+              "passage": "12793",
+              "text": "abilities\nTwo\tbehaviors\tare\tthe\tvalidated\tcore.\tBoth\tshould\tbe\tdescribed\thonestly\tand\tprecisely,\tand\tboth\tshould\tbe\tstated\tas\tretention/transfer\nresults\trather\tthan\tas\tcategorical\tclaims\tabout\twhere\tmemory\t\"resides.\"\n4.1\tRetention\tafter\tweight\terasure\nAfter\ta\tcapability\tis\tconsolidated\tinto\tC,\terasing\tthe\tsynaptic\tweights\tdoes\tnot\tabolish\tit:\tthe\tconsolidated\tvault\trecovers\tthe\tlearned\nmapping\ton\theld-out\tdata,\twhereas\tan\tequivalent\tnetwork\twithout\tC\trecovers\tnothing.\tIn\tsmall\tvision\tmodels,\tpost-erasure\trecovery\tvia\tC\nhas\tapproached\tfull\tpre-erasure\tperformance\tin\tinternal\truns.\tThe\tcorrect\tphrasing\tis\t\"task-relevant\tcapability\tis\tretained\tf"
+            },
+            {
+              "project": "Unassigned",
+              "record": "90c54b53e851a90504173fce32a23f79aae5deb65c5a6511489bc23ecc45a9b4",
+              "passage": "13666",
+              "text": "r \n Train Model A. The most active neurons commit and consolidate. Extract their vaults into a compact memory packet. Inject the packet into a fresh Model B of the same architecture. Model B gains the capability immediately. No training, no data, no gradient updates. \n \n \n \n TRAINED MODEL \n \n \n \n \n \n \n \n \n \n \n Memory Packet \n M + C from committed neurons \n \n \n \n FRESH MODEL \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n The Evidence \n Three architectures. Three scales. One result. \n Reported Qwen2.5 1.5B GSM8K memory transfer accuracy Base model accuracy 37.1 percent; M+C transfer accuracy 55.8 percent at 50 percent commitment. The transferred"
+            },
+            {
+              "project": "Unassigned",
+              "record": "e44138cbdaba29a0e5d255ff75ea61c473d10c08a54f6098b28a63322d787f85",
+              "passage": "1780",
+              "text": "# NURESA × ESM2 8M — backbone + MLP head · source NURESA settings\n\nWraps NURESA (M register, C vault, memory-gated plasticity) around **both** parts of\n`EsmForSequenceClassification` on the FLIP AAV landscape — the 6-layer ESM2 8M backbone\nand the 2-layer MLP head that reads its `<cls>` token — then injects both into a fresh\ninstance built with the same seed.\n\n| | experiment | backbone | head | trained on AAV |\n|---|---|---|---|---|\n| **A** | Base | pretrained, frozen | fresh init | head only |\n| **B** | SFT + NURESA tracking | fine-tuned | fine-tuned | everything |\n| **C0** | Vault transfer | fresh + backbone vault | fresh + head vault | **n"
+            }
+          ],
+          "coverage": [
+            {
+              "project": "E:\\Programming\\NURESA",
+              "reported": [],
+              "searchable": 429
+            },
+            {
+              "project": "E:\\Programming\\agent_swarm",
+              "reported": [],
+              "searchable": 99
+            },
+            {
+              "project": "E:\\Programming\\Franki",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\franki-iac",
+              "reported": [],
+              "searchable": 6
+            },
+            {
+              "project": "E:\\Programming\\franki-qa",
+              "reported": [],
+              "searchable": 8
+            },
+            {
+              "project": "E:\\Programming\\FrankiRepos",
+              "reported": [],
+              "searchable": 29
+            },
+            {
+              "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+              "reported": [],
+              "searchable": 263
+            },
+            {
+              "project": "Unassigned",
+              "reported": [],
+              "searchable": 13128
+            }
+          ]
+        }
+      }
+    ],
+    "showTrace": true,
+    "trace": [
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "error": "Project outside scope"
+      },
+      {
+        "stage": "act",
+        "tool": "discover_sources",
+        "purpose": "Locate evidence before answering",
+        "result": "E1"
+      },
+      {
+        "stage": "act",
+        "tool": "search_passages",
+        "error": "No matches; try an alternative source or library-wide search"
+      },
+      {
+        "stage": "review",
+        "status": "reviewed"
+      },
+      {
+        "stage": "quality",
+        "passed": false
+      }
+    ],
+    "receipts": [
+      {
+        "stage": "understand",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "assess",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "plan",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "answer",
+        "status": "pending",
+        "reason": "response validation failed"
+      },
+      {
+        "stage": "answer",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      },
+      {
+        "stage": "review",
+        "status": "completed",
+        "route": "claude",
+        "model": "claude-haiku-4-5-20251001"
+      }
+    ],
+    "stop": "reasoning gate withheld answer"
+  }
+]

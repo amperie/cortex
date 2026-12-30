@@ -11,6 +11,15 @@ function updateRunReview(data,runs){
   reviewChoices(reviewForm.elements.before,choices,choices[1]?.[0]);
   reviewChoices(reviewForm.elements.after,choices,choices.some(([id])=>id===databaseSelection)?databaseSelection:choices[0]?.[0]);
   const accounts=[...new Set([...data.projects,...data.chats,...data.documentScopes,...data.feeds].map(x=>x.account))];
+  const scope=document.querySelector('.query-scope'),account=scope.querySelector('[name=account]'),project=scope.querySelector('[name=project]');
+  document.querySelector('#query-accounts').replaceChildren(...accounts.map(value=>new Option(value,value)));
+  account.oninput=()=>{
+    const projects=[...new Set([...data.projects,...data.chats,...data.documentScopes].filter(r=>r.account===account.value).map(r=>r.project).filter(Boolean))];
+    document.querySelector('#query-projects').replaceChildren(...projects.map(value=>new Option(value,value)));
+    if(projects.length===1&&!project.value)project.value=projects[0];
+  };
+  if(!account.value&&accounts.length===1)account.value=accounts[0];
+  account.oninput();
   reviewChoices(reviewForm.elements.workspace,accounts.map(x=>[x,x]));
 }
 function advanced(parent,title,nodes){
@@ -31,13 +40,14 @@ function showReview(view){
     const active=button.dataset.view===view;
     button.setAttribute('aria-pressed',active);document.getElementById(button.dataset.view).hidden=!active;
   }
+  if(view==='queries')document.querySelector('#queries').dispatchEvent(new Event('query-view'));
   if(view==='explore')inspector.open=true;
-  if(view==='admin')loadFolders();
+  if(view==='admin'){loadFolders();loadModelRouting()}
 }
 for(const button of document.querySelectorAll('#review-tabs button'))button.onclick=()=>{
   history.replaceState(null,'','#'+button.dataset.view);showReview(button.dataset.view);
 };
-showReview(['#admin','#maintenance','#explore','#compare'].includes(location.hash)?location.hash.slice(1):
+showReview(location.hash.startsWith('#queries/')?'queries':['#queries','#admin','#maintenance','#explore','#compare'].includes(location.hash)?location.hash.slice(1):
   new URLSearchParams(location.hash.slice(1)).has('chat')?'explore':'overview');
 reviewForm.onsubmit=async event=>{
   event.preventDefault();

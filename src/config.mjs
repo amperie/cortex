@@ -4,7 +4,7 @@ import {basename} from 'node:path';
 
 export const defaultConfig=new URL('../config.yaml',import.meta.url);
 export function readConfig(path=process.env.CORTEX_CONFIG||process.env.CORTEX_LLM_CONFIG||defaultConfig){
-  const data=parse(readFileSync(path,'utf8'));
+  const data=parse(readFileSync(path,'utf8'),{merge:true});
   if(!data || typeof data!=='object' || Array.isArray(data))throw Error('Expected a Cortex configuration mapping');
   return data;
 }

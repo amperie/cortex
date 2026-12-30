@@ -2,8 +2,11 @@ import {recallDocumentIds,resolveHits} from './hindsight.mjs';
 import {documentVotes} from './document-rank.mjs';
 import {log} from './logging.mjs';
 
-const fields='p.passage::text AS passage,p.kind,p.record,p.part,p.first_char,p.char_count,p.excerpt,p.current';
-export async function searchPassages(db,{account,project,query},embedding,bank){
+export const savedOriginSql=`CASE WHEN p.kind='document' THEN (SELECT jsonb_build_object('origin','external','storage','saved',
+  'source',d.folder_source->'external'->>'source','id',d.folder_source->'external'->>'id','url',d.url)
+  FROM documents d WHERE d.account=p.account AND d.id=p.record AND d.folder_source ? 'external') END`;
+const fields='p.passage::text AS passage,p.kind,p.record,p.part,p.first_char,p.char_count,p.excerpt,p.current,'+savedOriginSql+' AS provenance';
+export async function searchPassages(db,{account,project,query,strategy="hybrid"},embedding,bank){
   const scope=[account,project],channels={},ranking=new Map(),sourceRanks=new Map();
   const add=(name,rows)=>{
     channels[name]=rows.length;sourceRanks.set(name,rows);
@@ -12,10 +15,10 @@ export async function searchPassages(db,{account,project,query},embedding,bank){
       hit.score+=1/(61+i);hit.matched.push(name);ranking.set(row.passage,hit);
     }
   };
-  add('fullText',(await db.query(`SELECT ${fields} FROM hydrated_passages p WHERE account=$1 AND project=$2 AND current
+  if(['hybrid','full_text'].includes(strategy))add('fullText',(await db.query(`SELECT ${fields} FROM hydrated_passages p WHERE account=$1 AND project=$2 AND current
     AND words @@ plainto_tsquery('simple',$3) ORDER BY ts_rank(words,plainto_tsquery('simple',$3)) DESC,passage LIMIT 40`,[...scope,query])).rows);
   channels.semantic='not configured';
-  if(embedding && (await db.query("SELECT to_regclass('passage_embeddings') IS NOT NULL AS ready")).rows[0].ready){
+  if(["hybrid","vector"].includes(strategy) && embedding && (await db.query("SELECT to_regclass('passage_embeddings') IS NOT NULL AS ready")).rows[0].ready){
     const vector=await embedding(query);
     if(vector && Array.isArray(vector.values)&&vector.values.length===384&&vector.values.every(Number.isFinite)){
       add('semantic',(await db.query(`SELECT ${fields} FROM hydrated_passages p JOIN passage_embeddings e USING(passage)
@@ -23,7 +26,7 @@ export async function searchPassages(db,{account,project,query},embedding,bank){
         [...scope,vector.model,JSON.stringify(vector.values)])).rows);
     } else channels.semantic='unavailable';
   }
-  try{
+  if(["hybrid","hindsight"].includes(strategy))try{
     const ids=await recallDocumentIds(query,bank,account,project);
     add('hindsight',await resolveHits(db,ids,account,project));
   }catch{channels.hindsight='unavailable'}

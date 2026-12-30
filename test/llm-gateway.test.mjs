@@ -38,7 +38,7 @@ test('private gateway: catalog → HTTP provider → durable PostgreSQL outcome'
         lease:randomUUID(),expiresAt:Date.now()+60000}};
     const workspace=randomUUID();
     const dispatch=createGateway({config,pool,readState:async()=>observe(state),localEndpoint:origin+'/local',attemptTimeoutMs,
-      cloudCostBounds:{openai:0.1,router:0.1,claude:0.1},
+      cloudCostBounds:Object.fromEntries(Object.keys(config.routes).map(route=>[route,0.1])),
       environment:{OPENAI_API_KEY:'fixture',ANTHROPIC_API_KEY:'fixture',OPENROUTER_API_KEY:'fixture'},
       fetchImpl:(url,options)=>fetch(url.startsWith(origin) ? url : origin+'/'+new URL(url).hostname.split('.').find(x=>x!=='api'),options)});
     const job=(task,extra={})=>({task,id:randomUUID(),workspace,prompt:'Synthetic fixture. Return {"ok":true}.',

@@ -158,7 +158,7 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
   };
   const gateway=importGateway(pool,config,allowed,project===null?{}:profile||{},control,true,30000);
   const result=await gateway({workspace:account,id:'topic:'+b.id,task:'chat_summary',sourceVersion:b.id,
-    provider:project!==null && profile?.cloudDestinations?.includes('openai') ? undefined : 'local',
+    provider:project!==null && profile?.cloudDestinations?.some(p=>['openai','anthropic'].includes(p)) ? undefined : 'local',
     prompt:brief+'\n'+JSON.stringify(representatives(topic.members)),accept:v=>!!copy(v),
     commit:async(db,v)=>{
       if(!await allowed())throw error(409,'Topic evidence changed.');

@@ -1,4 +1,4 @@
-import './config.mjs';
+import {config} from './config.mjs';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {z} from 'zod';
@@ -15,16 +15,22 @@ function register(name,op,description,inputSchema,defaults={}){
   if(process.env.CORTEX_MCP_PROFILE==='worker')return;
   server.registerTool(name,{description,inputSchema},async input=>{
     const response=await callApi(name,new URL('/api/evidence/'+op,url),{method:'POST',redirect:'error',
-      headers:{authorization:'Bearer '+CORTEX_TOKEN,'content-type':'application/json',...(op.startsWith('guidance')&&process.env.CORTEX_DATABASE&&{'x-cortex-database':process.env.CORTEX_DATABASE})},
-      body:JSON.stringify({...defaults,...input,account,project}),signal:AbortSignal.timeout(op==='guidance'?120000:15000)});
+      headers:{authorization:'Bearer '+CORTEX_TOKEN,'content-type':'application/json',...((op.startsWith('guidance')||op==='query-read')&&process.env.CORTEX_DATABASE&&{'x-cortex-database':process.env.CORTEX_DATABASE})},
+      body:JSON.stringify({...defaults,...input,account,project}),signal:AbortSignal.timeout(op==='guidance'?Math.max(120000,((config.investigation?.budgets.deadlineSeconds??120)+(config.investigation?.transportGraceSeconds??30))*1000):15000)});
     if(!response.ok) return {isError:true,content:[{type:'text',text:'Evidence request failed ('+response.status+')'}]};
     return {content:[{type:'text',text:JSON.stringify(await response.json())}]};
   });
 }
 const version=z.string().regex(/^[1-9][0-9]{0,17}$/);
-register('get_guidance','guidance','Get Pablo’s applicable instructions and cited design precedents. Describe the project for someone unfamiliar with it: its users, workflow, architecture, component responsibilities and intended changes. Explain the decision, constraints and unknowns. Supply enrolled references when useful. For research decisions, use experiment mode to request a hypothesis, decisive comparison, decision criterion and cited evidence. Include prior measurements and limits on the next experiment.',guidanceInput);
+register('get_guidance','guidance','Get Pablo’s applicable instructions and cited design precedents. Describe the project for someone unfamiliar with it: its users, workflow, architecture, component responsibilities and intended changes. Explain the decision, constraints and unknowns. Supply enrolled references when useful. Use investigate mode for multi-step evidence gathering across datasets, graph paths, topics and external sources. For a single-pass research decision use experiment mode to request a hypothesis, decisive comparison, decision criterion and cited evidence. Include prior measurements and limits on the next experiment.',guidanceInput);
+register('memory_query','guidance','Search or investigate a question across permitted datasets. Supply public_query only for approved external arXiv search.',{
+  ...guidanceInput,project_brief:z.string().max(6000).optional(),mode:z.enum(['search','investigate','auto','configured']).default('configured')
+});
+register('memory_query_read','query-read','Run one configured investigation read directly: library discovery, evidence paths, metric comparison, coverage or a public arXiv query.',{tool:z.string().min(1),args:z.record(z.unknown()),public_query:z.string().max(512).optional()});
+register('memory_save_external','save-candidate','Save a selected external candidate to the calling project on explicit user request.',{handle:z.string().uuid(),destination:z.string().min(1).max(512).optional()});
+register('get_guidance_record','guidance-record','Open a versioned structured source cited by an investigation in the permitted library.',{source_project:z.string().min(1).max(512),version});
 register('get_guidance_passage','guidance-passage','Open a current source passage returned by get_guidance in the permitted library.',{source_project:z.string().min(1).max(512),passage:version});
-register('memory_search_passages','passages','Search current project passages using full-text, pgvector and enrolled Hindsight recall. Returns ranked excerpts, matched channels, channel availability and passage IDs for memory_get_passage.',{query:z.string().trim().min(1).max(1000)});
+register('memory_search_passages','passages','Search current project passages using full-text, pgvector and enrolled Hindsight recall. Returns ranked excerpts, matched channels, channel availability and passage IDs for memory_get_passage.',{query:z.string().trim().min(1).max(1000),strategy:z.enum(['hybrid','full_text','vector','hindsight']).optional(),groupChats:z.boolean().optional()});
 register('memory_get_passage','passage','Open an exact cited passage by its passage ID. Returns the excerpt, native record and turn or page, character offsets and current-version flag.',{passage:version});
 if((process.env.CORTEX_MCP_PROFILE||'project')==='project')server.registerTool('memory_topics',{
   description:'Discover, describe or curate topics in the configured project and database. List before describing or editing. Edits require the returned revision.',

@@ -24,4 +24,6 @@ test('Z440 browser pages and same-origin API calls require no login',{skip:!proc
     assert.deepEqual(await request(path),[200,undefined],path);
   }
   assert.deepEqual(await request('/api/guidance-standards',{action:'list',account:'codex-personal',project:'demo'}),[200,undefined]);
+  assert.deepEqual(await request('/api/model-routing'),[200,undefined]);
+  assert.deepEqual(await request('/api/model-routing',{task:'guidance',local:true,remote:true,fallback:'claude-sonnet',revision:0}),[200,undefined]);
 });

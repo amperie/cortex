@@ -314,3 +314,17 @@ Copy approved MinIO original versions incrementally. Record source version IDs, 
 Before remote production access and quarterly thereafter, run a timed drill with the Z440 unavailable. Fence the old writer. Using B2, escrowed keys, and the published release, restore the chosen checkpoint on an isolated host with external reads, collectors, and notifications paused. Verify database receipts and original-file hashes. Reapply current grants, erasures, and exclusions before exposing results. Replay permitted changes by native ID and version, then rebuild missing projections. In **Sources → Coverage**, show what came from backup, what replay recovered, what is missing or unknown, and what still needs indexing.
 
 **Final release gate.** Seed a post-backup run update, an erased chat, an individually deleted troubleshooting turn in a retained chat, and an unavailable source revision. From the restored UI, run an authenticated query, open its exact passage and original, confirm both deletions remain enforced while neighboring turns still open, and inspect the reported gap. Target at most **one hour of canonical data loss** and **four hours from incident declaration to the first verified query and citation**. Record actual recovery points per source and time to full catch-up separately. After the two bug sweeps and end-to-end drill, run the performance sweep on transfer, WAL replay, verification, and restored UI latency. Use those measurements to decide whether a local NAS would materially improve recovery time while retaining B2 offsite.
+## General investigation loop acceptance
+
+Exercise the shared UI and MCP executor with number-free and project-name-free briefs. Include a direct lookup, a cross-project architecture analogy, a document-to-structured-record reference, a comparison across datasets with incompatible units, and an inaccessible or absent source. Verify both endpoints and relationship evidence, follow-up traversal, scope enforcement, and the stopping reason. Compare with single-pass retrieval using the same authorized sources. Score correct connections and false connections separately.
+
+See the [investigation loop specification](investigation-loop.md) for the implementation stages and external-source acceptance cases.
+
+## Investigation implementation stages
+
+1. Configure and implement evidence-backed graph traversal. Test direction, cycles, scope, missing evidence and limits.
+2. Wire the staged director and internal tools to the query service. Test tool selection, scope, stopping, deadlines, fallback and source handles.
+3. Add arXiv discovery and explicit save. Test transient results, duplicate saves, project isolation and network failure.
+4. Expose the shared workflow through guidance, MCP and the UI. Replay progressively richer briefs against a real model and database, inspect the returned evidence, and report scientific or relevance failures separately from transport success.
+
+At each boundary run two sweeps: first check the normal entry point and result contract, then exercise failure, access and budget boundaries. Record actual suite and live-replay results.

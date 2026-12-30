@@ -39,6 +39,8 @@ export const operations=[
   ['admin','inventory','GET','inventory','Browse importable sources, documents, chats and structured datasets.',{kind:opt,q:opt,offset:z.number().int().nonnegative().optional()}],
   ['admin','import_control','POST','import-control','Pause, enable or replay an import. Use memory_rule to select or deselect chats.',{kind:str,id:str,action:z.enum(['pause','enable','replay'])}],
   ['admin','remote_status','GET','remote-inference','Read the remote model switch.',none],
+  ['admin','model_routing','GET','model-routing','List platform task routing, fallback model choices and current revisions.',none],
+  ['admin','set_model_routing','POST','model-routing','Set platform routing for a task using a fallback choice ID and the observed revision. An empty fallback uses the configured order.',{task:str,local:z.boolean(),remote:z.boolean(),fallback:str,revision:z.number().int().nonnegative()}],
   ['admin','remote_set','POST','remote-inference','Enable or disable remote model use.',{enabled:z.boolean()}],
   ['admin','gpu_status','GET','local-inference','Inspect local inference allocation.',none],
   ['admin','gpu_set','POST','local-inference','Change local inference allocation.',{generation:z.union([str,z.number().int()]),enabled:z.boolean()}],

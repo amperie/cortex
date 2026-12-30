@@ -5,7 +5,7 @@
 <form id="preview"><label>Project brief<textarea id="brief" required placeholder="Users, workflow and component responsibilities"></textarea></label>
 <label>Decision or task<textarea id="task" required></textarea></label><label>Constraints (one per line)<textarea id="constraints"></textarea></label>
 <label>Unknowns (one per line)<textarea id="unknowns"></textarea></label><label>Source references (one locator per line)<textarea id="refs"></textarea></label>
-<button>Get guidance</button></form><section id="result" aria-live="polite"></section>
+<label>Mode<select id="mode"><option value="">Project guidance</option><option value="investigate">Investigate across sources</option></select></label><label>Optional public arXiv search terms<input id="public-query"></label><button>Get guidance</button></form><section id="result" aria-live="polite"></section>
 <details><summary>Review and edit standards</summary><button id="load">Load standards</button>
 <label>Standard<select id="choices"></select></label><form id="editor"><label>ID<input id="key" required></label><label>Wording<textarea id="wording" required></textarea></label>
 <label>Strength<select id="strength"><option>recommendation</option><option>instruction</option></select></label>
@@ -23,8 +23,70 @@ async function api(path,data){
 }
 function action(id,event,fn){el(id).addEventListener(event,async e=>{e.preventDefault();el('message').textContent='';try{await fn()}catch(err){el('message').textContent=err.message}})}
 action('preview','submit',async()=>{
-  const target=el('result');target.replaceChildren();
-  const r=await api('evidence/guidance',{project_brief:val('brief'),task:val('task'),constraints:lines('constraints'),unknowns:lines('unknowns'),references:lines('refs').map(locator=>({locator}))});
+  const target=el('result');target.replaceChildren();delete target.dataset.complete;
+  const r=await api('evidence/guidance',{mode:val('mode')||undefined,public_query:val('public-query')||undefined,project_brief:val('brief'),task:val('task'),constraints:lines('constraints'),unknowns:lines('unknowns'),references:lines('refs').map(locator=>({locator}))});
+  if(r.claims){
+    if(r.id)target.dataset.investigation=r.id;
+    const lines=r.experiment?[
+      ['Hypothesis',r.experiment.hypothesis],['Decisive comparison',r.experiment.comparison],
+      ['Decision rule',r.experiment.decision],['Limitation',r.experiment.limitation]
+    ]:r.claims.map(c=>[c.kind,c.text+' '+c.sources.join(', ')]);
+    if(r.gap&&!r.experiment)lines.push(['Coverage',r.gap]);
+    if(r.stop!=='complete')lines.push(['Stopped',r.stop]);
+    for(const [label,text] of lines){
+      if(!text)continue;
+      const p=document.createElement('p'),strong=document.createElement('strong');strong.textContent=label+' ';p.append(strong,text);target.append(p);
+    }
+    if(r.quality){
+      const details=document.createElement('details'),label=document.createElement('summary');
+      label.textContent=r.quality.passed?'Reasoning checks passed':'Reasoning checks withheld the answer';details.append(label);
+      for(const check of r.quality.checks){
+        const p=document.createElement('p');p.textContent=(check.supported?'Supported: ':'Unsupported: ')+check.basis;details.append(p);
+      }
+      target.append(details);
+    }
+    if(r.showTrace&&r.trace?.length){
+      const audit=document.createElement('details'),label=document.createElement('summary'),pre=document.createElement('pre');
+      label.textContent='Investigation trace';pre.textContent=JSON.stringify(r.trace,null,2);audit.append(label,pre);target.append(audit);
+    }
+    target.dataset.complete='true';
+    for(const e of r.evidence){
+      const details=document.createElement('details'),label=document.createElement('summary'),body=document.createElement('pre');
+      label.textContent=e.id+' · '+(e.origin==='external'?'External · arXiv':e.project)+' · '+e.tool;
+      body.textContent=JSON.stringify(e.data,null,2);details.append(label,body);target.append(details);
+      for(const hit of e.data?.hits??[])if(hit.provenance?.storage==='saved'){
+        const link=document.createElement('a');link.textContent='Saved in Cortex · arXiv '+hit.provenance.id;link.href=hit.provenance.url;details.append(link);
+      }
+      if(Array.isArray(e.data?.paths)){
+        details.open=true;body.remove();
+        if(!e.data.paths.length){const p=document.createElement('p');p.textContent='No evidenced path found in this search.';details.append(p)}
+        for(const path of e.data.paths){
+          const list=document.createElement('ol');details.append(list);
+          for(const edge of path){
+            const li=document.createElement('li');li.textContent=edge.subject+' — '+edge.predicate+' → '+edge.object;list.append(li);
+            for(const source of edge.evidence){
+              const cite=document.createElement('blockquote');cite.textContent=source.quote+' ('+source.project+' · '+source.dataset+')';li.append(cite);
+              if(source.passage){
+                const open=document.createElement('button');open.type='button';open.textContent='Open passage '+source.passage;li.append(open);
+                open.onclick=async()=>{try{cite.textContent=(await api('evidence/guidance-passage',{source_project:source.project,passage:source.passage})).excerpt}catch(err){el('message').textContent=err.message}};
+              }else if(source.version){
+                const open=document.createElement('button');open.type='button';open.textContent='Open source version '+source.version;li.append(open);
+                open.onclick=async()=>{try{const row=await api('evidence/guidance-record',{source_project:source.project,version:source.version});cite.textContent=JSON.stringify(row.record,null,2)}catch(err){el('message').textContent=err.message}};
+              }
+            }
+          }
+        }
+      }
+      if(e.origin==='external')for(const paper of [].concat(e.data)){
+        const open=document.createElement('a');open.textContent=paper.title;open.href=paper.url;
+        const destination=document.createElement('input');destination.value=val('project');destination.setAttribute('aria-label','Save to project');
+        const save=document.createElement('button');save.type='button';save.textContent='Save to Cortex';
+        save.onclick=async()=>{try{await api('evidence/save-candidate',{handle:paper.handle,destination:destination.value});save.textContent='Saved';save.disabled=true}catch(err){el('message').textContent=err.message}};
+        details.append(open,destination,save);
+      }
+    }
+    return;
+  }
   if(r.experiment){
     const x=r.experiment,heading=document.createElement('h2');heading.textContent=x.status==='proposed'?'Proposed experiment':'Evidence gap';target.append(heading);
     for(const [label,text] of [['Hypothesis',x.hypothesis],['Comparison',x.comparison],['Decision criterion',x.decision],['Limitation',x.limitation],...x.evidence.map(e=>['Passage '+e.id,e.quote])]){

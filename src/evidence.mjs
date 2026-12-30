@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {log} from './logging.mjs';
-import {searchPassages,embedQuery} from './passage-search.mjs';
+import {searchPassages,embedQuery,savedOriginSql} from './passage-search.mjs';
 import {checkReplication} from './scientific-checks.mjs';
 
 const bad=(message,code=400)=>{throw Object.assign(Error(message),{code});};
@@ -86,7 +86,8 @@ export async function evidenceRequest(pool,op,b,bank){
     }
     if(op==='passage'){
       if(!identity(b.passage))bad('Invalid passage');
-      const {rows:[r]}=await db.query('SELECT passage::text,kind,record,part,first_char,char_count,excerpt,current FROM hydrated_passages WHERE account=$1 AND project=$2 AND passage=$3',[...scope,b.passage]);
+      const {rows:[r]}=await db.query(`SELECT passage::text,kind,record,part,first_char,char_count,excerpt,current,${savedOriginSql} AS provenance
+        FROM hydrated_passages p WHERE account=$1 AND project=$2 AND passage=$3`,[...scope,b.passage]);
       if(!r)bad('Passage unavailable',404);
       return r;
     }

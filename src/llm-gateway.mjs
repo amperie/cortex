@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {log} from './logging.mjs';
 import {preview, validate, ingestWindow} from './llm-config.mjs';
 import {withJob} from './llm-ledger.mjs';
+import {taskRoutes} from './task-routing.mjs';
 import {setTimeout as wait} from 'node:timers/promises';
 
 const cloud = {
@@ -38,7 +39,9 @@ export function createGateway({pool, config, environment=process.env, localEndpo
       if (!routes.length || new Set(routes).size!==routes.length || routes.some(r=>!profile.routes.includes(r))
           || routes.some((r,i)=>i>0 && config.routes[r].provider==='local')) throw Error('Invalid task override');
       let attempts=0, reason='no eligible route', localUnavailable=false;
-      const queue=routes.filter(name=>!provider||config.routes[name].provider===provider);let repair=false;
+      const selected=taskRoutes(config,task,override?.settings,override?.routes);
+      if(!selected.length)return ledger.defer('task routing disabled or restricted');
+      const queue=selected.filter(name=>!provider||config.routes[name].provider===provider);let repair=false;
       if(!queue.length)return ledger.defer('requested provider unavailable');
       for (const [index,name] of queue.entries()) {
         if (attempts>=profile.maxAttempts+Number(repair) || Date.now()>=deadline) break;
@@ -47,7 +50,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
         const lease=state.allocation?.lease;
         if (state.authorized!==true) return ledger.defer('source unavailable');
         const candidate=preview(config,task,{...state,remainingUsd:state.workspaceDailyUsd,
-          credentials:Object.values(config.routes).map(r=>r.credential).filter(k=>k && environment[k])}).find(r=>r.name===name);
+          credentials:Object.values(config.routes).map(r=>r.credential).filter(k=>k && environment[k])},selected).find(r=>r.name===name);
         if (!candidate.eligible) {
           reason=candidate.reason;
           if(local && reason==='local unavailable')localUnavailable=true;
@@ -62,7 +65,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
           if(classifier && local)return ledger.defer('local inference busy');
           reason='provider cooling down'; continue;
         }
-        const cost=local ? 0 : cloudCostBounds[name];
+        const cost=local ? 0 : override?.settings?.fallback===name ? route.adminReservationUsd : cloudCostBounds[name];
         if (!local && !(Number.isFinite(cost) && cost>0)) { reason='missing cost bound'; continue; }
         if (!await ledger.start(name,route.model,revision+':'+(override?.revision??0),cost,state.workspaceDailyUsd)) {
           reason='budget unavailable'; continue;
@@ -75,7 +78,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
         }
         const latest=await readState(job);
         const stillAllowed=latest.authorized===true && preview(config,task,{...latest,
-          remainingUsd:latest.workspaceDailyUsd,credentials:[route.credential]}).find(r=>r.name===name).eligible;
+          remainingUsd:latest.workspaceDailyUsd,credentials:[route.credential]},selected).find(r=>r.name===name).eligible;
         let value, usage;
         try {
           if (!stillAllowed || (!local && !await ledger.remoteEnabled()) || (local && (!lease || lease!==latest.allocation.lease))) throw Error('admission changed');
@@ -85,6 +88,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
           const anthropic=route.provider==='anthropic';
           const headers={'content-type':'application/json'};
           const body={model:route.model,messages:[{role:'user',content:repair&&local?'The previous response failed schema validation. Follow the requested JSON format exactly.\n'+prompt:prompt}],max_tokens:profile.maxOutputTokens,stream:false};
+          if(local&&route.reasoningEffort)body.reasoning_effort=route.reasoningEffort;
           if(route.provider==='openai'&&route.model==='chat-latest'){
             body.max_completion_tokens=body.max_tokens;delete body.max_tokens;
           }
