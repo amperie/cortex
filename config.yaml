@@ -201,6 +201,8 @@ investigation:
   cloudCostBoundsUsd: {openai: 0.05, guidance-openai: 0.05, claude: 0.05, router: 0.05}
   trace: {showInUI: true, returnHandleOverMCP: true, externalCandidateTtlHours: 24}
   registry:
+    timeline: {enabled: true, adapter: timeline, order: oldest}
+    recent_events: {enabled: true, adapter: timeline, order: newest}
     search_passages: {enabled: true, adapter: passages, strategies: [hybrid, full_text, vector, hindsight]}
     discover_sources: {enabled: true, adapter: account_search}
     search_records: {enabled: true, adapter: search}

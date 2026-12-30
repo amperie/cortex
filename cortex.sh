@@ -44,6 +44,9 @@ tag=$(git -C "$here" rev-parse HEAD)
   fail "Push this revision to origin and fetch it in the install checkout first."
 release="$base/releases/$tag"
 mkdir -p "$base/releases" "$base/rollback"
+for folder in replay-control drive-sources chat-originals; do
+  sudo install -d -m 0755 -o "$service_user" -g "$(id -gn)" "$base/$folder"
+done
 exec 9>"$base/.install.lock"
 flock -n 9 || fail "Another install is running."
 all=("${triggers[@]}" "${jobs[@]/%/.service}" "${core[@]}")

@@ -1,3 +1,4 @@
+import {clockFields,inWindow,visibleAt} from './time-window.mjs';
 import {recallDocumentIds,resolveHits} from '../hindsight.mjs';
 import {documentVotes} from '../web/document-rank.mjs';
 import {log} from '../logging.mjs';
@@ -5,7 +6,7 @@ import {log} from '../logging.mjs';
 export const savedOriginSql=`CASE WHEN p.kind='document' THEN (SELECT jsonb_build_object('origin','external','storage','saved',
   'source',d.folder_source->'external'->>'source','id',d.folder_source->'external'->>'id','url',d.url)
   FROM documents d WHERE d.account=p.account AND d.id=p.record AND d.folder_source ? 'external') END`;
-const fields='p.project,p.passage::text AS passage,p.kind,p.record,p.part,p.first_char,p.char_count,p.excerpt,p.current,'+savedOriginSql+' AS provenance';
+const fields=clockFields+',p.project,p.passage::text AS passage,p.kind,p.record,p.part,p.first_char,p.char_count,p.excerpt,p.current,'+savedOriginSql+' AS provenance';
 export async function searchPassages(db,{account,project,query,strategy="hybrid"},embedding,bank,projects){
   const scope=[account,projects??[project]],channels={},ranking=new Map(),sourceRanks=new Map();
   const add=(name,rows)=>{
@@ -21,14 +22,14 @@ export async function searchPassages(db,{account,project,query,strategy="hybrid"
   const enoughTerms=overlap?`AND (SELECT count(*) FROM unnest($4::text[]) term WHERE words @@ plainto_tsquery('simple',term)) >= $5`:'';
   const lexicalArgs=[...scope,projects?tokens.join(' | '):query];
   if(overlap)lexicalArgs.push(tokens,Math.min(3,Math.ceil(tokens.length/2)));
-  if(['hybrid','full_text'].includes(strategy))add('fullText',(await db.query(`SELECT ${fields} FROM hydrated_passages p WHERE account=$1 AND project=ANY($2::text[]) AND current
-    AND words @@ ${terms} ${enoughTerms} ORDER BY ts_rank(words,${terms}) DESC,passage LIMIT 40`,lexicalArgs)).rows);
+  if(['hybrid','full_text'].includes(strategy))add('fullText',(await db.query(`SELECT ${fields} FROM dated_passages p WHERE account=$1 AND project=ANY($2::text[]) AND ${visibleAt('p')}
+    AND ${inWindow('p')} AND words @@ ${terms} ${enoughTerms} ORDER BY ts_rank(words,${terms}) DESC,passage LIMIT 40`,lexicalArgs)).rows);
   channels.semantic='not configured';
   if(["hybrid","vector"].includes(strategy) && embedding && (await db.query("SELECT to_regclass('passage_embeddings') IS NOT NULL AS ready")).rows[0].ready){
     const vector=await embedding(query);
     if(vector && Array.isArray(vector.values)&&vector.values.length===384&&vector.values.every(Number.isFinite)){
-      add('semantic',(await db.query(`SELECT ${fields} FROM hydrated_passages p JOIN passage_embeddings e USING(passage)
-        WHERE p.account=$1 AND p.project=ANY($2::text[]) AND p.current AND e.model=$3 ORDER BY e.embedding <=> $4::vector,p.passage LIMIT 40`,
+      add('semantic',(await db.query(`SELECT ${fields} FROM dated_passages p JOIN passage_embeddings e USING(passage)
+        WHERE p.account=$1 AND p.project=ANY($2::text[]) AND ${visibleAt('p')} AND ${inWindow('p')} AND e.model=$3 ORDER BY e.embedding <=> $4::vector,p.passage LIMIT 40`,
         [...scope,vector.model,JSON.stringify(vector.values)])).rows);
     } else channels.semantic='unavailable';
   }

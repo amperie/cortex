@@ -18,3 +18,15 @@ test('manual ingest validates source scope and destination, and serializes submi
   assert.equal(JSON.parse(await readFile(join(dir,'manual-request'))).sources[0].filter,'science');
   assert.equal((await manualState(dir)).pending,true);
 });
+
+test('freezes chat IDs at submission and rejects unavailable selections',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'cortex-chat-picker-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  await writeFile(join(dir,'manual-sources.json'),JSON.stringify([{id:'export',chats:[{id:'a'},{id:'b'}]}]));
+  const submit=chatIds=>queueManual(dir,{destination:'live',verifyOnly:true,sources:[{id:'export',chatIds}]});
+  for(const ids of [[],['missing'],['a','a']])await assert.rejects(submit(ids),{code:400});
+  await submit(['b']);
+  const job=JSON.parse(await readFile(join(dir,'manual-request')));
+  assert.equal(job.verifyOnly,true);
+  assert.deepEqual(job.sources[0].chatIds,['b']);
+});

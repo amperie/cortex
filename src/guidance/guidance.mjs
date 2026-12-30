@@ -1,3 +1,4 @@
+import {timeInput} from '../search/time-window.mjs';
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
 
@@ -5,6 +6,7 @@ const sources=JSON.parse(readFileSync(new URL('./guidance-sources.json',import.m
 const phrase=z.string().trim().min(1).max(500);
 const citation=phrase.refine(s=>!s.startsWith('passage:')||/^passage:[1-9]\d{0,17}$/.test(s),'Invalid passage reference');
 export const guidanceInput={
+  ...timeInput,
   project_filter:z.string().trim().min(1).max(512).optional().describe("Limit retrieval to this project; omit to search all your work."),
   mode:z.enum(['standards','experiment','investigate']).optional().describe('Use investigate for a general multi-step query, experiment for a single-pass study proposal, or standards for project guidance.'),
   resume:z.string().uuid().optional().describe('Reopen evidence from a previous investigation in the same scope.'),

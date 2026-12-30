@@ -6,6 +6,6 @@ await client.connect();
 try{
   await client.query('BEGIN');
   await syncMarkdown(root,[{folder,id}],(action,body)=>markdownRequest(client,device,{...body,account},action.slice(9),id));
-  await client.query('COMMIT');
+  await client.query(process.argv.includes('--check',7)?'ROLLBACK':'COMMIT');
 }catch(error){await client.query('ROLLBACK');throw error}
 finally{await client.end()}

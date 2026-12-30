@@ -1,0 +1,125 @@
+{
+  "runs": [
+    {
+      "triple": [
+        0.18,
+        0.28,
+        0.38
+      ],
+      "ms": 190823.09999990463,
+      "status": "4 broad · 11 middle · 34 narrow · 84 of 385 items outside topics."
+    }
+  ],
+  "branches": [
+    {
+      "path": [
+        "MLflow Integration and Testing · NURESA + neuralsignal · 6 items"
+      ],
+      "sources": [
+        {
+          "title": "Create a minimal MLflow test script and execute it against a GCP MLflow instance.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "Then I’ll add the smallest script that creates/logs a run, including an empty artifact, and try to execute it against the configured GCP MLflow instance."
+        },
+        {
+          "title": "Handle MLflow configuration and Databricks integration for smoke testing.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "yaml`, override the experiment to `test`, log a tiny metric/param, create an empty local file under `runs/`, and upload it as an artifact."
+        },
+        {
+          "title": "Install MLflow in a separate virtual environment and run a smoke test.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "I’ll install just `mlflow` into the existing `."
+        },
+        {
+          "title": "Split multi-RunPod use into staged configs for MLflow experiments",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "That is valid but not a good multi-RunPod use of money/time, so I’m going to split this into staged configs: source/control first, then overlay/composition once the source M+C packets exist in MLflow."
+        },
+        {
+          "title": "Plan to run stage 1 to create M+C packets and baselines, then run full composition config in MLflow",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out."
+        },
+        {
+          "title": "Run targeted tests for CLI output and MLflow behavior",
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "excerpt": "I’m inspecting the exact diff and then I’ll run the focused CLI tests that cover `ns train` JSON output and MLflow failure behavior."
+        }
+      ]
+    },
+    {
+      "path": [
+        "Update Config Reader and Add Progress · NURESA + neuralsignal · 3 items"
+      ],
+      "sources": [
+        {
+          "title": "Update the config reader to include config path metadata and ensure the display line is stable before the first event.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "The config reader currently records `config_dir` but not the actual config file path, so I’m adding a `config_path` field at load time and displaying it in the progress `Run` pane."
+        },
+        {
+          "title": "Progress rendering and CLI run setup",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "I’m adding the progress-rendering assertion next, including the constructor path so direct programmatic runs are covered too."
+        },
+        {
+          "title": "Add explicit progress callbacks and checkpoints",
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "excerpt": "I’m going to add an explicit progress callback into `train_s1` and have the CLI print clear checkpoints like reading shards, preparing data, fitting the model, saving outputs, and MLflow reporting."
+        }
+      ]
+    },
+    {
+      "path": [
+        "Codebase Analysis · Franki + neuralsignal · 2 items"
+      ],
+      "sources": [
+        {
+          "title": "Inspect project structure, docs, and core modules",
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "excerpt": "what do you think of this project?"
+        },
+        {
+          "title": "Analyze codebase structure, quality, maintainability, and extensibility",
+          "project": "E:\\Programming\\Franki",
+          "excerpt": "analyze this codebase and explain it to me, show me the structure of it, and tell me how it scores in terms of quality, maintainability and extensibility"
+        }
+      ]
+    },
+    {
+      "path": [
+        "Preserve Project Boundaries · FrankiRepos + neuralsignal · 2 items"
+      ],
+      "sources": [
+        {
+          "title": "Use Atlassian knowledge-search workflow to rebuild the plan with project boundaries preserved.",
+          "project": "E:\\Programming\\FrankiRepos",
+          "excerpt": "Since this is an Atlassian link, I’m going to use the Atlassian knowledge-search workflow and then rebuild the plan with the project boundaries preserved."
+        },
+        {
+          "title": "Preserve MALT artifacts and handle ambiguous data",
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "excerpt": "I’ll preserve the MALT artifacts and stop if the source data leaves labels or task boundaries ambiguous."
+        }
+      ]
+    },
+    {
+      "path": [
+        "Agent Marketplace Setup · agent_swarm + neuralsignal · 2 items"
+      ],
+      "sources": [
+        {
+          "title": "Proposing setup for an agent marketplace",
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "excerpt": "How would you setup this agent marketplace"
+        },
+        {
+          "title": "Check solicitation's exact wording and reusable market components",
+          "project": "E:\\Programming\\agent_swarm",
+          "excerpt": "I’m checking the solicitation’s exact wording and which existing market components we can reuse."
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import {acceptanceSnapshot} from '../acceptance.mjs';
-import {defaultThreshold,documentItems,groupItems,hash,unit} from './topic-clusters.mjs';
+import {defaultThreshold,documentItems,groupItems,hash,hierarchy,unit} from './topic-clusters.mjs';
 import {applyEdits,curate,readEdits} from './topic-edits.mjs';
 import {embedQuery} from './passage-search.mjs';
 import {importGateway} from '../ingestion/selective-import.mjs';
@@ -83,10 +83,13 @@ function stamp(m){return hash([m.id,m.source,m.label,m.evidence])}
 export function topicKey(scope,config,members){
   return hash([brief,scope,config?.tasks?.chat_summary,config?.routes,members.map(stamp)]);
 }
-export async function topicRequest(pool,control,b,{policy,config,profile,bank,started,embed=embedQuery}){
+export async function topicRequest(pool,control,b,{policy,config,profile,bank,started,embed=embedQuery,progress}){
   const {account,action='list'}=b,project=b.allProjects===true?null:b.project;
   const valid=v=>typeof v==='string'&&v.length&&v.length<=512;
-  if(!valid(account)||(!b.allProjects&&!valid(project))||(b.allProjects!==undefined&&typeof b.allProjects!=='boolean')||!['list','saved','describe','curate','settings','set_threshold'].includes(action))throw error(400,'Select a project or all sources.');
+  if(!valid(account)||(!b.allProjects&&!valid(project))||(b.allProjects!==undefined&&typeof b.allProjects!=='boolean')||!['list','hierarchy','saved','describe','curate','settings','set_threshold'].includes(action))throw error(400,'Select a project or all sources.');
+  if(action==='hierarchy'&&!['broad','middle','narrow'].every(k=>{
+    const n=b.thresholds?.[k];return Number.isFinite(n)&&n>=0&&n<=1&&Math.round(n*100)/100===n;
+  }))throw error(400,'Choose three similarities from 0.00 to 1.00.');
   const location=[bank||'live',started||'',account,project],editScope=hash(location);
   if(action==='set_threshold'){
     const n=b.threshold,percent=Math.round(n*100);
@@ -96,7 +99,7 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
     return {threshold:n};
   }
   const setting=(await control.query('SELECT similarity_percent FROM topic_settings WHERE scope_key=$1',[editScope])).rows[0];
-  const threshold=setting?setting.similarity_percent/100:defaultThreshold;
+  const threshold=action==='hierarchy'?b.thresholds.narrow:setting?setting.similarity_percent/100:defaultThreshold;
   if(action==='settings')return {threshold};
   const restoring=action==='saved'||action==='describe';
   const prior=restoring?(await control.query('SELECT * FROM topic_discoveries WHERE scope_key=$1',[editScope])).rows[0]:null;
@@ -135,6 +138,42 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
     .map(c=>({...c,id:topicKey(scope,config,c.members)}));
   const saved=await control.query('SELECT topic_key,name,summary FROM topic_descriptions WHERE topic_key=ANY($1::text[])',[clusters.map(c=>c.id)]);
   const descriptions=new Map(saved.rows.map(({topic_key,name,summary})=>[topic_key,{name,summary}]));
+  const naming={pool,control,account,project,policy,model,profile,config};
+  if(action==='hierarchy'){
+    const levels=hierarchy(clusters.map(c=>({...c,name:descriptions.get(c.id)?.name})),b.thresholds);
+    const groups=new Map(clusters.map(c=>[c.id,c])),names=new Map();
+    const members=Object.fromEntries(clusters.map(c=>[c.id,c.members.map(({id,label,project,sourceLabel,evidence})=>({id,label,project,sourceLabel,evidence}))]));
+    const coverage=new Map();
+    for(const level of ['narrow','middle','broad'])for(const n of levels[level]){
+      const projects=n.children?n.children.flatMap(id=>coverage.get(id)):members[n.id].map(m=>m.project);
+      n.projects=[...new Set(projects.filter(p=>p&&p!=='Unassigned'))].sort();
+      coverage.set(n.id,n.projects);
+    }
+    const tree={model,thresholds:b.thresholds,levels,items:items.length,unclustered:items.length-levels.narrow.reduce((n,c)=>n+c.count,0),members};
+    progress?.({tree});
+    let namingError;
+    for(const level of ['narrow','middle','broad'])for(const node of levels[level]){
+      const children=node.children?.map(id=>groups.get(id));
+      const group=children?{id:node.id,members:children.flatMap(c=>c.members)}:groups.get(node.id);
+      groups.set(node.id,group);
+      const instruction=children?brief+' Name the shared subject across these subtopics. Use a descriptive umbrella phrase supported by the excerpts.':brief;
+      const samples=children?children.slice().sort((a,b)=>b.members.length-a.members.length).slice(0,8).map(c=>({
+        subtopic:names.get(c.id)?.name,evidence:representatives(c.members).slice(0,2)
+      })):representatives(group.members);
+      const key=children?hash([node.id,instruction,samples]):node.id;
+      let description=node.children?.length===1?names.get(node.children[0]):descriptions.get(key);
+      if(!description&&children)description=(await control.query('SELECT name,summary FROM topic_descriptions WHERE topic_key=$1',[key])).rows[0];
+      if(!description&&!namingError){
+        try{description=await nameTopic(naming,{...group,id:key},instruction,samples)}
+        catch(e){if(e.code!==503)throw e;namingError=e.message}
+      }
+      if(group.custom)description={...description,name:group.custom};
+      if(description){names.set(node.id,description);node.label=description.name;node.summary=description.summary}
+      else node.label='Unnamed '+level+' topic';
+      progress?.({level,id:node.id,label:node.label,summary:node.summary});
+    }
+    return {...tree,namingError};
+  }
   if(action==='list'||action==='saved'){
     if(!restoring)await control.query(`INSERT INTO topic_discoveries VALUES($1,$2,$3,$4,$5,$6)
       ON CONFLICT(scope_key) DO UPDATE SET model=excluded.model,revision=excluded.revision,item_count=excluded.item_count,clusters=excluded.clusters`,
@@ -151,21 +190,25 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
     return curate(control,editScope,edits.version,{...b,revision:edits.version},topic,clusters);
   }
   if(descriptions.has(b.id))return {...descriptions.get(b.id),...(topic.custom&&{name:topic.custom})};
+  return nameTopic(naming,topic);
+}
+
+async function nameTopic({pool,control,account,project,policy,model,profile,config},topic,instruction=brief,samples=representatives(topic.members)){
   if(!config)throw error(503,'Configure the LLM gateway to name topics.');
   const allowed=async()=>{
     const current=new Set((await evidence(pool,account,project,policy,model,topic.members.map(m=>m.id))).map(stamp));
     return topic.members.every(m=>current.has(m.stamp));
   };
   const gateway=importGateway(pool,config,allowed,project===null?{}:profile||{},control,true,30000);
-  const result=await gateway({workspace:account,id:'topic:'+b.id,task:'chat_summary',sourceVersion:b.id,
+  const result=await gateway({workspace:account,id:'topic:'+topic.id,task:'chat_summary',sourceVersion:topic.id,
     provider:project!==null && profile?.cloudDestinations?.some(p=>['openai','anthropic'].includes(p)) ? undefined : 'local',
-    prompt:brief+'\n'+JSON.stringify(representatives(topic.members)),accept:v=>!!copy(v),
+    prompt:instruction+'\n'+JSON.stringify(samples),accept:v=>!!copy(v),
     commit:async(db,v)=>{
       if(!await allowed())throw error(409,'Topic evidence changed.');
       const {name,summary}=copy(v);
-      await db.query('INSERT INTO topic_descriptions VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[b.id,name,summary]);
+      await db.query('INSERT INTO topic_descriptions VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[topic.id,name,summary]);
     }});
-  const row=(await control.query('SELECT name,summary FROM topic_descriptions WHERE topic_key=$1',[b.id])).rows[0];
+  const row=(await control.query('SELECT name,summary FROM topic_descriptions WHERE topic_key=$1',[topic.id])).rows[0];
   if(!row){
     const reason=result.reason==='local unavailable'
       ? 'Local model: '+((await gpuStatus(control,config)).status||'not enabled')

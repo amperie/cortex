@@ -25,8 +25,8 @@ async function readNote(file){
     if(bytes.length>limit||body.includes('\0'))throw Error('Invalid Markdown text');
     const header=/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(body);
     const explicit=header && /^cortex_id:[ \t]*([A-Za-z0-9_-]{1,128})[ \t]*\r?$/m.exec(header[1]);
-    if(explicit)return {body,key:'note:'+explicit[1]};
-    return {body,key:stat.ino?`${stat.dev}/${stat.ino}/${stat.birthtimeNs}`:null};
+    const created=stat.birthtimeMs>0n?stat.birthtime.toISOString():null;
+    return {body,created,key:explicit?'note:'+explicit[1]:stat.ino?`${stat.dev}/${stat.ino}/${stat.birthtimeNs}`:null};
   }finally{await handle.close()}
 }
 
@@ -40,10 +40,10 @@ export async function syncMarkdown(inbox,folders,call){
       const path=prefix?prefix+'/'+e.name:e.name;
       if(e.isDirectory()){await visit(root,folderId,path);continue}
       if(!e.isFile()||!extension.test(e.name))continue;
-      const file=join(root,path),{body,key}=await readNote(file);
-      if(e.name.toLowerCase()==='metadata.md'){metadata.push({folderId,path,body});continue}
+      const file=join(root,path),{body,key,created}=await readNote(file);
+      if(e.name.toLowerCase()==='metadata.md'){metadata.push({folderId,path,body,...(created&&{created})});continue}
       const hash=digest(body);
-      files.push({folderId,path,key,hash});paths.set(hash,file);
+      files.push({folderId,path,key,hash,created});paths.set(hash,file);
     }
   }
   for(const f of folders)await visit(await inboxPath(inbox,f.folder),f.id);
@@ -96,7 +96,7 @@ function folderDescriptions(entries,folders){
       if(!value||value.length>512||fields[field])reject('Invalid or repeated '+field+' in '+path);
       fields[field]=value;
     }
-    descriptions.set(key,{path,body,...fields});
+    descriptions.set(key,{path,body,...fields,...(entry.created&&{created:entry.created})});
   }
   return descriptions;
 }
@@ -128,19 +128,20 @@ export async function markdownRequest(db,device,b,action,onlyFolder=null){
     await db.query('INSERT INTO markdown_staging VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[...scope,b.hash,b.body]);
     return {};
   }
-  const folders=new Map((await db.query("SELECT id::text,folder,origin FROM watched_folders WHERE account=$1 AND device=$2 AND enabled AND kind='markdown' AND ($3::bigint IS NULL OR id=$3)",[...scope,onlyFolder])).rows.map(f=>[f.id,f]));
+  const folders=new Map((await db.query("SELECT id::text,folder,origin,last_markdown_scan FROM watched_folders WHERE account=$1 AND device=$2 AND enabled AND kind='markdown' AND ($3::bigint IS NULL OR id=$3)",[...scope,onlyFolder])).rows.map(f=>[f.id,f]));
   if(!Array.isArray(b.files))reject('Invalid manifest');
   const descriptions=folderDescriptions(b.metadata??[],folders);
   const seen=new Set(),explicit=new Set();
   for(const f of b.files){
     if(!f||!folders.has(f.folderId)||!validFolder(f.path)||!extension.test(f.path)||!(/^[a-f0-9]{64}$/.test(f.hash))||(f.key!==null&&(typeof f.key!=='string'||f.key.length>128)))reject('Invalid Markdown entry');
+    if(f.created!=null&&(typeof f.created!=='string'||!/^\d{4}-\d\d-\d\dT.*Z$/.test(f.created)||!Number.isFinite(Date.parse(f.created))))reject('Invalid file creation time');
     if(f.key?.startsWith('note:')){
       if(explicit.has(f.key))reject('Duplicate cortex_id in Markdown folders',409);
       explicit.add(f.key);
     }
     const loc=JSON.stringify([f.folderId,f.path]);if(seen.has(loc))reject('Repeated Markdown path');seen.add(loc);
   }
-  const rows=(await db.query("SELECT id,folder_source FROM documents WHERE account=$1 AND folder_source->>'device'=$2 AND folder_source->>'folderId'=ANY($3::text[])",[...scope,[...folders.keys()]])).rows;
+  const rows=(await db.query("SELECT id,folder_source,(SELECT min(observed) FROM passage_sections s WHERE s.account=documents.account AND s.kind='document' AND s.record=documents.id) AS first_seen FROM documents WHERE account=$1 AND folder_source->>'device'=$2 AND folder_source->>'folderId'=ANY($3::text[])",[...scope,[...folders.keys()]])).rows;
   const {matches,remaining}=matchNotes(b.files,rows);
   const changed=[...new Set(b.files.filter(f=>matches.get(f)?.folder_source.hash!==f.hash).map(f=>f.hash))];
   const staged=(await db.query('SELECT hash FROM markdown_staging WHERE account=$1 AND device=$2 AND hash=ANY($3::text[])',[...scope,changed])).rows;
@@ -150,7 +151,15 @@ export async function markdownRequest(db,device,b,action,onlyFolder=null){
     const old=matches.get(f),id=old?.id??randomUUID(),folder=folders.get(f.folderId);
     const title=f.path.split('/').at(-1);
     const filing=filingFor(f.path,f.folderId,descriptions);
-    const source={device,folderId:f.folderId,folder:folder.folder,origin:folder.origin,path:f.path,...filing,key:f.key,hash:f.hash,present:true};
+    const previous=old?.folder_source;
+    const sameFolder=previous?.folderId===f.folderId&&previous.present;
+    const created=Date.parse(f.created);
+    const plausible=created>0&&created<=Date.now()&&(!folder.last_markdown_scan||created>=folder.last_markdown_scan.getTime());
+    const preserved=sameFolder&&previous.folderTime;
+    const legacy=sameFolder?old.first_seen:null;
+    const folderTime=preserved||legacy?.toISOString()||(plausible?f.created:new Date().toISOString());
+    const timeBasis=preserved?previous.timeBasis:legacy||!plausible?'first_seen':'folder_creation';
+    const source={folderTime,timeBasis,device,folderId:f.folderId,folder:folder.folder,origin:folder.origin,path:f.path,...filing,key:f.key,hash:f.hash,present:true};
     if(old && isDeepStrictEqual(old.folder_source,source))continue;
     if(old?.folder_source.hash!==f.hash){
       const {rows:[{body}]}=await db.query('SELECT body FROM markdown_staging WHERE account=$1 AND device=$2 AND hash=$3',[...scope,f.hash]);
@@ -161,5 +170,6 @@ export async function markdownRequest(db,device,b,action,onlyFolder=null){
   const missing=[...remaining].filter(r=>r.folder_source.present).map(r=>r.id);
   if(missing.length)await db.query(`UPDATE documents SET folder_source=folder_source||'{"present":false}'::jsonb,updated=now() WHERE account=$1 AND id=ANY($2::text[])`,[b.account,missing]);
   await db.query('DELETE FROM markdown_staging WHERE account=$1 AND device=$2',scope);
+  await db.query('UPDATE watched_folders SET last_markdown_scan=now() WHERE account=$1 AND device=$2 AND id=ANY($3::bigint[])',[...scope,[...folders.keys()]]);
   return {saved:b.files.length};
 }

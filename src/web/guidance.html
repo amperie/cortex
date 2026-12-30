@@ -5,6 +5,7 @@
 <form id="preview"><label>Project brief<textarea id="brief" required placeholder="Users, workflow and component responsibilities"></textarea></label>
 <label>Decision or task<textarea id="task" required></textarea></label><label>Constraints (one per line)<textarea id="constraints"></textarea></label>
 <label>Unknowns (one per line)<textarea id="unknowns"></textarea></label><label>Source references (one locator per line)<textarea id="refs"></textarea></label>
+<details><summary>Evidence dates</summary><label>Event from (inclusive)<input id="eventFrom" placeholder="2025-03-01T00:00:00Z"></label><label>Event before (exclusive)<input id="eventBefore" placeholder="2025-04-01T00:00:00Z"></label><label>Known to Cortex by<input id="knownBy" placeholder="2025-04-15T23:59:59Z"></label></details>
 <label>Mode<select id="mode"><option value="">Project guidance</option><option value="connections">Find connections</option><option value="investigate">Investigate across sources</option></select></label><label>Optional public arXiv search terms<input id="public-query"></label><label id="anchor-fields" hidden>Start from a source (optional)<input id="anchor-project" placeholder="Source project"><select id="anchor-type"><option value="passage">Passage</option><option value="version">Record version</option></select><input id="anchor-passage" placeholder="Source ID"></label><button id="submit-task">Get guidance</button></form><section id="result" aria-live="polite"></section>
 <button id="saved-connections" type="button">Saved connections</button><details><summary>Review and edit standards</summary><button id="load">Load standards</button>
 <label>Standard<select id="choices"></select></label><form id="editor"><label>ID<input id="key" required></label><label>Wording<textarea id="wording" required></textarea></label>
@@ -15,6 +16,8 @@
 <p id="message" role="status"></p></main>
 <script type="module">
 const el=id=>document.getElementById(id),val=id=>el(id).value.trim(),lines=id=>val(id).split(/\n+/).map(s=>s.trim()).filter(Boolean);
+const dates=()=>Object.fromEntries(['eventFrom','eventBefore','knownBy'].filter(k=>val(k)).map(k=>[k,val(k)]));
+const dated=p=>p.event_time?' · '+p.event_time.slice(0,({year:4,month:7,day:10})[p.time_precision]||19)+' '+p.time_basis.replaceAll('_',' '):'';
 let records=[],revision=0,loadedAccount='';
 async function api(path,data){
   const headers={'content-type':'application/json'};
@@ -25,7 +28,7 @@ function action(id,event,fn){el(id).addEventListener(event,async e=>{e.preventDe
 el('mode').onchange=()=>{const on=val('mode')==='connections';el('anchor-fields').hidden=!on;el('brief').required=!on;el('submit-task').textContent=on?'Find connections':'Get guidance'};
 function showConnection(target,item,saved){
   const card=document.createElement('article'),ref=item.citation;
-  for(const [label,value] of [['Source observation',item.observation],['Transferable idea',item.transfer],['Limit',item.limit],['Next action',item.action],['Citation',ref.project+' · '+(ref.title||ref.record)+' · '+(ref.version||ref.passage)],['Evidence',ref.quote]]){
+  for(const [label,value] of [['Source observation',item.observation],['Transferable idea',item.transfer],['Limit',item.limit],['Next action',item.action],['Citation',ref.project+' · '+(ref.title||ref.record)+' · '+(ref.version||ref.passage)+dated(ref)],['Evidence',ref.quote]]){
     const p=document.createElement('p'),strong=document.createElement('strong');strong.textContent=label+' ';p.append(strong,value);card.append(p);
   }
   const open=document.createElement('button');open.textContent=ref.version?'Open record':'Open passage';open.onclick=async()=>{try{const r=await api(ref.version?'evidence/guidance-record':'evidence/guidance-passage',{source_project:ref.project,...(ref.version?{version:ref.version}:{passage:ref.passage})});const p=document.createElement('blockquote');p.textContent=r.excerpt||JSON.stringify(r.record);card.append(p)}catch(e){el('message').textContent=e.message}};card.append(open);
@@ -43,10 +46,10 @@ action('preview','submit',async()=>{
   const target=el('result');target.replaceChildren();delete target.dataset.complete;
   if(val('mode')==='connections'){
     const anchor=val('anchor-passage')?{project:val('anchor-project')||'Unassigned',[val('anchor-type')]:val('anchor-passage')}:undefined;
-    const r=await api('evidence/connections',{task:val('task'),project_brief:val('brief')||undefined,project_filter:val('project-filter')||undefined,anchor,constraints:lines('constraints'),unknowns:lines('unknowns')});
+    const r=await api('evidence/connections',{...dates(),task:val('task'),project_brief:val('brief')||undefined,project_filter:val('project-filter')||undefined,anchor,constraints:lines('constraints'),unknowns:lines('unknowns')});
     if(!r.connections.length)target.textContent=r.reason;for(const item of r.connections)showConnection(target,item,false);target.dataset.complete='true';return;
   }
-  const r=await api('evidence/guidance',{mode:val('mode')||undefined,project_filter:val('project-filter')||undefined,public_query:val('public-query')||undefined,project_brief:val('brief'),task:val('task'),constraints:lines('constraints'),unknowns:lines('unknowns'),references:lines('refs').map(locator=>({locator}))});
+  const r=await api('evidence/guidance',{...dates(),mode:val('mode')||undefined,project_filter:val('project-filter')||undefined,public_query:val('public-query')||undefined,project_brief:val('brief'),task:val('task'),constraints:lines('constraints'),unknowns:lines('unknowns'),references:lines('refs').map(locator=>({locator}))});
   if(r.claims){
     if(r.id)target.dataset.investigation=r.id;
     const lines=r.experiment?[
@@ -87,7 +90,7 @@ action('preview','submit',async()=>{
           for(const edge of path){
             const li=document.createElement('li');li.textContent=edge.subject+' — '+edge.predicate+' → '+edge.object;list.append(li);
             for(const source of edge.evidence){
-              const cite=document.createElement('blockquote');cite.textContent=source.quote+' ('+source.project+' · '+source.dataset+')';li.append(cite);
+              const cite=document.createElement('blockquote');cite.textContent=source.quote+' ('+source.project+' · '+source.dataset+dated(source)+')';li.append(cite);
               if(source.passage){
                 const open=document.createElement('button');open.type='button';open.textContent='Open passage '+source.passage;li.append(open);
                 open.onclick=async()=>{try{cite.textContent=(await api('evidence/guidance-passage',{source_project:source.project,passage:source.passage})).excerpt}catch(err){el('message').textContent=err.message}};
@@ -124,7 +127,7 @@ action('preview','submit',async()=>{
   }
   const evidence=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');
   summary.textContent='Sources, scope and model status';pre.textContent=JSON.stringify(r,null,2);evidence.append(summary,pre);target.append(evidence);
-  for(const p of r.coverage.passages){const open=document.createElement('button'),original=document.createElement('pre');open.type='button';open.textContent='Open '+p.project+' · passage '+p.id;
+  for(const p of r.coverage.passages){const open=document.createElement('button'),original=document.createElement('pre');open.type='button';open.textContent='Open '+p.project+' · passage '+p.id+dated(p);
     open.onclick=async()=>{original.textContent='';try{original.textContent=(await api('evidence/guidance-passage',{source_project:p.project,passage:p.id})).excerpt}catch(e){original.textContent=e.message}};evidence.append(open,original);const find=document.createElement('button');find.textContent='Find connections';find.onclick=()=>{el('mode').value='connections';el('mode').onchange();el('anchor-type').value='passage';el('anchor-project').value=p.project;el('anchor-passage').value=p.id;el('task').focus()};evidence.append(find);
     const draft=document.createElement('button');draft.type='button';draft.textContent='Draft a standard from '+p.project+' · passage '+p.id;
     draft.onclick=async()=>{try{await load();el('editor').closest('details').open=true;el('wording').value=p.excerpt;el('scope').value=val('project');el('citations').value='passage:'+p.id;el('key').focus()}catch(e){el('message').textContent=e.message}};evidence.append(draft)}

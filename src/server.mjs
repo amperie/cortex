@@ -268,7 +268,7 @@ http
         manualWriter=writer && run.manual && !!device;
         if(writer && run.manual && !manualWriter)fail(403);
         if(writer && !admin && !manualWriter)device=['ingest-worker',{accounts:[run.account]}];
-        const readBase=(route.startsWith('/api/evidence/guidance')||['/api/topics','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
+        const readBase=(route.startsWith('/api/evidence/guidance')||['/api/catalog','/api/inspect','/api/topics','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
         const opts={connectionString:databaseUrl(readBase||DATABASE_URL,selected),max:4};
         if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
         pool=scopedPool=new pg.Pool(opts);
@@ -455,8 +455,16 @@ http
         await acceptanceSnapshot(pool,b.account,query,b.view==='graph'),b.account,bank,bankStarted));
       if(path==='/api/topics'){
         if(!admin)fail(403);
-        return send(200,await topicRequest(pool,controlPool,b,{policy:query,config:llmConfig,bank,started:bankStarted,
-          profile:profiles.find(p=>p.account===b.account && p.project===b.project)}));
+        const stream=b.action==='hierarchy'&&req.headers.accept==='application/x-ndjson';
+        const progress=event=>{
+          if(res.destroyed)throw Error('Client disconnected');
+          if(!res.headersSent)res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'});
+          res.write(JSON.stringify(event)+'\n');
+        };
+        const result=await topicRequest(pool,controlPool,b,{policy:query,config:llmConfig,bank,started:bankStarted,
+          progress:stream?progress:undefined,profile:profiles.find(p=>p.account===b.account && p.project===b.project)});
+        if(stream){progress({done:true,namingError:result.namingError});return res.end()}
+        return send(200,result);
       }
       if(path==='/api/import-control'){
         if(!admin)fail(403);
@@ -531,7 +539,7 @@ http
         }
         if(operation==='guidance' && b.mode==='search'){
           const scopes=await searchScopes(pool,b.account,b.project,config.accounts?.[b.account],b.project_filter);
-          return send(200,await evidenceRequest(pool,'passages',{account:b.account,project:b.project,query:b.task},bank,scopes));
+          return send(200,await evidenceRequest(pool,'passages',{account:b.account,project:b.project,query:b.task,eventFrom:b.eventFrom,eventBefore:b.eventBefore,knownBy:b.knownBy},bank,scopes));
         }
         if(operation==='guidance' && b.mode==='investigate'){
           if(!str(b.project)||!str(b.account)||!str(b.task,2000)||b.project_brief!=null&&!str(b.project_brief,6000)||b.provider && !['local','openai','anthropic'].includes(b.provider))fail(400);
@@ -555,6 +563,15 @@ http
           b.project=b.source_project;
         }
         const scopes=operation==='passages'?await searchScopes(pool,b.account,b.project,config.accounts?.[b.account],b.project_filter):undefined;
+        if(operation==='passages'&&b.strategy==='timeline'){
+          delete b.topicRefs;
+          if(b.topic){
+            const topics=await topicRequest(pool,controlPool,{account:b.account,project:b.project_filter||b.project,action:'saved'},{config:llmConfig,policy:query,bank,started:bankStarted});
+            const topic=topics.topics?.find(t=>t.id===b.topic);
+            if(!topic)fail(404);
+            b.topicRefs=topic.members.flatMap(m=>m.evidence);
+          }
+        }
         const result=await evidenceRequest(pool,operation,b,bank,scopes);
         if(operation==='ask'||(operation==='result' && ['queued','synthesizing'].includes(result.state))) void runInvestigations(bank);
         return send(operation==='ask'?202:200,result);
@@ -582,7 +599,7 @@ http
       }
       if (path === "/api/passage") {
         if (!str(b.id) || !Number.isInteger(b.page) || b.page < 1 || b.page > 500) fail(400);
-        const {rows} = await pool.query("SELECT title,url,to_jsonb(documents)->'folder_source' AS source,pages->>($3::int-1) AS body,jsonb_array_length(pages) AS count FROM documents WHERE account=$1 AND id=$2",[b.account,b.id,b.page]);
+        const {rows} = await pool.query("SELECT title,url,content_date,date_basis,first_seen,to_jsonb(documents)->'folder_source' AS source,pages->>($3::int-1) AS body,jsonb_array_length(pages) AS count FROM documents WHERE account=$1 AND id=$2",[b.account,b.id,b.page]);
         if (rows[0]?.body == null) fail(404);
         return send(200,rows[0]);
       }
@@ -596,13 +613,13 @@ http
         if (!admin) fail(403);
         if (!str(b.id)) fail(400);
         const {rows} = await pool.query(
-          `SELECT c.title,to_jsonb(c)->'source_archive' AS archive,t.turn,t.role,t.body FROM chats c
+          `SELECT c.title,to_jsonb(c)->'source_archive' AS archive,t.turn,t.role,t.body,coalesce(t.message_created,t.source_time,t.folder_created) AS source_time FROM chats c
            LEFT JOIN turns t USING(account,id)
            WHERE c.account=$1 AND c.id=$2 AND NOT c.erased
            ORDER BY t.position NULLS LAST,t.source_time NULLS LAST,t.turn`,
           [b.account,b.id]);
         if (!rows.length) fail(404);
-        const messages=rows.filter(r=>r.turn!==null).map(({turn,role,body})=>({turn,role,body}));
+        const messages=rows.filter(r=>r.turn!==null).map(({turn,role,body,source_time})=>({turn,role,body,...(source_time&&{source_time})}));
         const archive=rows[0].archive;
         if(b.original===true){
           if(!archive || !/^[0-9a-f]{64}$/.test(archive.sha256))fail(404);
@@ -754,7 +771,7 @@ http
           )
         ).rows[0];
         if(b.needsManifest && result.effective==='include' && result.import_mode==='full' && result.imported){
-          result.manifest=(await db.query("SELECT turn,role,encode(sha256(convert_to(body,'UTF8')),'hex') AS hash,source_time,parent_id,position FROM turns WHERE account=$1 AND id=$2",[b.account,b.id])).rows;
+          result.manifest=(await db.query("SELECT turn,role,encode(sha256(convert_to(body,'UTF8')),'hex') AS hash,source_time,folder_created,message_created,parent_id,position FROM turns WHERE account=$1 AND id=$2",[b.account,b.id])).rows;
         }
       } else if (path === "/api/import" && device) {
         if (b.revision !== rev) fail(409);
@@ -776,7 +793,7 @@ http
           if (
             !str(t.id) ||
             !["user", "assistant"].includes(t.role) ||
-            !str(t.text, 1500000)
+            !str(t.text, 1500000) || [t.folderCreated,t.createdAt].some(v=>v!=null&&(typeof v!=='string'||!Number.isFinite(Date.parse(v))||!/(Z|[+-]\d\d:\d\d)$/.test(v)))
           )
             fail(400);
           const originalText=t.text;
@@ -795,9 +812,9 @@ http
           }
           await db.query("DELETE FROM research_import_skips WHERE account=$1 AND id=$2 AND turn=$3",[b.account,b.id,t.id]);
           await db.query(
-            `INSERT INTO turns(account,id,turn,role,body,source_time,parent_id,position,source_hash)
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(account,id,turn)
-             DO UPDATE SET role=excluded.role,body=excluded.body,source_time=excluded.source_time,
+            `INSERT INTO turns(account,id,turn,role,body,source_time,parent_id,position,source_hash,folder_created,message_created)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$11,$12) ON CONFLICT(account,id,turn)
+             DO UPDATE SET role=excluded.role,body=excluded.body,source_time=excluded.source_time,folder_created=coalesce(turns.folder_created,excluded.folder_created),message_created=coalesce(turns.message_created,excluded.message_created),
              parent_id=excluded.parent_id,position=excluded.position,source_hash=excluded.source_hash
              WHERE excluded.source_time IS NOT NULL AND
              (turns.source_time IS NULL OR excluded.source_time>turns.source_time) OR
@@ -812,6 +829,7 @@ http
               t.parent || null,
               t.position ?? null,t.text===originalText?null:createHash("sha256").update(originalText).digest(),
               /^[0-9a-f]{64}$/.test(t.previousHash)?Buffer.from(t.previousHash,"hex"):null,
+              t.folderCreated??null,t.createdAt??null,
             ],
           );
         }
@@ -835,7 +853,7 @@ http
         if(!selected && b.folderId && b.revision===rev)await db.query('UPDATE watched_folders SET checked=now(),errors=$4 WHERE device=$1 AND account=$2 AND id=$3 AND enabled',[device[0],b.account,b.folderId,b.errors]);
       } else if (path === "/api/policy" && device) {
         if (b.ack === undefined) {
-          if(!selected && b.inbox===true)result.folders=(await db.query('SELECT id::text,kind,folder FROM watched_folders WHERE device=$1 AND account=$2 AND enabled ORDER BY id',[device[0],b.account])).rows;
+          if(!selected && b.inbox===true)result.folders=(await db.query('SELECT id::text,kind,folder,checked FROM watched_folders WHERE device=$1 AND account=$2 AND enabled ORDER BY id',[device[0],b.account])).rows;
           result.chats = (
             await (manualWriter?controlPool:db).query(
               "SELECT id,choice FROM chats WHERE account=$1 AND choice IS NOT NULL",
@@ -861,6 +879,8 @@ http
       send(200, result);
     } catch (e) {
       if (db) await db.query("ROLLBACK").catch(() => {});
+      if(res.destroyed)return;
+      if(res.headersSent)return res.end(JSON.stringify({error:'Topic naming interrupted. Run discovery again to retry.'})+'\n');
       send(Number.isInteger(e.code) ? e.code : 500, {
         error: Number.isInteger(e.code) ? (e.message || e.code) : "server error",
       });

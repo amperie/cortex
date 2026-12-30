@@ -49,6 +49,11 @@ class ManualIngestBrowser(unittest.TestCase):
             config.pop("deployment");config["settings"]={"CORTEX_REPLAY_CONTROL":str(control),"CORTEX_OPEN_UI_ORIGIN":origin,
                 "CORTEX_HINDSIGHT_READ_ONLY":True,"CORTEX_EMBED_URL":up+"/embed","CORTEX_EMBED_REVISION":"fixture"}
             config["workerGrants"]={"fixture":{"accounts":["fixture"],"tokenEnv":"FIXTURE_WORKER"}}
+            config["workers"]={"fixture":{"feeds":[{"account":"fixture","kind":"chatgpt-export","root":"/mnt/cortex-inbox/exports"}]}}
+            exports=home/"inbox/exports";exports.mkdir(parents=True)
+            (exports/"conversations.json").write_text(json.dumps([{"id":cid,"title":cid,"project_uuid":"fixture-project",
+                "mapping":{"answer":{"message":{"id":"m1","author":{"role":"assistant"},"content":{"parts":["ChatGPT export test."]}}}}}
+                for cid in ("keep-export","skip-export")]))
             chats=home/"corpus/real/nuresa";chats.mkdir(parents=True)
             for cid in ("approved-fixture","excluded-fixture"):
                 rows=[{"type":"session_meta","payload":{"id":cid,"cwd":"fixture-project","thread_name":cid}},
@@ -118,6 +123,9 @@ class ManualIngestBrowser(unittest.TestCase):
                         page.get_by_role("button",name="Up one folder").click()
                         page.locator("#drive-picker div").filter(has_text=lib).get_by_role("button").click()
                         page.locator("#ingest-preset").select_option("all")
+                        for summary in page.get_by_text("Choose conversations",exact=True).all():summary.click()
+                        page.get_by_role("checkbox",name="excluded-fixture ·",exact=False).uncheck()
+                        page.get_by_role("checkbox",name="skip-export ·",exact=False).uncheck()
                         page.get_by_role("checkbox",name="Flight Reading",exact=True).uncheck()
                         self.assertFalse((root/"blobs"/reading_sha).exists())
                         page.get_by_role("checkbox",name="other-notes ·").uncheck()
@@ -125,6 +133,13 @@ class ManualIngestBrowser(unittest.TestCase):
                             if name:page.locator('[name=databaseName]').fill(name)
                             else:page.locator('#manual-ingest input[value=live]').check()
                             page.get_by_role("searchbox",name="Relative folder or file for fixture-drive").fill("selected")
+                            if name:
+                                with page.expect_response(lambda r:r.url.endswith("/api/manual-ingest") and r.request.method=="POST"):
+                                    page.locator("#ingest-check").click()
+                                manual_ingest.process_request(home,control)
+                                page.wait_for_function("document.querySelector('#ingest-status').textContent.includes('Checks completed')")
+                                with psycopg.connect(ds) as db:
+                                    self.assertFalse(db.execute("SELECT 1 FROM pg_database WHERE datname=%s",(name,)).fetchone())
                             with page.expect_response(lambda r:r.url.endswith("/api/manual-ingest") and r.request.method=="POST") as req:
                                 page.locator("#ingest-run").click()
                             self.assertEqual(req.value.status,202)
@@ -137,7 +152,7 @@ class ManualIngestBrowser(unittest.TestCase):
                                 for skipped in (b"excluded reading file",b"excluded project"):
                                     self.assertFalse((root/"blobs"/hashlib.sha256(skipped).hexdigest()).exists())
                                 self.assertEqual(db.execute("SELECT pages->>0 FROM documents WHERE kind='markdown'").fetchall(),[("Durable finding from notes",)])
-                                self.assertEqual(db.execute("SELECT DISTINCT id FROM turns").fetchall(),[("approved-fixture",)])
+                                self.assertEqual(db.execute("SELECT DISTINCT id FROM turns ORDER BY id").fetchall(),[("approved-fixture",),("keep-export",)])
                                 if name:self.assertTrue(db.execute("SELECT source_archive->>'sha256' FROM chats WHERE id='approved-fixture'").fetchone()[0])
                                 self.assertGreater(db.execute("SELECT count(*) FROM passage_embeddings").fetchone()[0],0)
                                 self.assertGreater(db.execute("SELECT count(*) FROM hindsight_passage_receipts WHERE ready").fetchone()[0],0)

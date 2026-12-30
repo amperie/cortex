@@ -18,7 +18,9 @@ $("capture").onclick=async()=>{
     if(!/\.pdf$/i.test(new URL(tab.url).pathname)) {
       const [capture]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>{
         const root=document.querySelector("article,main") || document.body;
-        return {kind:"website",url:location.href,title:document.title,text:root.innerText.trim(),type:document.contentType,
+        const published=document.querySelector('meta[property="article:published_time"],meta[itemprop="datePublished"]')?.content;
+        const dated=typeof published==='string'&&/^(?:\d{4}-\d{2}(?:-\d{2})?|\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2}))$/.test(published)&&Number.isFinite(Date.parse(published));
+        return {...(dated&&{content_date:published,date_basis:'publication'}),kind:"website",url:location.href,title:document.title,text:root.innerText.trim(),type:document.contentType,
           links:[...new Set([...root.querySelectorAll("a[href]")].map(a=>a.href))].slice(0,200)};
       }});
       page=capture.result;

@@ -1,3 +1,4 @@
+import {applyWindow,inWindow,visibleAt} from '../search/time-window.mjs';
 import {searchScopes} from '../search/account-scope.mjs';
 const patterns={
   deployment:/\b(deploy(?:s|ed|ing|ments?)?|systemd|systemctl|rollouts?|roll out|install(?:ation)? scripts?|service lifecycle|docker images?)\b/i,
@@ -62,6 +63,7 @@ export async function retrieveContext(pool,account,project,brief,settings={}){
   const db=await pool.connect();
   try{
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await applyWindow(db,brief);
     const projects=await searchScopes(db,account,project,settings,brief.project_filter);
     let items=[];
     const watermarks=[];
@@ -72,9 +74,9 @@ export async function retrieveContext(pool,account,project,brief,settings={}){
       if(brief.mode==='experiment')watermarks.at(-1).searchable=(await db.query(
         'SELECT count(*)::int AS n FROM hydrated_passages WHERE account=$1 AND project=$2 AND current',[account,scope])).rows[0].n;
       const {rows}=await db.query(`WITH q AS (SELECT to_tsquery('simple',$3) terms)
-        SELECT passage::text AS id,record,project,part,excerpt,ts_rank(words,terms) *
-          (CASE WHEN $6 AND excerpt ~* '(scored|accuracy|baseline|correct|measured|outperformed)' AND excerpt ~ '[0-9]' THEN 2 ELSE 1 END) AS score FROM hydrated_passages,q
-        WHERE account=$1 AND project=$2 AND current AND
+        SELECT passage::text AS id,record,project,part,event_time,time_basis,time_precision,first_observed_at,excerpt,ts_rank(words,terms) *
+          (CASE WHEN $6 AND excerpt ~* '(scored|accuracy|baseline|correct|measured|outperformed)' AND excerpt ~ '[0-9]' THEN 2 ELSE 1 END) AS score FROM dated_passages p,q
+        WHERE account=$1 AND project=$2 AND ${visibleAt('p')} AND ${inWindow('p')} AND
           (record=ANY($4::text[]) OR passage::text=ANY($4::text[]) OR words @@ terms)
         ORDER BY (record=ANY($4::text[]) OR passage::text=ANY($4::text[])) DESC,
           score DESC,passage LIMIT $5`,[account,scope,tokens.join(' | '),refs.map(r=>r.locator),research?96:5,research]);
@@ -93,8 +95,8 @@ export async function retrieveContext(pool,account,project,brief,settings={}){
         if(opened.has(key))continue;
         opened.add(key);
         await db.query("SELECT set_config('cortex.project',$1,true)",[hit.project]);
-        const {rows}=await db.query(`SELECT passage::text AS id,record,project,part,excerpt
-          FROM hydrated_passages WHERE account=$1 AND project=$2 AND record=$3 AND current
+        const {rows}=await db.query(`SELECT passage::text AS id,record,project,part,event_time,time_basis,time_precision,first_observed_at,excerpt
+          FROM dated_passages p WHERE account=$1 AND project=$2 AND record=$3 AND ${visibleAt('p')} AND ${inWindow('p')}
           ORDER BY passage LIMIT 2`,[account,hit.project,hit.record]);
         const summary=rows.find(p=>/\d[\d,.]*\s*%/.test(p.excerpt.slice(0,900))&&
           /\b(?:scored|answered|outperformed|accuracy|improved|baseline)\b/i.test(p.excerpt.slice(0,900))&&

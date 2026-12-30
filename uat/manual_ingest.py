@@ -47,6 +47,7 @@ def catalog(db, config, home, corpus):
     configured=set()
     for worker, conf in config.get("workers",{}).items():
         for feed in conf.get("feeds",[]):
+            if feed["root"].startswith("/absolute/path/to/"):continue
             configured.add((worker,feed["account"],feed["kind"]))
             root = hostpath(feed["root"]) if worker==device else None
             add(feed["kind"],[worker,feed],worker+" · "+feed["root"],feed["account"],(worker,root,feed),
@@ -72,7 +73,7 @@ def catalog(db, config, home, corpus):
     if (root/"manifest.json").is_file():
         manifest=json.loads((root/"manifest.json").read_bytes())
         for m in manifest.get("sources",[manifest]):
-            if m["account"].casefold()==owner.casefold():continue
+            if m["account"].casefold()==owner.casefold() and Path(personal["mountPath"]).is_mount():continue
             add("mounted-drive",m["account"],m["account"],account,(root,m),"Relative folder or file")
     if owner:
         mount=Path(personal.get("mountPath","/mnt/cortex-w11-my-drive"))
@@ -85,8 +86,10 @@ def catalog(db, config, home, corpus):
             unavailable="" if available else "W11 Drive mount offline")
         meta=next(reversed(sources.values()))[0]
         meta["readingRoot"]=personal["readingFolder"]
-    for ac,kind in db.execute("SELECT DISTINCT account,kind FROM documents WHERE import_enabled AND kind IN ('pdf','website') ORDER BY account,kind"):
+    for ac,kind,count in db.execute("SELECT account,kind,count(*) FROM documents WHERE import_enabled AND kind IN ('pdf','website') GROUP BY account,kind ORDER BY account,kind"):
         add("saved-"+kind,[ac,kind],"Archived PDFs and papers" if kind=="pdf" else "Captured web pages",ac,kind,"Title contains")
+        next(reversed(sources.values()))[0]["count"]=count
+        next(reversed(sources.values()))[0]["detail"]="Includes saved "+("PDF originals" if kind=="pdf" else "page text")+" matching the title filter."
     for ac,folder,title,connected in db.execute("SELECT account,folder,title,credential IS NOT NULL FROM drive_connections"):
         add("drive-api",[ac,folder],title,ac,folder,unavailable="" if connected else "Reconnect Google Drive")
     for fid,dev,ac,kind,folder,enabled,origin in db.execute("SELECT id,device,account,kind,folder,enabled,origin FROM watched_folders"):
@@ -96,9 +99,26 @@ def catalog(db, config, home, corpus):
         add("folder-"+kind,[dev,str(fid)],folder,ac,(dev,root,folder,str(fid),origin),"" if kind=="markdown" else "Exact project",reason)
     for meta,data in sources.values():
         if data is None:continue
+        kind=meta["kind"].removeprefix("folder-")
+        if kind in ("codex-local","chatgpt-export","claude-export") and not meta["unavailable"]:
+            if meta["kind"].startswith("folder-"):
+                _,inbox,folder,_,_=data
+                root=inbox/folder
+                feed={"kind":kind}
+            else:_,root,feed=data
+            try:
+                if root.resolve()!=root or not root.is_dir():raise ValueError("Source folder unavailable")
+                image=os.getenv("WORKER_IMAGE")
+                command=["docker","run","--rm","-i","--network","none","--entrypoint","node","-v",str(root)+":/chosen:ro",image,"src/ingestion/list-chats.mjs"] if image else ["node",str(release/"src/ingestion/list-chats.mjs")]
+                proc=subprocess.run(command,input=json.dumps(feed|{"root":"/chosen" if image else str(root)}),
+                                    text=True,capture_output=True,check=True)
+                meta["chats"]=json.loads(proc.stdout)
+                meta["count"]=len(meta["chats"])
+                if not meta["count"]:meta["unavailable"]="No chats found in "+str(root)
+            except (OSError,ValueError,subprocess.CalledProcessError):
+                meta["unavailable"]="Chat source could not be read"
         if meta["kind"]=="codex-local" and meta["label"].startswith("Frozen chats"):
             folder=data[1]
-            meta["count"]=sum(1 for _ in folder.glob("rollout-*.jsonl"))
             meta["testPreset"]=re.sub(r"[^a-z0-9]","",folder.name.lower()) in ("nuresa","agentswarm","neuralsignal","franki")
         if meta["kind"]=="mlflow-runs":
             meta["detail"]=f'Experiment {data["experiment_id"]} · {data["experiment_name"]}'
@@ -107,8 +127,14 @@ def catalog(db, config, home, corpus):
         elif meta["kind"]=="mongo-states":
             meta["detail"]=data["mongo_db"]+"."+data["collection"]
         if meta["kind"]=="mounted-drive":
-            meta["count"]=len(data[1]["items"])
+            items=data[1]["items"]
+            files=sum(i.get("state")=="archived" for i in items)
+            folders=sum(i.get("kind")=="folder" for i in items)
+            meta["detail"]=f"{files} archived files · {folders} folders · {len(items)-files-folders} metadata-only entries"
+            meta["count"]=len(items)
             meta["testPreset"]=data[1]["account"].lower()=="research@nuresa.ai"
+            meta["readingFolder"]=data[1]["account"].casefold()==owner.casefold() and all(
+                item["path"].split("/")[0]==personal["readingFolder"] for item in data[1]["items"])
     return sources
 
 
@@ -126,6 +152,12 @@ def execute(job, sources, live, home, status):
             raise ValueError("Invalid or unavailable source")
         if meta["kind"]=="w11-drive":
             data=(*data,choice.get("folders"))
+        if "chats" in meta:
+            eligible={c["id"] for c in meta["chats"] if not scope or c["project"]==scope}
+            chosen=choice.get("chatIds",sorted(eligible))
+            if not chosen or not set(chosen)<=eligible:raise ValueError("Chat selection changed. Refresh sources.")
+            meta=meta|{"chatIds":chosen}
+        elif "chatIds" in choice:raise ValueError("Unexpected chat selection")
         seen.add(ident);selected.append((meta,data,scope))
     if not selected:raise ValueError("Select a source")
     # A metrics pass already enumerates runs. Submit all selected datasets
@@ -140,6 +172,78 @@ def execute(job, sources, live, home, status):
                 work.append((meta|{"datasets":grouped[group]},data,scope))
             grouped[group].add(meta["kind"])
         else:work.append((meta,data,scope))
+    checks=[]
+    for meta,data,scope in work:
+        kind=meta["kind"]
+        status("Checking source",meta["label"])
+        if "chatIds" in meta:
+            import requests
+            grant=read_config()["workerGrants"][data[0]]
+            token=os.environ[grant["tokenEnv"]] if grant.get("tokenEnv") else json.loads(os.environ["WORKERS"])[data[0]]["token"]
+            policy=requests.post(os.environ["CORTEX_API_URL"]+"/api/policy",json={"account":meta["account"]},
+                                 headers={"Authorization":"Bearer "+token},timeout=15)
+            policy.raise_for_status()
+            if not name:
+                rules=policy.json()
+                chats={c["id"]:c["choice"] for c in rules["chats"]}
+                projects={p["project"]:p["choice"] for p in rules["projects"]}
+                ids=set(meta["chatIds"])
+                for chat in meta["chats"]:
+                    if chat["id"] in ids:
+                        choices=(chats.get(chat["id"]),projects.get(chat["project"]))
+                        if "skip" in choices or "include" not in choices:
+                            raise ValueError("Live import rules exclude "+chat["title"]+". Choose a new database or update its import rule.")
+            amount=f'{len(meta["chatIds"])} chats'
+        elif kind=="mounted-drive":
+            root,manifest=data
+            items=[i for i in manifest["items"] if not scope or i["path"]==scope or i["path"].startswith(scope.rstrip("/")+"/")]
+            if not items:raise ValueError("No matching Drive items")
+            for digest in {i["sha256"] for i in items if i.get("sha256")}:
+                if not re.fullmatch("[0-9a-f]{64}",digest):raise ValueError("Invalid Drive blob ID")
+                with (root/"blobs"/digest).open("rb") as stream:
+                    h=hashlib.sha256()
+                    while chunk:=stream.read(1024*1024):h.update(chunk)
+                if h.hexdigest()!=digest:raise ValueError("Drive original failed checksum")
+            amount=f"{len(items)} items"
+        elif kind.startswith("saved-"):
+            count=live.execute("SELECT count(*) FROM documents WHERE account=%s AND kind=%s AND import_enabled AND strpos(lower(title),lower(%s))>0",(meta["account"],data,scope)).fetchone()[0]
+            if not count:raise ValueError("No matching saved documents")
+            server("node","src/ingestion/manual-documents.mjs",meta["account"],data,scope,"--check",env={"CORTEX_TARGET_DSN":os.environ["DATABASE_URL"]})
+            amount=f"{count} documents"
+        elif kind=="w11-drive":
+            mount,owner,folders=data
+            with tempfile.TemporaryDirectory(dir=home) as tmp:
+                manifest=capture_selected(mount,owner,folders,Path(tmp))
+            amount=f'{len(manifest["items"])} Drive items'
+        elif kind.startswith(("mongo-","mlflow-")):
+            if "mongo-states" in meta["datasets"]:
+                from pymongo import MongoClient
+                uri=os.getenv(data.get("mongo_uri_env","CORTEX_NURESA_MONGO_URI"))
+                if not uri:raise ValueError("MongoDB credentials unavailable")
+                with MongoClient(uri,serverSelectionTimeoutMS=5000) as client:
+                    client[data["mongo_db"]][data["collection"]].find_one({},{"_id":1})
+            if meta["datasets"] & {"mlflow-runs","mlflow-metrics"}:
+                from mlflow import MlflowClient
+                MlflowClient(tracking_uri=data["tracking_uri"]).get_experiment(data["experiment_id"])
+            amount="connected"
+        elif kind=="drive-api":
+            server("node","src/ingestion/manual-drive.mjs",meta["account"],data,"--check",env={})
+            amount="folder access verified"
+        elif kind=="folder-markdown":
+            device,inbox,folder,fid,_=data
+            subprocess.run(["node",str(release/"src/ingestion/manual-markdown.mjs"),device,meta["account"],str(inbox),folder,fid,"--check"],check=True)
+            amount="folder scanned"
+        else:raise ValueError("Unsupported source: "+kind)
+        checks.append(meta["label"]+" · "+amount)
+    if name:
+        provision=os.getenv("CORTEX_PROVISION_DSN")
+        if not provision:raise ValueError("New databases require CORTEX_PROVISION_DSN in the checkout .env")
+        with psycopg.connect(provision,connect_timeout=10) as admin:
+            if not admin.execute("SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname=current_user").fetchone()[0]:
+                raise ValueError("Provisioning role cannot create databases")
+    if job.get("verifyOnly"):
+        status("Checks completed","; ".join(checks))
+        return
     dsn=os.environ["DATABASE_URL"]
     key=secrets.token_hex(32)
     created=False
@@ -223,11 +327,12 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
         with tempfile.TemporaryDirectory(dir=home/"replay-control") as tmp:
             conf={"manual":True,"project":scope,"url":os.environ["CORTEX_API_URL"],"database":name,
                   "checkpoint":"/state/checkpoint.json","feeds":[feed|{"root":"/chosen"}]}
+            if "chatIds" in meta:conf["chatIds"]=meta["chatIds"]
             Path(tmp,"worker.json").write_text(json.dumps(conf))
             run_worker(tmp,root,credential,key if name else "")
         if name and root.parent==Path(os.environ["CORTEX_CORPUS"])/"real":
             from real_corpus import register_sources
-            with db.transaction():register_sources(db,root.parent.parent,account,home/"chat-originals",root,scope)
+            with db.transaction():register_sources(db,root.parent.parent,account,home/"chat-originals",root,scope,set(meta["chatIds"]))
 
 
 def run_worker(tmp,root,credential,key):
@@ -263,7 +368,7 @@ def process_request(home,control):
                     raise ValueError("Interrupted run. Inspect the destination before resubmitting.")
                 status("Starting")
                 execute(job,sources,live,home,status)
-                status("Completed",f'{len(job["sources"])} source selections processed')
+                if not job.get("verifyOnly"):status("Completed",f'{len(job["sources"])} source selections processed')
     except Exception as error:
         status("Failed",str(error) if isinstance(error,ValueError) else type(error).__name__+" · see cortex-manual-ingest.service journal")
         raise

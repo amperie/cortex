@@ -8,33 +8,35 @@ const query=text('query','Search terms');
 const task=field('task','Question or decision',{type:'long',required:true});
 const brief=field('project_brief','Project brief',{type:'long'});
 const projectFilter=field('project_filter','Only search this project (optional)');
-const research=[projectFilter,provider,lines('constraints','Constraints, one per line'),lines('unknowns','Unknowns, one per line'),
+const timeFields=[field('eventFrom','Event from (inclusive, ISO timestamp)'),field('eventBefore','Event before (exclusive, ISO timestamp)'),field('knownBy','Known to Cortex by (ISO timestamp)')];
+const research=[...timeFields,projectFilter,provider,lines('constraints','Constraints, one per line'),lines('unknowns','Unknowns, one per line'),
   field('references','Source references as a JSON array, e.g. [{"locator":"123"}]',{type:'json'}),
   field('resume','Previous investigation ID'),field('public_query','Public terms to send to arXiv'),
   field('internal_only','Use internal sources only',{type:'check'})];
-const filters=[field('query','Search terms'),choice('kind','Record kind',['','run','metric','state']),field('status','Record status'),
+const filters=[...timeFields,field('query','Search terms'),choice('kind','Record kind',['','run','metric','state']),field('status','Record status'),
   field('cutoff','Version cutoff'),field('asOf','As of (ISO timestamp with timezone)')];
 const paging=[field('cursor','Page cursor'),field('limit','Page size (1–100)',{type:'number',min:1,max:100})];
 const selection=text('selection','Selection ID');
 const version=text('version','Source version ID');
 const passage=text('passage','Passage ID');
 const source=text('source_project','Project containing the citation');
-const passageOptions=[query,projectFilter,field('groupChats','Group matching chat passages by exchange',{type:'check'})];
+const passageOptions=[...timeFields,query,projectFilter,field('groupChats','Group matching chat passages by exchange',{type:'check'})];
 function method(id,label,tool,path,fields=[],options={}){
   return {id,label,tool,path,fields,...options};
 }
 export const methods=[
-  method('connections','Find connections','find_connections','evidence/connections',[task,brief,provider,projectFilter,field('source_project','Source project'),choice('source_type','Source type',['passage','version']),field('source_id','Source ID (optional)')]),
+  method('connections','Find connections','find_connections','evidence/connections',[task,brief,provider,projectFilter,...timeFields,field('source_project','Source project'),choice('source_type','Source type',['passage','version']),field('source_id','Source ID (optional)')]),
   method('guidance','Get guidance','get_guidance','evidence/guidance',[{...brief,required:true},task,
     choice('mode','Guidance mode',['standards','experiment','investigate']),...research]),
   ...[['search','Search memory'],['investigate','Investigate across sources'],['auto','Route by intent'],['configured','Configured query mode']].map(([mode,label])=>
-    method(mode,label,'memory_query','evidence/guidance',mode==='search'?[task,projectFilter]:[task,brief,...research],{defaults:{mode}})),
+    method(mode,label,'memory_query','evidence/guidance',mode==='search'?[task,projectFilter,...timeFields]:[task,brief,...research],{defaults:{mode}})),
   ...[['passages','Hybrid passage search','hybrid'],['full-text','Full-text passage search','full_text'],['vectors','Vector similarity','vector'],['recall-passages','Hindsight passage search','hindsight']].map(([id,label,strategy])=>
     method(id,label,'memory_search_passages','evidence/passages',passageOptions,{defaults:{strategy}})),
   ...[['discover_sources','Cross-project discovery',[query]],['search_graph','Find evidence paths',[text('from','Starting entity'),text('to','Destination entity')]],
     ['compare_records','Compare measurements',[text('left','Left version ID'),text('right','Right version ID'),text('metric','Metric'),field('right_project','Right project (if different)')]],
     ['inspect_coverage','Inspect source coverage',[]],['search_arxiv','Search arXiv',[text('query','Public search terms sent to arXiv')]]].map(([id,label,fields])=>
       method(id,label,'memory_query_read','evidence/query-read',fields,{read:id})),
+  method('timeline','Timeline','memory_search_passages','evidence/passages',[projectFilter,field('query','Search terms (optional)'),...timeFields,field('includeCoverage','Include project-wide date coverage by source',{type:'check'}),field('selection','Frozen selection ID (optional)'),field('topic','Saved topic ID (optional)'),choice('order','Time order',['oldest','newest']),...paging],{defaults:{strategy:'timeline'}}),
   method('records','Structured record search','memory_search','evidence/search',[...filters,...paging,field('freeze','Freeze the search cutoff',{type:'check'})]),
   method('recall','Hindsight recall','memory_recall','recall',[query]),
   method('topics','Topic discovery','memory_topics','topics',[choice('action','Operation',['list','saved','describe','settings']),field('id','Topic ID for describe'),field('allProjects','Include all projects',{type:'check'})]),
@@ -45,7 +47,7 @@ export const methods=[
   method('ask','Ask a selection','memory_investigate','evidence/ask',[selection,field('question','Question',{type:'long',required:true}),inference]),
   method('summary','Summarize a selection','memory_summarize_selection','evidence/ask',[selection,inference],{defaults:{question:'Summarize this selection'}}),
   method('result','Read investigation result','memory_investigation_result','evidence/result',[selection,text('id','Queued question ID')]),
-  method('passage','Read a passage','memory_get_passage','evidence/passage',[passage]),
+  method('passage','Read a passage','memory_get_passage','evidence/passage',[passage,field('source_project','Source project (optional)')]),
   method('record','Read a source version','memory_get_evidence','evidence/get',[version,field('cutoff','Version cutoff'),field('asOf','As of (ISO timestamp with timezone)')]),
   method('cited-passage','Open a cited passage','get_guidance_passage','evidence/guidance-passage',[source,passage]),
   method('cited-record','Open a cited record','get_guidance_record','evidence/guidance-record',[source,version]),

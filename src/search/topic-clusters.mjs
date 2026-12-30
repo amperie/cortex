@@ -11,7 +11,7 @@ export function independent(members){
 
 // Exact cosine pilot. Merge only when every pair meets the threshold, preventing similarity chains.
 export const defaultThreshold=0.62;
-export function discover(items,threshold=defaultThreshold){
+export function discover(items,threshold=defaultThreshold,keep=independent){
   const sorted=items.filter(x=>x.vector).toSorted((a,b)=>a.id.localeCompare(b.id));
   // Avoid a quadratic distance matrix for large workspaces. Compare across the entire
   // scope and retain the same minimum pairwise similarity guarantee in each bucket.
@@ -29,7 +29,7 @@ export function discover(items,threshold=defaultThreshold){
       }
       if(best)best.push(m);else buckets.push([m]);
     }
-    return buckets.filter(independent).sort((a,b)=>b.length-a.length);
+    return buckets.filter(keep).sort((a,b)=>b.length-a.length);
   }
   const sets=sorted.map((_,i)=>[i]),owner=sorted.map((_,i)=>i),pairs=[],similarities=sorted.map(()=>new Float64Array(sorted.length));
   for(let i=0;i<sorted.length;i++)for(let j=0;j<i;j++){
@@ -46,9 +46,34 @@ export function discover(items,threshold=defaultThreshold){
     for(const x of sets[b])owner[x]=a;
     sets[a].push(...sets[b]);sets[b]=[];
   }
-  return sets.map(s=>s.map(i=>sorted[i])).filter(independent)
+  return sets.map(s=>s.map(i=>sorted[i])).filter(keep)
     .map(members=>members.sort((a,b)=>a.id.localeCompare(b.id)))
     .sort((a,b)=>b.length-a.length||a[0].id.localeCompare(b[0].id));
+}
+
+// Parent similarity compares normalized centroids of the underlying evidence,
+// so a small child cluster does not outweigh a much larger sibling.
+export function hierarchy(leaves,thresholds){
+  const tiers={narrow:[],middle:[],broad:[]};
+  let current=leaves.map(({id,members,custom,name})=>{
+    const total=Array(members[0].vector.length).fill(0);
+    for(const m of members)for(let i=0;i<total.length;i++)total[i]+=m.vector[i];
+    const node={id,label:custom||name||members[0].label,count:members.length};
+    tiers.narrow.push(node);
+    return {...node,total,vector:unit(total)};
+  });
+  for(const level of ['middle','broad']){
+    const groups=discover(current,thresholds[level],g=>g.length>0);
+    for(const item of current)if(!item.vector)groups.push([item]);
+    current=groups.map(group=>{
+      const children=group.map(x=>x.id).sort(),id=hash([level,children]);
+      const total=group[0].total.map((_,i)=>group.reduce((n,x)=>n+x.total[i],0));
+      const label=group.slice().sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id)).slice(0,2).map(x=>x.label).join(' · ');
+      const node={id,label,count:group.reduce((n,x)=>n+x.count,0),children};
+      tiers[level].push(node);return {...node,total,vector:unit(total)};
+    });
+  }
+  return tiers;
 }
 
 export function groupItems(snapshot,project){

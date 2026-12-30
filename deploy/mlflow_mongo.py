@@ -80,7 +80,8 @@ def collect_mongo(config):
         for row in db[config["collection"]].find({}, projection):
             run_id = (row.get("mlflow") or {}).get(config["mongo_tracking_key"])
             metrics = row.get("metrics") or {}
-            states[str(row["_id"])] = {"kind":"state","title":str(row.get("phase") or row["_id"]),
+            created = getattr(row["_id"], "generation_time", None)
+            states[str(row["_id"])] = {**({"object_created":created.isoformat()} if created else {}),"kind":"state","title":str(row.get("phase") or row["_id"]),
                 "collection":config["mongo_db"]+"."+config["collection"],"reference_field":"mlflow."+config["mongo_tracking_key"],
                 "campaign":row.get("campaign"),"run_reference":run_id,
                 "metrics":{k:number(metrics[k]) for k in config["metrics"] if isinstance(metrics.get(k),(int,float))}}

@@ -1,0 +1,91 @@
+{
+  "database": "ingest_20261228_195102_b230fb10",
+  "passages": 13970,
+  "task": "chat_summary",
+  "model": "qwen2.5:latest",
+  "runs": [
+    {
+      "triple": [
+        0.4,
+        0.55,
+        0.7
+      ],
+      "ms": 115327.5,
+      "status": "5 broad · 11 middle · 25 narrow · 194 of 385 items outside topics."
+    },
+    {
+      "triple": [
+        0.18,
+        0.28,
+        0.38
+      ],
+      "ms": 182502,
+      "status": "4 broad · 11 middle · 34 narrow · 84 of 385 items outside topics."
+    }
+  ],
+  "branches": [
+    {
+      "path": [
+        "NURESA Model Experiments · 276 items",
+        "Project Optimization and Tracking · 14 items",
+        "Update Config Reader and Progress… · 3 items"
+      ],
+      "sources": [
+        {
+          "title": "Update the config reader to include config path metadata and ensure the display line is stable before the first event.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "The config reader currently records `config_dir` but not the actual config file path, so I’m adding a `config_path` field at load time and displaying it in the progress `Run` pane."
+        },
+        {
+          "title": "Progress rendering and CLI run setup",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "I’m adding the progress-rendering assertion next, including the constructor path so direct programmatic runs are covered too."
+        },
+        {
+          "title": "Add explicit progress callbacks and checkpoints",
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "excerpt": "I’m going to add an explicit progress callback into `train_s1` and have the CLI print clear checkpoints like reading shards, preparing data, fitting the model, saving outputs, and MLflow reporting."
+        }
+      ]
+    },
+    {
+      "path": [
+        "NURESA Model Experiments · 276 items",
+        "Project Optimization and Tracking · 14 items",
+        "MLflow Testing and Optimization · 6 items"
+      ],
+      "sources": [
+        {
+          "title": "Create a minimal MLflow test script and execute it against a GCP MLflow instance.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "Then I’ll add the smallest script that creates/logs a run, including an empty artifact, and try to execute it against the configured GCP MLflow instance."
+        },
+        {
+          "title": "Handle MLflow configuration and Databricks integration for smoke testing.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "yaml`, override the experiment to `test`, log a tiny metric/param, create an empty local file under `runs/`, and upload it as an artifact."
+        },
+        {
+          "title": "Install MLflow in a separate virtual environment and run a smoke test.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "I’ll install just `mlflow` into the existing `."
+        },
+        {
+          "title": "Split multi-RunPod use into staged configs for MLflow experiments",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "That is valid but not a good multi-RunPod use of money/time, so I’m going to split this into staged configs: source/control first, then overlay/composition once the source M+C packets exist in MLflow."
+        },
+        {
+          "title": "Plan to run stage 1 to create M+C packets and baselines, then run full composition config in MLflow",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out."
+        },
+        {
+          "title": "Run targeted tests for CLI output and MLflow behavior",
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "excerpt": "I’m inspecting the exact diff and then I’ll run the focused CLI tests that cover `ns train` JSON output and MLflow failure behavior."
+        }
+      ]
+    }
+  ]
+}

@@ -31,17 +31,20 @@ def prepare(root,account,api,loading=False):
                 r=requests.post(api+"/api/"+op,json=dict(account=account,**params),headers=headers,timeout=30);r.raise_for_status()
         (root/"worker.json").write_text(json.dumps({"url":api,"database":os.environ["CORTEX_DATABASE"],"checkpoint":"/state/checkpoint.json","feeds":feeds}))
     return counts
-def register_sources(db,root,account,originals,selected=None,project=""):
+def register_sources(db,root,account,originals,selected=None,project="",chat_ids=None):
     originals.mkdir(exist_ok=True)
     total=0
     for path in sorted(selected.glob("rollout-*.jsonl") if selected else (root/"real").glob("*/*.jsonl")):
         raw=path.read_bytes();lines=raw.splitlines();meta=json.loads(lines[0])["payload"]
+        if chat_ids is not None and meta["id"] not in chat_ids:continue
         if selected and (project and meta["cwd"]!=project or not db.execute("SELECT 1 FROM chats WHERE account=%s AND id=%s AND imported IS NOT NULL AND NOT erased",(account,meta["id"])).fetchone()):continue
         sha=hashlib.sha256(raw).hexdigest();target=originals/sha
         try:os.link(path,target)
         except FileExistsError:pass
         sample=meta["id"]=="01a24a1c-a2a8-71c1-bde6-c00805393421" and len(lines)==7
         receipt=dict(sha256=sha,messages=len(lines)-1,source="Codex",collection=path.parent.name,capture="frozen excerpt" if sample else "user and assistant messages")
+        if meta.get("recovered_from"):
+            receipt.update(capture="restored saved turns",database=meta["recovered_from"],original_sha256=meta.get("original_sha256"))
         if db.execute("UPDATE chats SET source_archive=%s::jsonb WHERE account=%s AND id=%s",
                       (json.dumps(receipt),account,meta["id"])).rowcount!=1:raise ValueError("Missing source chat")
         total+=1

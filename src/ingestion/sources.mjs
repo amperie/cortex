@@ -26,7 +26,8 @@ export async function codex(path) {
   })) {
     line++;
     if (!raw.trim()) continue;
-    const { type, payload: p } = JSON.parse(raw);
+    const {type,payload:p,timestamp}=JSON.parse(raw);
+    const clock=typeof timestamp==='string'&&Number.isFinite(Date.parse(timestamp))?{at:new Date(timestamp).toISOString()}:{};
     if(type==='response_item' && p?.type==='custom_tool_call' && p.name==='apply_patch' && typeof p.input==='string'){
       const paths=[...p.input.matchAll(/^\*\*\* (?:Add File|Update File|Move to): (.+\.(?:md|markdown|mdown|mkd|json|ya?ml|toml))\r?$/gim)].map(m=>m[1].trim());
       if(paths.length && p.call_id)patches.set(p.call_id,paths);
@@ -36,7 +37,7 @@ export async function codex(path) {
       patches.delete(p.call_id);
       const result=typeof p.output==='string'?p.output:JSON.stringify(p.output);
       if(/Success\. Updated the following files|["']exit_code["']\s*:\s*0/.test(result||'')){
-        outputs.push({id:'artifact-'+p.call_id,role:'assistant',text:'Generated project files.',
+        outputs.push({...clock,id:'artifact-'+p.call_id,role:'assistant',text:'Generated project files.',
           attachments:paths.map(path=>({name:basename(path),path:!isAbsolute(path)&&meta?.cwd?resolve(meta.cwd,path):path,id:''}))});
       }
     }
@@ -56,7 +57,7 @@ export async function codex(path) {
         .join("\n");
       const attachments=fileRefs(item,text);
       if (text || attachments.length)
-        completed.push({
+        completed.push({...clock,
           id: item.id || String(line),
           role: item.type === "UserMessage" ? "user" : "assistant",
           text:text || "[File attachment]",
@@ -71,7 +72,7 @@ export async function codex(path) {
       (!p.message && !fileRefs(p).length)
     )
       continue;
-    turns.push({
+    turns.push({...clock,
       id: String(line),
       role: p.type === "user_message" ? "user" : "assistant",
       text: p.message || "[File attachment]",
@@ -132,8 +133,10 @@ export function exported(records, kind) {
       const at =
         m.updated_at || m.created_at || (m.update_time || m.create_time) * 1000;
       const time = at ? new Date(at) : null;
+      const created=m.created_at||(m.create_time?m.create_time*1000:null);
       turns.push({
         id: mid,
+        ...(created&&Number.isFinite(new Date(created).getTime())&&{createdAt:new Date(created).toISOString()}),
         role,
         text:text || "[File attachment]",
         ...(attachments.length && {attachments}),
@@ -174,8 +177,13 @@ export async function* scan(feed, checkpoint) {
     try {
       const info = await stat(path);
       const indexedTitle = local && titles.get(basename(path).match(/([a-f0-9-]{36})\.jsonl(?:\.zst)?$/i)?.[1]);
-      const version = JSON.stringify([info.size, info.mtimeMs, indexedTitle, feed.projectNames]);
+      const version = JSON.stringify(['source-time-v1',info.size, info.mtimeMs, indexedTitle, feed.projectNames]);
       if (checkpoint?.unchanged(path, version)) continue;
+      const folderCreated=info.birthtimeMs>0&&info.birthtimeMs<=Date.now()&&(!feed.lastScan||info.birthtimeMs>=Date.parse(feed.lastScan))?info.birthtime.toISOString():null;
+      function fileDates(chat){
+        if(folderCreated)for(const turn of chat.turns)if(!turn.at)turn.folderCreated=folderCreated;
+        return chat;
+      }
       if (local) {
         const chat = await codex(path);
         if (!chat) {
@@ -184,7 +192,7 @@ export async function* scan(feed, checkpoint) {
         }
         chat.title = (titles.get(chat.id) || chat.title).slice(0,1024);
         chat.projectName = feed.projectNames?.[chat.project] || null;
-        yield {...chat,attachmentSource:{source:path}};
+        yield {...fileDates(chat),attachmentSource:{source:path}};
       }
       else if (path.endsWith(".zip")) {
         const limit = 256 * 1024 * 1024;
@@ -202,9 +210,9 @@ export async function* scan(feed, checkpoint) {
         if (!Object.keys(entries).length) throw Error("No conversation export");
         for (const [entry,content] of Object.entries(entries))
           for(const chat of exported(JSON.parse(new TextDecoder().decode(content)),feed.kind))
-            yield {...chat,attachmentSource:{source:path,zip:true,entry}};
+            yield {...fileDates(chat),attachmentSource:{source:path,zip:true,entry}};
       } else for(const chat of exported(JSON.parse(await readFile(path,"utf8")),feed.kind))
-        yield {...chat,attachmentSource:{source:path}};
+        yield {...fileDates(chat),attachmentSource:{source:path}};
       checkpoint?.complete(path, version);
     } catch {
       yield {

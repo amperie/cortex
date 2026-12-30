@@ -10,7 +10,7 @@ const recordKey=p=>JSON.stringify([p.project,p.kind,p.record]);
 const nonempty=s=>typeof s==='string'&&s.trim().length>0;
 
 export async function discoverConnections({brief,anchor,config,infer,search,open,notes}){
-  const context=JSON.stringify({brief,anchor:anchor?.excerpt.slice(0,600)});
+  const context=JSON.stringify({brief,anchor:anchor?.excerpt.slice(0,600),anchorTime:anchor?.event_time,anchorTimeBasis:anchor?.time_basis});
   const queries=await infer('plan',plan,config.planInstruction+' Input: '+context,v=>angles.every(k=>nonempty(v?.[k])&&v[k].length<=300));
   if(!queries)return {connections:[],reason:'Search planning unavailable',queries:[]};
   const searches=[];
@@ -25,7 +25,7 @@ export async function discoverConnections({brief,anchor,config,infer,search,open
       const p=await open(hit);if(!p?.current)continue;
       const excerpt=p.excerpt.slice(0,config.excerptChars).trim();
       if(excerpt.length<24)continue;
-      candidates.push({...hit,excerpt,key:'S'+(candidates.length+1)});
+      candidates.push({...hit,event_time:p.event_time,time_basis:p.time_basis,time_precision:p.time_precision,excerpt,key:'S'+(candidates.length+1)});
     }
   }
   const byId=new Map(candidates.map(p=>[p.key,p]));
@@ -33,7 +33,7 @@ export async function discoverConnections({brief,anchor,config,infer,search,open
   const empty=reason=>({...diagnostics,connections:[],reason});
   if(!candidates.length)return empty('No eligible source passages found');
   const sources=[];
-  for(const p of candidates)sources.push({source:p.key,project:p.project,record:p.record.slice(0,150),kind:p.kind,excerpt:p.excerpt,priorRationale:await notes(p)});
+  for(const p of candidates)sources.push({source:p.key,project:p.project,record:p.record.slice(0,150),kind:p.kind,event_time:p.event_time,time_basis:p.time_basis,time_precision:p.time_precision,excerpt:p.excerpt,priorRationale:await notes(p)});
   const draft=await infer('answer',proposals,config.answerInstruction+' Input: '+context+' Sources: '+JSON.stringify(sources),
     v=>Array.isArray(v?.connections)&&v.connections.length<=3&&v.connections.every(c=>byId.has(c.source)&&Object.values(c).every(nonempty))&&new Set(v.connections.map(c=>c.source)).size===v.connections.length);
   if(!draft?.connections.length)return empty(draft?'No useful connection found':'Synthesis unavailable');
@@ -48,7 +48,7 @@ export async function discoverConnections({brief,anchor,config,infer,search,open
     const p=byId.get(c.source),fresh=await open(p);
     if(!fresh?.current||!fresh.excerpt.includes(p.excerpt))continue;
     const {source,...details}=c;
-    connections.push({...details,review:check.reason,citation:{project:p.project,kind:p.kind,record:p.record,title:fresh.title||p.title||p.record,...(p.version?{version:p.version}:{passage:p.passage}),quote:p.excerpt}});
+    connections.push({...details,review:check.reason,citation:{event_time:fresh.event_time,time_basis:fresh.time_basis,time_precision:fresh.time_precision,project:p.project,kind:p.kind,record:p.record,title:fresh.title||p.title||p.record,...(p.version?{version:p.version}:{passage:p.passage}),quote:p.excerpt}});
   }
   return {...diagnostics,connections,reason:connections.length?'':'No candidate passed evidence and usefulness review'};
 }

@@ -1,3 +1,4 @@
+import {inWindow} from './search/time-window.mjs';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import pg from 'pg';
@@ -27,13 +28,13 @@ const setScope=(db,a,p)=>db.query("SELECT set_config('cortex.account',$1,true),s
 export async function resolveHits(db,ids,account,project){
   if(!ids.length)return [];
   return (await db.query(`SELECT h.document_id,p.passage::text,p.kind,p.record,p.part,p.first_char,p.char_count,p.excerpt,p.current,
-    p.account,p.project,p.record AS id,CASE WHEN p.kind='chat' THEN p.part END AS turn,t.role,t.position,
-    coalesce(c.title,d.title,p.record) AS title FROM hindsight_passage_receipts h JOIN hydrated_passages p
+    p.event_time,p.time_basis,p.time_precision,p.first_observed_at,p.account,p.project,p.record AS id,CASE WHEN p.kind='chat' THEN p.part END AS turn,t.role,t.position,
+    coalesce(c.title,d.title,p.record) AS title FROM hindsight_passage_receipts h JOIN dated_passages p
     ON (p.passage,p.account,p.project)=(h.passage,h.account,h.project)
     LEFT JOIN chats c ON p.kind='chat' AND (c.account,c.id)=(p.account,p.record)
     LEFT JOIN turns t ON (t.account,t.id,t.turn)=(c.account,c.id,p.part)
     LEFT JOIN documents d ON p.kind IN ('document','document-info','folder-context') AND (d.account,d.id)=(p.account,p.record)
-    WHERE p.current AND p.account=$1 AND p.project=ANY($2::text[]) AND h.document_id=ANY($3::text[])
+    WHERE p.current AND ${inWindow('p')} AND p.account=$1 AND p.project=ANY($2::text[]) AND h.document_id=ANY($3::text[])
     ORDER BY array_position($3::text[],h.document_id)`,[account,Array.isArray(project)?project:[project],ids])).rows;
 }
 export async function recall(pool,query,bank,account,project){
@@ -56,7 +57,7 @@ export async function reconcile(pool,bank,maxBatches=Infinity,wait=false){
     if(wait)await db.query('SELECT pg_advisory_lock(119734,2)');
     else if(!(await db.query('SELECT pg_try_advisory_lock(119734,2) locked')).rows[0].locked)return;
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
-    await db.query('CREATE TEMP TABLE hs_batch(document_id text PRIMARY KEY,passage bigint,account text,project text,body text)');
+    await db.query('CREATE TEMP TABLE hs_batch(document_id text PRIMARY KEY,passage bigint,account text,project text,body text,event_time timestamptz,time_basis text,time_precision text)');
     await db.query('CREATE TEMP TABLE hs_extra(account text,kind text,record text,part text,PRIMARY KEY(account,kind,record,part)) ON COMMIT DROP');
     for(const {account,project} of (await db.query(scopes)).rows){
       await setScope(db,account,project);
@@ -67,7 +68,7 @@ export async function reconcile(pool,bank,maxBatches=Infinity,wait=false){
         FROM hindsight_extra_sources e WHERE account=$1 AND project=$2 AND NOT EXISTS
         (SELECT FROM passage_sections s WHERE (s.account,s.kind,s.record,s.part)=(e.account,e.kind,e.record,e.part) AND current)`,args);
       await db.query(`INSERT INTO hs_batch SELECT encode(sha256(convert_to(jsonb_build_array(account,project,passage)::text,'UTF8')),'hex'),
-        passage,account,project,excerpt FROM hydrated_passages WHERE account=$1 AND project=$2 AND current AND excerpt ~ '[^[:space:]]'`,args);
+        passage,account,project,excerpt,event_time,time_basis,time_precision FROM dated_passages WHERE account=$1 AND project=$2 AND current AND excerpt ~ '[^[:space:]]'`,args);
     }
     await db.query(`DELETE FROM passage_sections s WHERE kind IN ('structured','attachment','document-info')
       AND NOT EXISTS(SELECT FROM hs_extra e WHERE (e.account,e.kind,e.record,e.part)=(s.account,s.kind,s.record,s.part))`);
@@ -86,12 +87,12 @@ export async function reconcile(pool,bank,maxBatches=Infinity,wait=false){
     }
     let after='';
     for(let n=0;n<maxBatches;n++){
-      const batch=(await db.query('SELECT b.* FROM hs_batch b JOIN hindsight_passage_receipts d USING(document_id) WHERE NOT d.ready AND b.document_id>$1 ORDER BY b.document_id LIMIT 24',[after])).rows;
+      const batch=(await db.query('SELECT b.* FROM hs_batch b JOIN hindsight_passage_receipts d USING(document_id) WHERE (NOT d.ready OR (d.retained_time,d.retained_basis,d.retained_precision) IS DISTINCT FROM (b.event_time,b.time_basis,b.time_precision)) AND b.document_id>$1 ORDER BY b.document_id LIMIT 24',[after])).rows;
       if(!batch.length)break;
       after=batch.at(-1).document_id;
-      const receipt=await request('/memories',{items:batch.map(x=>({document_id:x.document_id,content:x.body,tags:[tag(x.account),tag(x.account,x.project)]})),async:false},'POST',bank);
+      const receipt=await request('/memories',{items:batch.map(x=>({document_id:x.document_id,content:x.body,timestamp:x.event_time.toISOString(),metadata:{time_basis:x.time_basis,time_precision:x.time_precision},tags:[tag(x.account),tag(x.account,x.project)]})),async:false},'POST',bank);
       if(!receipt.success||receipt.async||receipt.items_count!==batch.length)throw Error('Incomplete Hindsight receipt');
-      await db.query('UPDATE hindsight_passage_receipts SET ready=true WHERE document_id=ANY($1::text[])',[batch.map(x=>x.document_id)]);
+      await db.query('UPDATE hindsight_passage_receipts d SET ready=true,retained_time=b.event_time,retained_basis=b.time_basis,retained_precision=b.time_precision FROM hs_batch b WHERE b.document_id=d.document_id AND d.document_id=ANY($1::text[])',[batch.map(x=>x.document_id)]);
     }
   }finally{
     try{await db.query('ROLLBACK');await db.query('DROP TABLE IF EXISTS pg_temp.hs_batch');await db.query('SELECT pg_advisory_unlock(119734,2)')}finally{db.release()}

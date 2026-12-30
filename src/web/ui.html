@@ -117,7 +117,8 @@
 
     <p id="msg" role="status"></p>
     <nav id="review-tabs" aria-label="Review views"><button data-view="overview">Overview</button> <button data-view="ingest">Ingest</button> <button data-view="explore">Explore</button> <button data-view="queries">Queries</button> <button data-view="compare">Compare</button> <button data-view="maintenance">Maintenance</button> <button data-view="admin">Admin</button></nav>
-    <section id="ingest" hidden><h2>Ingest</h2>
+    <section id="ingest" hidden><h2>Import into Cortex</h2>
+      <style>#ingest .source-row{padding:.6rem 0;border-bottom:1px solid #8884}#ingest .source-row details{margin:.35rem 1.5rem}#ingest .source-row details label:not([hidden]){display:block;margin:.2rem 0}#ingest-preview{line-height:1.6}</style>
       <form id="manual-ingest">
         <fieldset><legend>Destination</legend>
           <label><input type="radio" name="destination" value="new" checked> New ingest database</label>
@@ -125,12 +126,14 @@
           <label id="ingest-name-label">Database name <input name="databaseName" required pattern="ingest_[a-z0-9_]{1,56}" maxlength="63"></label>
         </fieldset>
         <fieldset><legend>Sources</legend>
-          <p>Select sources and Drive folders for this run. Selecting a folder includes its subfolders.</p>
+          <p>Check a collection to include it. Open “Choose conversations” to include or exclude individual chats. Drive folders include their descendants.</p>
           <label>Source preset <select id="ingest-preset"><option value="all">All available sources</option><option value="test">Test projects and research reading sources</option><option value="reading" selected>Pablo’s reading folders</option><option value="custom" disabled>Custom selection</option></select></label>
           <fieldset id="ingest-drive" hidden><legend>W11 My Drive</legend><div id="drive-picker"></div><p id="drive-selection" aria-live="polite"></p></fieldset>
           <div id="ingest-sources"></div>
           <button type="button" id="ingest-refresh">Refresh sources</button>
         </fieldset>
+        <fieldset><legend>What will be imported</legend><div id="ingest-preview" style="white-space:pre-line" aria-live="polite"></div></fieldset>
+        <button id="ingest-check" disabled>Check sources without importing</button>
         <button id="ingest-run" disabled>Run ingest</button> <output id="ingest-status" role="status"></output>
       </form>
       <details id="ingest-enrollments"><summary>Configure source folders and connections</summary></details>
@@ -242,6 +245,7 @@
           <button id="importPdf">Import PDF</button></p>
           <label>Page URL <input type="url" id="pageUrl" /></label>
           <label>Title <input id="pageTitle" /></label>
+          <label>Publication date (optional) <input id="pageDate" placeholder="YYYY-MM or YYYY-MM-DD" /></label>
           <label>Page text <textarea id="pageText"></textarea></label>
           <button id="importPage">Import webpage</button>
         </details>

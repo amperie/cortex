@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
+
+test('document ingest → real MCP timeline → browser filter and source citation',{skip:!process.env.TEST_DATABASE_URL||!process.env.MAINTENANCE_BROWSER_MODULE,timeout:60000},async t=>{
+  const probe=createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');
+  const port=probe.address().port;await new Promise(ok=>probe.close(ok));
+  const url='http://127.0.0.1:'+port,token=randomUUID(),account='time-'+randomUUID();
+  const dir=await mkdtemp(join(tmpdir(),'cortex-time-ui-')),config=join(dir,'config.yaml');
+  await writeFile(config,'accounts: {}\nmaintenanceScopes: []\n');
+  const app=spawn(process.execPath,['src/server.mjs'],{windowsHide:true,stdio:'pipe',env:{...process.env,CORTEX_CONFIG:config,DATABASE_URL:process.env.TEST_DATABASE_URL,HOST:'127.0.0.1',PORT:String(port),ADMIN_TOKEN:token,WORKERS:'{}',CORTEX_OPEN_UI_ORIGIN:url}});
+  let errors='';app.stderr.on('data',c=>errors+=c);app.stdout.resume();
+  const client=new Client({name:'source-time-test',version:'1'});let browser;
+  t.after(async()=>{await browser?.close();await client.close();if(app.exitCode===null){const exited=once(app,'exit');app.kill();await exited}await rm(dir,{recursive:true,force:true})});
+  for(let i=0;i<100;i++){if(await fetch(url).then(r=>r.ok,()=>false))break;if(app.exitCode!==null)throw Error(errors);await delay(100)}
+  await client.connect(new StdioClientTransport({command:process.execPath,args:['src/evidence-mcp.mjs'],env:{CORTEX_CONFIG:config,CORTEX_URL:url,CORTEX_TOKEN:token,CORTEX_ACCOUNT:account,CORTEX_PROJECT:'Unassigned',CORTEX_MCP_PROFILE:'admin'}}));
+  const call=async(name,args)=>{const r=await client.callTool({name,arguments:args});assert.ok(!r.isError,r.content[0].text);return JSON.parse(r.content[0].text)};
+  for(const [title,content_date] of [['Later','2025-05-01'],['Earlier','2025-03']])
+    await call('memory_document',{kind:'website',title,url:'https://example.org/'+title,text:'Experiment chronicle '+title,content_date,date_basis:'publication'});
+  const result=await call('memory_search_passages',{strategy:'timeline'});
+  assert.deepEqual(result.hits.map(x=>x.excerpt),['Experiment chronicle Earlier','Experiment chronicle Later']);
+  assert.equal((await call('memory_get_passage',{passage:result.hits[0].passage})).time_precision,'month');
+  const {chromium}=await import(process.env.MAINTENANCE_BROWSER_MODULE);
+  browser=await chromium.launch({executablePath:process.env.MAINTENANCE_BROWSER,headless:true});
+  const page=await browser.newPage(),pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));
+  await page.goto(url+'/#queries/timeline');
+  await page.locator('.query-scope [name=account]').fill(account);
+  await page.locator('.query-scope [name=project]').fill('Unassigned');
+  const panel=page.locator('#method-timeline');
+  await panel.locator('[name=eventBefore]').fill('2025-04-01T00:00:00Z');
+  await panel.getByText('Run query',{exact:true}).click();
+  await panel.locator('ol li').first().waitFor();
+  assert.equal(await panel.locator('ol li').count(),1);
+  assert.match(await panel.locator('ol').innerText(),/2025-03 · publication/);
+  await panel.getByText('Open source',{exact:true}).click();
+  const cited=page.locator('#method-passage');
+  assert.equal(await cited.locator('[name=passage]').inputValue(),result.hits[0].passage);
+  await cited.getByText('Run query',{exact:true}).click();
+  await cited.locator('pre').last().filter({hasText:'Experiment chronicle Earlier'}).waitFor();
+  await page.goto(url+'/guidance');
+  await page.locator('#account').fill(account);await page.locator('#project').fill('Unassigned');
+  await page.locator('#brief').fill('Experiment chronicle review');await page.locator('#task').fill('Find chronicle evidence');
+  await page.getByText('Evidence dates',{exact:true}).click();
+  await page.locator('#eventBefore').fill('2025-04-01T00:00:00Z');
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/evidence/guidance'));
+  await page.locator('#submit-task').click();
+  const guidance=await (await response).json();assert.deepEqual(guidance.coverage.passages.map(r=>r.id),[result.hits[0].passage]);
+  assert.deepEqual(pageErrors,[]);
+});

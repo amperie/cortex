@@ -1,3 +1,4 @@
+import {timeInput} from './search/time-window.mjs';
 import {config} from './config.mjs';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -22,7 +23,7 @@ function register(name,op,description,inputSchema,defaults={}){
   });
 }
 const version=z.string().regex(/^[1-9][0-9]{0,17}$/);
-register('find_connections','connections','Explore a decision or source passage for transferable ideas across your work. Returns up to three reviewed connections with evidence, limits and next actions.',{task:guidanceInput.task,project_brief:guidanceInput.project_brief.optional(),project_filter:guidanceInput.project_filter,provider:guidanceInput.provider,anchor:z.union([z.object({project:z.string().min(1),passage:version}).strict(),z.object({project:z.string().min(1),version}).strict()]).optional()});
+register('find_connections','connections','Explore a decision or source passage for transferable ideas across your work. Returns up to three reviewed connections with evidence, limits and next actions.',{...timeInput,task:guidanceInput.task,project_brief:guidanceInput.project_brief.optional(),project_filter:guidanceInput.project_filter,provider:guidanceInput.provider,anchor:z.union([z.object({project:z.string().min(1),passage:version}).strict(),z.object({project:z.string().min(1),version}).strict()]).optional()});
 register('connection_feedback','connection-feedback','Save a connection with your rationale, dismiss it, or list saved connections.',{action:z.enum(['save','dismiss','list']),id:z.string().uuid().optional(),rationale:z.string().max(1000).default('')});
 register('get_guidance','guidance','Get Pablo’s applicable instructions and cited design precedents. Describe the project for someone unfamiliar with it: its users, workflow, architecture, component responsibilities and intended changes. Explain the decision, constraints and unknowns. Supply enrolled references when useful. Use investigate mode for multi-step evidence gathering across datasets, graph paths, topics and external sources. For a single-pass research decision use experiment mode to request a hypothesis, decisive comparison, decision criterion and cited evidence. Include prior measurements and limits on the next experiment.',guidanceInput);
 register('memory_query','guidance','Search or investigate a question across permitted datasets. Supply public_query only for approved external arXiv search.',{
@@ -32,7 +33,7 @@ register('memory_query_read','query-read','Run one configured investigation read
 register('memory_save_external','save-candidate','Save a selected external candidate to the calling project on explicit user request.',{handle:z.string().uuid(),destination:z.string().min(1).max(512).optional()});
 register('get_guidance_record','guidance-record','Open a versioned structured source cited by an investigation in the account knowledge base.',{source_project:z.string().min(1).max(512),version});
 register('get_guidance_passage','guidance-passage','Open a current source passage returned by get_guidance in the account knowledge base.',{source_project:z.string().min(1).max(512),passage:version});
-register('memory_search_passages','passages','Search all visible account passages using full-text, pgvector and enrolled Hindsight recall. Returns ranked excerpts, matched channels, channel availability and passage IDs for memory_get_passage.',{query:z.string().trim().min(1).max(1000),strategy:z.enum(['hybrid','full_text','vector','hindsight']).optional(),groupChats:z.boolean().optional(),project_filter:z.string().min(1).optional()});
+register('memory_search_passages','passages','Search all visible account passages using full-text, pgvector and enrolled Hindsight recall. Returns ranked excerpts, matched channels, channel availability and passage IDs for memory_get_passage. Timeline returns chronological source events; includeCoverage reports the date basis across the selected projects; query is optional in timeline mode.',{...timeInput,includeCoverage:z.boolean().optional(),selection:z.string().uuid().optional(),topic:z.string().max(128).optional(),order:z.enum(['oldest','newest']).optional(),cursor:z.string().max(512).optional(),limit:z.number().int().min(1).max(100).optional(),query:z.string().trim().max(1000).optional(),strategy:z.enum(['hybrid','full_text','vector','hindsight','timeline']).optional(),groupChats:z.boolean().optional(),project_filter:z.string().min(1).optional()});
 register('memory_get_passage','passage','Open an exact cited passage by its passage ID. Returns the excerpt, native record and turn or page, character offsets and current-version flag.',{passage:version,source_project:z.string().min(1).optional()});
 if((process.env.CORTEX_MCP_PROFILE||'project')==='project')server.registerTool('memory_topics',{
   description:'Discover, describe or curate topics in the configured project and database. List before describing or editing. Edits require the returned revision.',
@@ -45,7 +46,7 @@ if((process.env.CORTEX_MCP_PROFILE||'project')==='project')server.registerTool('
   return {isError:!r.ok,content:[{type:'text',text:await r.text()}]};
 });
 const cutoff=z.string().regex(/^(0|[1-9][0-9]{0,17})$/).optional();
-const filter={cutoff,query:z.string().max(512).optional(),kind:z.enum(['state','metric','run']).optional(),status:z.string().max(64).optional(),asOf:z.string().datetime({offset:true}).optional()};
+const filter={...timeInput,cutoff,query:z.string().max(512).optional(),kind:z.enum(['state','metric','run']).optional(),status:z.string().max(64).optional(),asOf:z.string().datetime({offset:true}).optional()};
 register('memory_search','search','Search enrolled source records in this project.',{...filter,freeze:z.boolean().optional(),cursor:z.string().optional(),limit:z.number().int().min(1).max(100).optional()});
 register('memory_get_evidence','get','Read a cited source version and its native-ID connections.',{version,cutoff,asOf:filter.asOf});
 register('memory_select','select','Freeze matching records for a question.',{...filter,passages:z.array(version).min(1).max(10000).optional(),versions:z.array(version).optional(),exclude:z.array(version).optional()});

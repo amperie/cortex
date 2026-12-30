@@ -98,5 +98,5 @@
     const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(",")[1]);r.onerror=reject;r.readAsDataURL(file);});
     await imported({kind:"pdf",title:file.name,base64});
   });
-  action(get("importPage"),()=>imported({kind:"website",url:get("pageUrl").value,title:get("pageTitle").value,text:get("pageText").value}));
+  action(get("importPage"),()=>imported({kind:"website",url:get("pageUrl").value,title:get("pageTitle").value,text:get("pageText").value,...(get("pageDate").value.trim()&&{content_date:get("pageDate").value.trim(),date_basis:"publication"})}));
 })();

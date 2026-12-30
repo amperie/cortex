@@ -20,10 +20,16 @@ const account='browser-'+randomUUID(),project='One',url='http://127.0.0.1:55788'
 let app,browser,pulse,ws;
 const model=http.createServer(async(req,res)=>{
  let body='';for await(const part of req)body+=part;
- const input=JSON.parse(body),schema=input.response_format.json_schema.schema.properties,prompt=input.messages[0].content;
+ const input=JSON.parse(body);
+ if(req.url==='/embed'){
+   const angle=Number(input.text.match(/angle(\d+)/)?.[1]||0)/100,values=Array(384).fill(0);
+   values[0]=Math.cos(angle);values[1]=Math.sin(angle);res.end(JSON.stringify({model:'hierarchy-fixture',values}));return;
+ }
+ const schema=input.response_format?.json_schema?.schema.properties||{},prompt=input.messages[0].content;
  const external=prompt.includes('external literature');
  let value;
- if(schema.task)value={task:'Plugin Host',mechanism:'Researcher',alternative:'Quorum'};
+ if(prompt.startsWith('Name this provisional topic'))value={name:prompt.includes('umbrella phrase')?'Related signal topics':'Signal observations',summary:'The cited sources contain related observations.'};
+ else if(schema.task)value={task:'Plugin Host',mechanism:'Researcher',alternative:'Quorum'};
  else if(schema.connections)value={connections:[{source:'S1',observation:'The source describes a relationship to Plugin Host.',transfer:'Inspect the host as a reusable component.',limit:'No rendering contract is established.',action:'Inspect one extension contract.'}]};
  else if(schema.checks?.items?.properties?.useful)value={checks:[{source:'S1',supported:true,useful:true,reason:'Names a specific follow-up and limit.'}]};
  else if(schema.objective)value={objective:'Find cited evidence.',sufficient:'One verified source.',clarification:''};
@@ -37,6 +43,13 @@ const model=http.createServer(async(req,res)=>{
 try{
  assert(process.env.LOOP_TEST_DSN,'Provide a disposable PostgreSQL database.');
  await migrate(db);
+ await db.query("INSERT INTO projects(account,project,choice) VALUES($1,'Hierarchy','include')",[account]);
+ for(const angle of [0,30,90,120])for(const suffix of ['a','b']){
+   const id='angle'+angle+suffix,text='Topic evidence '+id;
+   await db.query("INSERT INTO chats(account,id,project,title,choice) VALUES($1,$2,'Hierarchy',$2,'include')",[account,id]);
+   await db.query("INSERT INTO turns(account,id,turn,role,body) VALUES($1,$2,'1','user',$3)",[account,id,text]);
+   await db.query("INSERT INTO chat_research_digests(account,id,points,knowledge_groups) VALUES($1,$2,'[]',$3)",[account,id,JSON.stringify([{label:id,citations:[{turn:'1',start:0,end:text.length}]}])]);
+ }
  await db.query("INSERT INTO chats(account,id,project,title,choice) VALUES($1,'alpha',$2,'Alpha','include')",[account,project]);
  await db.query("INSERT INTO turns(account,id,turn,role,body) VALUES($1,'alpha','1','user','Quorum builds on Plugin Host.')",[account]);
  await saveDocument(db,{account,title:'Beta',kind:'website'},{id:'beta',url:null,links:[],pages:['Plugin Host contains Researcher.']});
@@ -44,6 +57,7 @@ try{
  const v=(await db.query("INSERT INTO source_versions(account,project,source,native_id,content_hash,payload) VALUES($1,'Measurements','mongo-states','Researcher','browser',$2) RETURNING version",[account,{run_reference:'run-A'}])).rows[0].version;
  await db.query("UPDATE source_records SET current_version=$2 WHERE account=$1 AND project='Measurements'",[account,v]);
  await new Promise(ok=>model.listen(0,'127.0.0.1',ok));cfg.settings={};delete cfg.workerGrants;
+ cfg.settings.CORTEX_EMBED_URL='http://127.0.0.1:'+model.address().port+'/embed';cfg.settings.CORTEX_EMBED_REVISION='hierarchy-fixture';
  cfg.gpu='GPU-'+randomUUID();cfg.accounts={[account]:{}};
  const config=join(dir,'config.yaml');await writeFile(config,stringify(cfg));
  await db.query('INSERT INTO llm_gpu_control(gpu_uuid,desired_enabled) VALUES($1,true)',[cfg.gpu]);
@@ -59,9 +73,9 @@ try{
  let seq=0;const requests=new Map();ws.addEventListener('message',e=>{const m=JSON.parse(e.data);requests.get(m.id)?.(m)});
  async function js(expression){
   const id=++seq,reply=new Promise(ok=>requests.set(id,ok));ws.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true}}));
-  const m=await reply;requests.delete(id);if(m.result.exceptionDetails)throw Error(m.result.exceptionDetails.text);return m.result.result.value;
+  const m=await reply;requests.delete(id);if(m.result.exceptionDetails)throw Error(m.result.exceptionDetails.exception?.description||m.result.exceptionDetails.text);return m.result.result.value;
  }
- for(const mode of ['graph','connections','external']){
+ for(const mode of process.env.TOPIC_BROWSER_ONLY?[]:['graph','connections','external']){
  const set={account,project,brief:'Cross-dataset records for review',mode:mode==='connections'?'connections':'investigate',task:mode==='graph'?'Connect Quorum and run-A':'Find external literature','public-query':mode==='graph'?'':'document retrieval'};
  await js('Object.entries('+JSON.stringify(set)+').forEach(([k,v])=>document.getElementById(k).value=v);document.getElementById("preview").requestSubmit()');
  let content='';
@@ -92,5 +106,32 @@ try{
  }
  console.log(mode+' browser workflow passed');
  }
+ ws.send(JSON.stringify({id:++seq,method:'Page.navigate',params:{url:url+'/#explore'}}));
+ async function until(expression){
+   for(let i=0;i<100;i++){if(await js(expression).catch(()=>false))return;await delay(100)}
+   throw Error('Browser timed out: '+expression+' '+await js('document.querySelector("#inspector-status")?.textContent'));
+ }
+ await until('document.querySelector("#inspector-account")?.options.length>0');
+ await js('document.querySelector("#inspector-account").value='+JSON.stringify(account)+';document.querySelector("#inspector-topics").click()');
+ await until('document.querySelector("#topic-cards")');
+ await js(`const plot=document.querySelector('#inspector-plot'),scope=plot.querySelector('form select');scope.value='Hierarchy';scope.dispatchEvent(new Event('change'))`);
+ await until('!document.querySelector("#inspector-plot form button").disabled');
+ await js(`const sliders=plot.querySelectorAll('fieldset input[type=range]'),run=plot.querySelector('fieldset button'),cards=document.querySelector('#topic-cards'),selector=plot.querySelector('fieldset select');
+   [.5,.94,.99].forEach((v,i)=>{sliders[i].value=v;sliders[i].dispatchEvent(new Event('input'))});run.click()`);
+ await until('cards.children.length===1 && !selector.disabled');
+ await js('cards.querySelector("summary").click()');await until('cards.querySelectorAll(":scope > details > details").length===2');
+ await js('cards.querySelector(":scope > details > details > summary").click()');await until('cards.querySelectorAll(":scope > details > details > details").length===2');
+ await js('cards.querySelector(":scope > details > details > details > summary").click()');await until('cards.querySelectorAll("blockquote").length===2');
+ await js('selector.value="narrow";selector.dispatchEvent(new Event("change"))');assert.equal(await js('cards.children.length'),4);
+ assert.match(await js('cards.firstChild.firstChild.textContent'),/Hierarchy/);
+ await js('const twoProjects=plot.querySelector("fieldset input[type=checkbox]");twoProjects.click()');
+ assert.match(await js('cards.textContent'),/No clusters at this level cover two assigned projects/);
+ await js('twoProjects.click()');await until('!run.disabled');
+ await js('sliders[2].value=.94;sliders[2].dispatchEvent(new Event("input"));run.click()');await until('cards.children.length===2 && !run.disabled');
+ assert.match(await js('cards.firstChild.firstChild.textContent'),/Signal observations/);
+ await js('selector.value="middle";selector.dispatchEvent(new Event("change"));cards.firstChild.firstChild.click()');
+ await until('cards.firstChild.querySelector(":scope > section")');
+ assert.equal(await js('cards.firstChild.querySelectorAll("details").length'),0);
+ console.log('Three-level topic discovery, drill-down, filtering and reclustering passed');
 }finally{if(ws?.readyState===1){ws.send(JSON.stringify({id:9999,method:'Browser.close'}));await delay(250);ws.close()}browser?.kill();app?.kill();clearInterval(pulse);model.closeAllConnections();model.close();await db.end()}
 });

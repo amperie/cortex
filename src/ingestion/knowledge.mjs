@@ -13,7 +13,7 @@ export async function prepareDocument(b,lookupPdf) {
     url.hash = "";
   }
   let pages;
-  let identity;
+  let identity,contentDate;
   let links = [];
   if (b.kind === "website") {
     if (!url || !validText(b.text, 1_500_000)) bad("A URL and readable page text are required");
@@ -41,6 +41,13 @@ export async function prepareDocument(b,lookupPdf) {
     const task = getDocument({data: new Uint8Array(bytes), isEvalSupported: false, useSystemFonts: false});
     try {
       const pdf = await task.promise;
+      const {info}=await pdf.getMetadata().catch(()=>({}));
+      const stamp=/^D:(\d{4})(\d{2})?(\d{2})?(?:(\d{2})(\d{2})(\d{2})(Z|[+-]\d{2}'?\d{2}'?))?$/.exec(info?.CreationDate??'');
+      if(stamp?.[2]){
+        contentDate=stamp[1]+'-'+stamp[2]+(stamp[3]?'-'+stamp[3]:'');
+        if(stamp[4])contentDate+='T'+stamp.slice(4,7).join(':')+(stamp[7]==='Z'?'Z':stamp[7].replaceAll("'",'').replace(/(\d{2})(\d{2})$/,'$1:$2'));
+        if(!Number.isFinite(Date.parse(contentDate)))contentDate=undefined;
+      }
       if (pdf.numPages > 500) bad("PDF limit is 500 pages");
       pages = []; let total = 0;
       for (let i = 1; i <= pdf.numPages; i++) {
@@ -54,7 +61,7 @@ export async function prepareDocument(b,lookupPdf) {
       if (!pages.some(s => s.trim())) bad("No extractable text; OCR is required");
     } catch (e) { if (e.code === 400) throw e; bad("Unreadable or encrypted PDF"); }
     finally { await task.destroy(); }
-    return {id,bytes,pages,links,url:url?.href||null};
+    return {id,bytes,pages,links,contentDate,dateBasis:'pdf_creation',url:url?.href||null};
   } else bad("Unknown document type");
   return {id:createHash("sha256").update(b.kind).update(identity).digest("hex"), pages, links:[...new Set(links)], url:url?.href || null};
 }

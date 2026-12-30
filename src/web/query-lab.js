@@ -22,6 +22,7 @@ const explanations={
   compare_records:'Compare the same metric across two source versions. Specify the second project for a cross-project comparison.',
   inspect_coverage:'Inspect what evidence is available in the project before interpreting a missing result.',
   search_arxiv:'Send the search terms to arXiv to find public papers.',
+  timeline:'Browse source events in time order. Dates marked first seen indicate when Cortex observed the source. Use the page cursor to continue.',
   records:'Find versioned runs, metrics, or states. Filter by kind, status, or time.',
   recall:'Query the Hindsight memory store directly for relevant memories.',
   topics:'List topics, inspect saved topics, describe a topic by ID, or view topic settings.',
@@ -45,7 +46,7 @@ const groups=[
   ['Ask a question','search connections investigate auto configured'],
   ['Find passages','passages full-text vectors recall-passages'],
   ['Investigation actions','discover_sources search_graph compare_records inspect_coverage search_arxiv'],
-  ['Browse knowledge','records recall topics graph inspect'],
+  ['Browse knowledge','timeline records recall topics graph inspect'],
   ['Evidence selection','select members ask summary result'],
   ['Open a source','passage record cited-passage cited-record conversation document original']
 ].map(([label,list])=>{
@@ -148,7 +149,30 @@ for(const m of methods){
       try{data=JSON.parse(raw)}catch{response.textContent=raw;return}
       response.textContent=JSON.stringify(data,null,2);
       if(!res.ok||!data)return;
+      if(m.id==='timeline'){
+        if(data.projectCoverage){
+          for(const {project,sources} of data.projectCoverage)if(sources.length)links.append(node('p',project+' date coverage · '+sources.map(s=>s.source+' / '+s.time_basis.replaceAll('_',' ')+': '+s.events).join(' · ')));
+        }
+        if(!data.hits?.length)links.append(node('p','No events in this scope and date range.'));
+        else{
+          const list=node('ol');
+          for(const hit of data.hits){
+            const item=node('li'),date=node('time');
+            date.dateTime=hit.event_time;
+            date.textContent=hit.event_time.slice(0,hit.time_precision==='year'?4:hit.time_precision==='month'?7:hit.time_precision==='day'?10:19)+(hit.time_precision==='instant'?' UTC':'');
+            item.append(date,' · '+hit.time_basis.replaceAll('_',' ')+' · '+hit.project+' · '+hit.record,node('p',hit.excerpt));
+            shortcut(item,'Open source',hit.version?'cited-record':'passage',{source_project:hit.project,...(hit.version?{version:hit.version}:{passage:hit.passage})},sentScope);
+            list.append(item);
+          }
+          links.append(list);
+        }
+      }
       const refs=data.hits||data.coverage?.passages||(data.record?.version?[data.record]:[]);
+      if(m.id!=='timeline'&&refs.some(r=>r.event_time)){
+        const list=node('ul');
+        for(const r of refs.slice(0,10))if(r.event_time)list.append(node('li',(r.title||r.record||r.native_id||r.id)+' · '+r.event_time.slice(0,r.time_precision==='year'?4:r.time_precision==='month'?7:r.time_precision==='day'?10:19)+' · '+r.time_basis.replaceAll('_',' ')));
+        links.append(list);
+      }
       for(const ref of refs.slice(0,5)){
         const sourceId=ref.version||ref.passage||(data.coverage?.passages?ref.id:null);
         if(sourceId)shortcut(links,'Find connections for '+(ref.record||ref.native_id||sourceId),'connections',{source_id:sourceId,source_type:ref.version?'version':'passage',source_project:ref.project||body.project||'Unassigned'},sentScope);
@@ -157,7 +181,7 @@ for(const m of methods){
         for(const id of ['members','ask','summary','result'])views.get(id).form.elements.namedItem('selection').value=data.selection;
         views.get('result').form.elements.namedItem('id').value='';
       }
-      if(m.id==='select'&&data.selection)for(const id of ['members','ask','summary'])shortcut(links,views.get(id).method.label,id,{selection:data.selection},sentScope);
+      if(m.id==='select'&&data.selection)for(const id of ['members','ask','summary','timeline'])shortcut(links,views.get(id).method.label,id,{selection:data.selection},sentScope);
       if(['ask','summary'].includes(m.id)&&data.id)shortcut(links,'Check result','result',{selection:body.selection,id:data.id},sentScope);
       if(data.next&&form.elements.namedItem('cursor'))shortcut(links,'Use next page cursor',m.id,{cursor:data.next,...(m.id==='records'&&data.cutoff?{cutoff:data.cutoff}:{})},sentScope);
     }catch(err){status.textContent=err.message}finally{submit.disabled=false}

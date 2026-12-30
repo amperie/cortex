@@ -41,7 +41,7 @@ export async function acceptanceSnapshot(pool,account,policyQuery,groupMessages=
       const record=records.get('chat:'+r.id);
       if(record)(record.metadata.classifications??=[]).push({turn:r.turn,...r.decision});
     }
-    const turns=await eligible('SELECT id,turn,role,body FROM turns WHERE account=$1'+(groupMessages?` AND (id,turn) IN (
+    const turns=await eligible('SELECT id,turn,role,body,coalesce(message_created,source_time,folder_created) AS event_time FROM turns WHERE account=$1'+(groupMessages?` AND (id,turn) IN (
       SELECT d.id,c->>'turn' FROM chat_research_digests d
       CROSS JOIN LATERAL jsonb_array_elements(NULLIF(to_jsonb(d)->'knowledge_groups','null'::jsonb)) g
       CROSS JOIN LATERAL jsonb_array_elements(g->'citations') c WHERE d.account=$1)`:''));
@@ -51,7 +51,7 @@ export async function acceptanceSnapshot(pool,account,policyQuery,groupMessages=
       if(!Array.isArray(r.groups))continue;
       grouped.add(r.id);
       for(const g of r.groups){
-        const citations=g.citations.map(c=>({...c,chat:r.id,excerpt:byTurn.get(JSON.stringify([r.id,c.turn]))?.body.slice(c.start,c.end)}));
+        const citations=g.citations.map(c=>({...c,chat:r.id,event_time:byTurn.get(JSON.stringify([r.id,c.turn]))?.event_time,excerpt:byTurn.get(JSON.stringify([r.id,c.turn]))?.body.slice(c.start,c.end)}));
         if(!citations.length || citations.some(c=>!c.excerpt || (c.spanHash && c.spanHash!==createHash('sha256').update(JSON.stringify(c.excerpt)).digest('hex'))))continue;
         const id='knowledge:'+JSON.stringify([r.id,citations[0].turn,citations[0].start,...(g.method?[g.category,g.label]:[])]);
         add(id,g.label,'Grouped chat knowledge',{category:g.category,method:g.method,citations});
@@ -70,7 +70,7 @@ export async function acceptanceSnapshot(pool,account,policyQuery,groupMessages=
       edge('chat:'+r.id,'skipped',id);
     }
     const hasDrive=(await db.query("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='documents'::regclass AND attname='drive' AND NOT attisdropped) AS ok")).rows[0].ok;
-    for(const r of await rows(`SELECT d.id,title,url,kind,to_jsonb(d)->'folder_source' AS folder_source,CASE WHEN kind='google-drive' THEN '[]'::jsonb ELSE pages END AS pages,${hasDrive?'d.drive':'NULL::jsonb'} AS drive,original_sha256,k.bucket,k.id AS object_id FROM documents d LEFT JOIN attachment_blobs b ON (b.account,b.sha256)=(d.account,d.original_sha256) LEFT JOIN file_objects k ON k.id=b.object_id WHERE d.account=$1`)) {
+    for(const r of await rows(`SELECT d.id,title,url,kind,first_seen,content_date,date_basis,to_jsonb(d)->'folder_source' AS folder_source,CASE WHEN kind='google-drive' THEN '[]'::jsonb ELSE pages END AS pages,${hasDrive?'d.drive':'NULL::jsonb'} AS drive,original_sha256,k.bucket,k.id AS object_id FROM documents d LEFT JOIN attachment_blobs b ON (b.account,b.sha256)=(d.account,d.original_sha256) LEFT JOIN file_objects k ON k.id=b.object_id WHERE d.account=$1`)) {
       const {pages,...meta}=r;
       add('doc:'+r.id,r.title,'documents',r.folder_source?{...meta,project:r.folder_source.project??'Unassigned',idea:r.folder_source.idea}:meta);
       if(r.drive?.parent)edge('doc:'+r.drive.parent,'contains','doc:'+r.id);
@@ -84,7 +84,7 @@ export async function acceptanceSnapshot(pool,account,policyQuery,groupMessages=
     for(const {project} of await rows('SELECT project FROM projects WHERE account=$1 ORDER BY project')) {
       add('project:'+project,project,'projects',{project});
       await db.query("SELECT set_config('cortex.account',$1,true),set_config('cortex.project',$2,true)",[account,project]);
-      const {rows:versions}=await db.query('SELECT r.source,r.native_id,v.version,v.payload,v.content_hash FROM source_records r JOIN source_versions v ON v.version=r.current_version WHERE r.account=$1 AND r.project=$2 AND r.visible',[account,project]);
+      const {rows:versions}=await db.query('SELECT r.source,r.native_id,v.version,v.payload,v.content_hash,v.event_time,v.time_basis,v.time_precision,v.first_observed_at FROM source_records r JOIN dated_source_versions v ON v.version=r.current_version WHERE r.account=$1 AND r.project=$2 AND r.visible',[account,project]);
       for(const r of versions) {
         const id=key(project,r.source,r.native_id);
         add(id,r.payload.title,'source_records / source_versions',{project,...r});

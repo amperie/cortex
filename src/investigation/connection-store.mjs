@@ -1,3 +1,4 @@
+import {timeWindow} from '../search/time-window.mjs';
 import {randomUUID} from 'node:crypto';
 import {evidenceRequest} from '../search/evidence.mjs';
 import {permitsProject} from '../search/account-scope.mjs';
@@ -6,10 +7,10 @@ export function connectionStore(pool,control,b,settings,bank,projects,candidateT
   const scope=[b.account,bank||'live'];
   async function open(ref){
     if(!permitsProject(settings,b.project,ref.project))throw Object.assign(Error('Source outside scope'),{code:403});
-    const scope={account:b.account,project:ref.project};
+    const scope={...timeWindow(b),account:b.account,project:ref.project};
     if(ref.version){
       const {record:r}=await evidenceRequest(pool,'get',{...scope,version:ref.version},bank);
-      return {...ref,record:r.native_id,kind:r.source,current:r.current,excerpt:JSON.stringify({id:r.native_id,title:r.title,metrics:r.payload.metrics,params:r.payload.params,unit:r.payload.unit,population:r.payload.population})};
+      return {...ref,event_time:r.event_time,time_basis:r.time_basis,time_precision:r.time_precision,record:r.native_id,kind:r.source,current:r.current,excerpt:JSON.stringify({id:r.native_id,title:r.title,metrics:r.payload.metrics,params:r.payload.params,unit:r.payload.unit,population:r.payload.population})};
     }
     const p=await evidenceRequest(pool,'passage',{...scope,passage:ref.passage},bank);
     return {...p,passage:ref.passage,project:ref.project};

@@ -36,7 +36,7 @@ export async function guidance(pool,b,{config,settings={},profiles=[],control=po
   const traitNames=new Set(eligible.flatMap(r=>r.requires));
   for(const tag of traitNames)if(!['ui','extensions','workflow','parity','evidence'].includes(tag)&&
     (brief.project_brief+' '+brief.task).toLowerCase().includes(tag.toLowerCase()))traits.add(tag);
-  const cited=context.items.slice(0,8).map(({id,excerpt})=>({id,text:excerpt?.slice(0,320)}));
+  const cited=context.items.slice(0,8).map(({id,excerpt,event_time,time_basis,time_precision})=>({id,event_time,time_basis,time_precision,text:excerpt?.slice(0,320)}));
   const ruleIds=eligible.filter(r=>r.strength==='recommendation').map(r=>r.id);
   let receipt={status:'unavailable',reason:'Guidance model profile unavailable'},value,proposal,experiment;
   if(config?.tasks.guidance){

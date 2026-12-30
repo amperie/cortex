@@ -21,9 +21,87 @@ export function topicsView(root,status,account,records,signal,openMember){
   label.append(projects);setting.append(threshold,' ',value);form.append(label,setting,go,help);root.replaceChildren(form,cards);
   status.textContent='Discover topics across this workspace or choose a project.';
   go.disabled=!projects.length;
-  let generation=0;
+  let generation=0,tree;
+  const panel=el('fieldset'),discover=el('button','Discover all three levels'),level=el('select');
+  panel.append(el('legend','Topic hierarchy'));
+  const defaults={broad:.40,middle:.55,narrow:.70},sliders={};
+  const levels=Object.keys(defaults),capital=s=>s[0].toUpperCase()+s.slice(1);
+  const storageKey=()=>JSON.stringify(['topic-hierarchy',databaseSelection,account,projects.value]);
+  for(const k of levels){
+    const label=el('label',capital(k)+' similarity '),input=el('input'),out=el('output');
+    Object.assign(input,{type:'range',min:0,max:1,step:.01});
+    input.oninput=()=>{out.value=Number(input.value).toFixed(2);if(tree)status.textContent='Thresholds changed. Discover all three levels to update results.'};
+    sliders[k]={input,out};label.append(input,out);panel.append(label);
+    level.add(new Option(capital(k),k));
+  }
+  const filter=el('label','Show level ');filter.append(level);panel.append(discover,filter);
+  const cross=el('input'),crossLabel=el('label');cross.type='checkbox';
+  crossLabel.append(cross,' At least two assigned projects');panel.append(crossLabel);
+  panel.append(el('small','Higher similarity makes groups tighter. Middle and broad compare the evidence centers of child topics.'));
+  cards.before(panel);
+  function resetTree(){
+    tree=null;level.disabled=true;discover.disabled=false;
+    let saved={};try{saved=JSON.parse(sessionStorage.getItem(storageKey()))||{}}catch{}
+    for(const k of levels){const {input,out}=sliders[k];input.value=saved[k]??defaults[k];out.value=Number(input.value).toFixed(2)}
+  }
+  function renderTree(){
+    cards.replaceChildren();
+    const maps=Object.fromEntries(levels.map(k=>[k,new Map(tree.levels[k].map(n=>[n.id,n]))]));
+    function branch(k,n){
+      while(n.children?.length===1){k=levels[levels.indexOf(k)+1];n=maps[k].get(n.children[0])}
+      const box=el('details'),heading=el('summary'),title=el('span',n.label);
+      title.dataset.topic=n.id;
+      const projects=n.projects.map(p=>p.split(/[\\/]/).filter(Boolean).at(-1));
+      heading.append(title,' · '+(projects.join(' + ')||'No assigned projects')+' · '+n.count+' items');
+      box.append(heading);
+      if(n.summary)box.firstChild.title=n.summary;
+      box.ontoggle=()=>{
+        if(!box.open||box.children.length>1)return;
+        if(n.children){const next=levels[levels.indexOf(k)+1];for(const id of n.children){const child=maps[next].get(id);if(!cross.checked||child.projects.length>=2)box.append(branch(next,child))}
+          if(box.children.length===1)box.append(el('small','Projects are in separate child clusters. Clear the filter to view them.'))}
+        else for(const m of tree.members[n.id]){
+          const section=el('section'),button=el('button',m.label);button.onclick=()=>openMember(m.id);
+          section.append(button,el('small',m.project||'Unassigned'));
+          for(const e of m.evidence)section.append(el('blockquote',e.excerpt));
+          box.append(section);
+        }
+      };return box;
+    }
+    for(const n of tree.levels[level.value])if(!cross.checked||n.projects.length>=2)cards.append(branch(level.value,n));
+    if(!cards.childElementCount)cards.append(el('p',cross.checked?'No clusters at this level cover two assigned projects.':'No clusters at this level.'));
+    status.textContent=levels.map(k=>tree.levels[k].length+' '+k).join(' · ')+' · '+tree.unclustered+' of '+tree.items+' items outside topics.';
+    if(tree.namingError)status.textContent+=' '+tree.namingError+' Run discovery again to retry.';
+    else if(tree.loading)status.textContent+=' Naming topics…';
+  }
+  cross.onchange=level.onchange=()=>{if(tree)renderTree()};
+  discover.onclick=async()=>{
+    const epoch=++generation,thresholds=Object.fromEntries(levels.map(k=>[k,Number(sliders[k].input.value)]));
+    sessionStorage.setItem(storageKey(),JSON.stringify(thresholds));tree=null;cards.replaceChildren();
+    level.disabled=discover.disabled=true;panel.disabled=true;go.disabled=true;threshold.disabled=true;
+    status.textContent='Discovering three levels…';
+    try{
+      const res=await fetch('/api/topics',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson'},body:JSON.stringify({...selectedScope(),action:'hierarchy',thresholds}),signal});
+      if(!res.ok)throw Error((await res.json()).error||'Discovery failed');
+      const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer='',done=false;
+      try{while(!done){
+        const part=await reader.read();if(part.done)throw Error('Discovery stream ended early.');
+        if(signal.aborted||epoch!==generation)return;
+        const lines=(buffer+part.value).split('\n');buffer=lines.pop();
+        for(const line of lines){
+          const event=JSON.parse(line);
+          if(event.error)throw Error(event.error);
+          if(event.tree){tree=event.tree;tree.loading=true;panel.disabled=level.disabled=false;renderTree()}
+          else if(event.done){done=true;tree.loading=false;tree.namingError=event.namingError;status.textContent=status.textContent.replace(' Naming topics…','')+(event.namingError?' '+event.namingError:'')}
+          else{const n=tree.levels[event.level].find(n=>n.id===event.id);Object.assign(n,{label:event.label,summary:event.summary});
+            const title=cards.querySelector('[data-topic="'+event.id+'"]');if(title){title.textContent=n.label;title.parentElement.title=n.summary||''}}
+        }
+      }}finally{await reader.cancel()}
+    }catch(e){if(!signal.aborted&&epoch===generation)status.textContent=e.message}
+    finally{if(!signal.aborted&&epoch===generation)panel.disabled=discover.disabled=go.disabled=threshold.disabled=false}
+  };
   async function loadSetting(){
-    const epoch=++generation;cards.replaceChildren();go.disabled=threshold.disabled=true;value.textContent='';
+    const epoch=++generation;resetTree();panel.disabled=false;cards.replaceChildren();go.disabled=threshold.disabled=true;value.textContent='';
     if(!projects.length)return;
     try{
       const data=await request('topics',{...selectedScope(),action:'saved'});
@@ -50,6 +128,7 @@ export function topicsView(root,status,account,records,signal,openMember){
   form.onsubmit=event=>{event.preventDefault();void show()};
   async function show(saved){
     const epoch=++generation,scope=selectedScope();
+    tree=null;level.disabled=true;
     const active=()=>!signal.aborted && epoch===generation;
     go.disabled=true;cards.replaceChildren();status.textContent='Comparing source evidence…';
     try{

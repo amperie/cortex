@@ -17,6 +17,12 @@ Open **Ingest** and choose a destination. **New ingest database** starts with an
 
 **Pablo’s reading folders** is the initial selection. The picker opens `06 Reading Library` and checks its subfolders, including Books. Use **Up one folder** or **Open folder** to browse the live mount. Check a folder to include all its descendants. The selection summary shows the paths that **Run ingest** will copy. Browsing and refreshing only list directory names. Other presets keep the personal Drive limited to reading folders until you choose additional paths.
 
+Choose **Refresh sources** to discover conversations in enrolled Codex folders and ChatGPT or Claude export inboxes. Expand **Choose conversations** to search titles and check individual chats. Checking the collection selects every discovered chat in it. **What will be imported** summarizes the selection. If the personal Drive mount is offline, an available frozen reading snapshot appears as a separate source.
+
+On the Z440, place a ChatGPT export ZIP or its extracted `conversations.json` files in `~/cortex/imports/inboxes/chatgpt/`, then refresh. Discovery reads the export and lists titles and message counts before you choose which conversations to import.
+
+**Check sources without importing** checks the selected conversations, source files, worker access, and destination. A new database requires a working `CORTEX_PROVISION_DSN`. Live imports honor existing project and chat exclusions. **Run ingest** repeats the checks before writing. A successful check describes source availability at that moment. The run reports its own completion and indexing status.
+
 On the Z440, mount a read-only share of W11’s `I:\My Drive` at `/mnt/cortex-w11-my-drive` before starting Cortex. Both the manual ingest service and the API need read access. The default deployment binds this directory into the API container read-only. If you choose a different mountpoint, update both `personalDrive.mountPath` and the server volume in `config.yaml`. An empty or unavailable mount appears offline. The picker reads the live directory tree and requires no snapshot publication. Shortcuts and Google-native pointers are cataloged as metadata when their folder is ingested.
 
 ## Manual Z440 installation

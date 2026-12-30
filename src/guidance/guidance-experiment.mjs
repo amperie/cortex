@@ -8,11 +8,11 @@ export function experimentRequest(brief,items,standards,budget){
     'Return status (proposed or insufficient), hypothesis, comparison, decision, limitation and evidence (an array of span keys).',
     JSON.stringify({brief,standards,passages})
   ].join('\n');
-  for(const {id,record,project,excerpt} of items){
+  for(const {id,record,project,excerpt,event_time,time_basis,time_precision} of items){
     const pieces=excerpt.slice(0,900).split(/(?<=[.!?])\s+|\n+/);
     const spans=Object.fromEntries(pieces.map(s=>s.trim()).filter(s=>s.length>=8).map((s,i)=>[id+'.'+(i+1),s]));
     if(!Object.keys(spans).length)continue;
-    passages.push({id,record,project,spans});
+    passages.push({id,record,project,event_time,time_basis,time_precision,spans});
     if(Buffer.byteLength(prompt())+64>budget)passages.pop();
   }
   const citations=new Map(passages.flatMap(p=>Object.entries(p.spans).map(([key,quote])=>[key,{id:p.id,quote}])));

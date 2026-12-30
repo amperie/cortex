@@ -16,7 +16,7 @@ FOLDER = "application/vnd.google-apps.folder"
 DOC = "application/vnd.google-apps.document"
 PDF = "application/pdf"
 NATIVE_PDF = {"application/vnd.google-apps.presentation", "application/vnd.google-apps.spreadsheet"}
-FIELDS = "id,name,mimeType,version,parents,trashed,webViewLink,size,driveId,capabilities(canDownload)"
+FIELDS = "id,name,mimeType,version,createdTime,modifiedTime,parents,trashed,webViewLink,size,driveId,capabilities(canDownload)"
 LIMIT = 10_000_000
 
 
@@ -251,6 +251,8 @@ def sync(db, api, account, enrollment, force=False):
             dirty,token=api.changes(state[1],known)
         else:
             dirty,token=True,api.token()
+        if not dirty:
+            dirty=bool(db.execute("SELECT 1 FROM documents WHERE account=%s AND drive->>'source'='drive-api' AND NOT drive ? 'timeChecked' LIMIT 1",(account,)).fetchone())
         if dirty:
             files=inventory(api,enrollment)
             controls,filing=drive_filing(api,files,enrollment["roots"])
@@ -265,6 +267,11 @@ def sync(db, api, account, enrollment, force=False):
                 parent=next((document_id(p) for p in f.get("parents",[]) if p in files),None)
                 meta={"source":"drive-api","fileId":fid,"version":f["version"],"mimeType":f["mimeType"],
                       "parent":parent,"canDownload":bool(f.get("capabilities",{}).get("canDownload"))}
+                meta["timeChecked"]=True
+                meta.update({k:f[k] for k in ("createdTime","modifiedTime") if f.get(k)})
+                if previous and previous.get("version")==meta["version"] and previous.get("canDownload")==meta["canDownload"] and not previous.get("timeChecked"):
+                    previous={**previous,**meta}
+                    db.execute("UPDATE documents SET drive=%s WHERE account=%s AND id=%s",(Jsonb(previous),account,key))
                 if previous and (all(previous.get(k)==v for k,v in meta.items()) or
                                  (not enabled and meta["canDownload"])):
                     if old_source!=source:

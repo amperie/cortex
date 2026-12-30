@@ -122,7 +122,7 @@ async function drain(account, policy, feed) {
 const hash=value=>createHash("sha256").update(value).digest("hex");
 async function upload(chat,account,revision,feed,policy){
   const key=JSON.stringify([account,chat.id]);
-  const generation=JSON.stringify([chat.project,policy.import_mode,policy.replay_generation??revision]);
+  const generation=JSON.stringify(['source-time-v1',chat.project,policy.import_mode,policy.replay_generation??revision]);
   const previous=cache[key]?.turns;
   if(cache[key]?.generation!==generation)cache[key]={generation,turns:{},dirty:true};
   const state=cache[key],pendingFiles=[];
@@ -140,8 +140,9 @@ async function upload(chat,account,revision,feed,policy){
     const {attachments,...fields}=message,turn={...fields,position};
     if(message.role==='assistant' && attachments?.length)turn.hasOutputs=true;
     const id=JSON.stringify(message.id),saved=manifest.get(message.id);
-    const signature=hash(JSON.stringify(turn));
-    if(saved && !policy.replay_pending && saved.hash===hash(turn.text) && saved.role===turn.role && saved.position===position &&
+    // Overlapping exports can carry the same message in differently dated files.
+    const signature=hash(JSON.stringify({...turn,folderCreated:undefined}));
+    if(saved && (!turn.folderCreated||saved.folder_created) && (!turn.createdAt||saved.message_created) && !policy.replay_pending && saved.hash===hash(turn.text) && saved.role===turn.role && saved.position===position &&
       (saved.parent_id??null)===(turn.parent??null) && (saved.source_time?Date.parse(saved.source_time):null)===(turn.at?Date.parse(turn.at):null))
       state.turns[id]={signature,body:saved.hash};
     const prior=state.turns[id];
@@ -175,6 +176,7 @@ async function upload(chat,account,revision,feed,policy){
   return {pending,uploaded,skipped};
 }
 async function cycle() {
+  const selected=conf.manual && conf.chatIds ? new Set(conf.chatIds) : null;
   let revision;
   const applied=new Map();
   const staticFeeds=conf.feeds||[];
@@ -186,6 +188,7 @@ async function cycle() {
   }
   for (const configured of feeds) {
     let feed=configured;
+    const processed=selected && new Set();
     let uploadedTurns=0, skippedTurns=0, chats = 0,
       turns = 0,
       errors = 0;
@@ -217,7 +220,7 @@ async function cycle() {
           scheduled.add(feed.account);
           const markdown=(p.folders||[]).filter(f=>f.kind==='markdown');
           if(markdown.length)feeds.push({account:feed.account,markdown,kind:'markdown',revision});
-          for(const f of (p.folders||[]).filter(f=>f.kind!=='markdown'))feeds.push({account:feed.account,folderId:f.id,kind:f.kind,folder:f.folder,revision});
+          for(const f of (p.folders||[]).filter(f=>f.kind!=='markdown'))feeds.push({account:feed.account,folderId:f.id,kind:f.kind,folder:f.folder,lastScan:f.checked,revision});
         }
         if(feed.settingsOnly){applied.set(feed.account,revision);continue}
         if(feed.folderId){
@@ -247,6 +250,7 @@ async function cycle() {
           continue;
         }
         if(conf.manual && conf.project && chat.project!==conf.project)continue;
+        if(selected && !selected.has(chat.id))continue;
         chats++;
         turns += chat.turns.length;
         if (probe) continue;
@@ -270,8 +274,10 @@ async function cycle() {
           const receipt=await upload(chat,feed.account,policy.revision,feed,policy);
           uploadedTurns+=receipt.uploaded;skippedTurns+=receipt.skipped;
           if(receipt.pending)pendingPaths.add(attachmentSource.source);
+          else processed?.add(chat.id);
         }catch(error){if(!error.analysisPending)throw error;if(!feed.folderId)await spoolChat(feed,chat);pendingPaths.add(attachmentSource.source);errors++;}
       }
+      if(processed && processed.size!==selected.size)throw Error('Some selected chats were unavailable or skipped');
     } catch (e) {
       errors++;
       log.warn('capture.feed_failed',{feed:feed.kind});

@@ -1,3 +1,5 @@
+import {timeline} from './timeline.mjs';
+import {applyWindow,inWindow} from './time-window.mjs';
 import {randomUUID} from 'node:crypto';
 import {log} from '../logging.mjs';
 import {searchPassages,embedQuery,savedOriginSql} from './passage-search.mjs';
@@ -7,22 +9,22 @@ const bad=(message,code=400)=>{throw Object.assign(Error(message),{code});};
 const text=(v,max)=>typeof v==='string' && v.length>0 && v.length<=max && !v.includes('\0');
 const uuid=v=>typeof v==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 const identity=v=>typeof v==='string' && /^[1-9][0-9]{0,17}$/.test(v);
-const currentJoin=`FROM source_records r JOIN source_versions v ON v.version=r.current_version`;
+const currentJoin=`FROM source_records r JOIN dated_source_versions v ON v.version=r.current_version`;
 const historicalJoin=`FROM source_records r JOIN LATERAL (
   SELECT c.version,c.withdrawn FROM source_versions sv JOIN source_changes c USING(version)
   WHERE (sv.account,sv.project,sv.source,sv.native_id)=(r.account,r.project,r.source,r.native_id)
   AND c.change_id<=coalesce(nullif(current_setting('cortex.cutoff',true),''),'9223372036854775807')::bigint AND c.observed<=coalesce(nullif(current_setting('cortex.as_of',true),''),'infinity')::timestamptz ORDER BY c.observed DESC,c.change_id DESC LIMIT 1
-) h ON NOT h.withdrawn JOIN source_versions v ON v.version=h.version`;
+) h ON NOT h.withdrawn JOIN dated_source_versions v ON v.version=h.version`;
 const scoped=`r.account=$1 AND r.project=$2 AND r.visible`;
 function searchArgs(b){
   const {query='',kind='',status=''}=b;
   if(typeof query!=='string'||query.length>512||!['','state','run','metric'].includes(kind)||typeof status!=='string'||status.length>64) bad('Invalid filters');
   return [b.account,b.project,query,kind,status];
 }
-const filtered=`${scoped} AND ($3='' OR v.native_id=$3 OR v.payload->>'run_reference'=$3 OR v.payload->>'run'=$3
+const filtered=`${scoped} AND ${inWindow('v')} AND ($3='' OR v.native_id=$3 OR v.payload->>'run_reference'=$3 OR v.payload->>'run'=$3
   OR to_tsvector('simple',coalesce(v.payload->>'title','')||' '||v.native_id) @@ plainto_tsquery('simple',$3))
   AND ($4='' OR v.payload->>'kind'=$4) AND ($5='' OR v.payload->>'status'=$5)`;
-const summary=`v.version::text AS version,v.source,v.native_id,v.payload->>'title' AS title,v.payload->>'kind' AS kind`;
+const summary=`v.event_time,v.time_basis,v.time_precision,v.first_observed_at,v.version::text AS version,v.source,v.native_id,v.payload->>'title' AS title,v.payload->>'kind' AS kind`;
 
 export async function scopedTransaction(pool,b,fn){
   if(!text(b.account,512)||!text(b.project,512)) bad('Account and project required');
@@ -37,6 +39,7 @@ export async function scopedTransaction(pool,b,fn){
 export async function evidenceRequest(pool,op,b,bank,projects){
   return scopedTransaction(pool,b,async db=>{
     const scope=[b.account,b.project];
+    await applyWindow(db,b);
     let cutoff=b.cutoff;
     if(b.freeze===true && op==='search' && cutoff==null){
       cutoff=(await db.query('SELECT coalesce(max(change_id),0)::text AS cutoff FROM source_changes WHERE account=$1 AND project=$2',scope)).rows[0].cutoff;
@@ -45,15 +48,17 @@ export async function evidenceRequest(pool,op,b,bank,projects){
       if(cutoff!=='0' && !identity(cutoff))bad('Invalid change cutoff');
       await db.query("SELECT set_config('cortex.cutoff',$1,true)",[cutoff]);
     }
-    const joined=b.asOf||cutoff!=null?historicalJoin:currentJoin;
-    if(b.asOf){
-      if(typeof b.asOf!=='string'||!/(Z|[+-]\d\d:\d\d)$/.test(b.asOf)||!Number.isFinite(Date.parse(b.asOf)))bad('Use an ISO timestamp with timezone');
-      await db.query("SELECT set_config('cortex.as_of',$1,true)",[new Date(b.asOf).toISOString()]);
+    const asOf=b.asOf&&b.knownBy?(Date.parse(b.asOf)<Date.parse(b.knownBy)?b.asOf:b.knownBy):b.asOf||b.knownBy;
+    const joined=asOf||cutoff!=null?historicalJoin:currentJoin;
+    if(asOf){
+      if(typeof asOf!=='string'||!/(Z|[+-]\d\d:\d\d)$/.test(asOf)||!Number.isFinite(Date.parse(asOf)))bad('Use an ISO timestamp with timezone');
+      await db.query("SELECT set_config('cortex.as_of',$1,true)",[new Date(asOf).toISOString()]);
     }
     if(op==='passages'){
+      if(b.strategy==='timeline')return timeline(db,b,projects);
       if(!text(b.query,1000))bad('Query required');
       const result=await searchPassages(db,b,process.env.CORTEX_EMBED_URL?embedQuery:null,bank,projects);
-      if(b.groupChats===true){
+      if(b.groupChats===true&&!b.knownBy){
         const chats=[...new Set(result.hits.filter(h=>h.kind==='chat').map(h=>h.record))];
         const matched=result.hits.filter(h=>h.kind==='chat').map(h=>h.passage);
         const {rows}=chats.length?await db.query(`WITH ordered AS (
@@ -63,8 +68,8 @@ export async function evidenceRequest(pool,op,b,bank,projects){
           WHERE t.account=$1 AND c.project=ANY($2::text[]) AND t.id=ANY($3::text[])
           WINDOW w AS (PARTITION BY t.id ORDER BY t.position NULLS LAST,t.source_time NULLS LAST,t.turn ROWS UNBOUNDED PRECEDING)
         ), parts AS (
-          SELECT o.*,p.passage,p.first_char,p.excerpt FROM ordered o JOIN hydrated_passages p
-          ON p.record=o.id AND p.part=o.turn WHERE p.account=$1 AND p.project=ANY($2::text[]) AND p.current AND p.kind='chat'
+          SELECT o.*,p.passage,p.first_char,p.excerpt FROM ordered o JOIN dated_passages p
+          ON p.record=o.id AND p.part=o.turn WHERE p.account=$1 AND p.project=ANY($2::text[]) AND p.current AND ${inWindow('p')} AND p.kind='chat'
         ), wanted AS (
           SELECT DISTINCT id,exchange FROM parts WHERE passage=ANY($4::bigint[])
         )
@@ -86,8 +91,8 @@ export async function evidenceRequest(pool,op,b,bank,projects){
     }
     if(op==='passage'){
       if(!identity(b.passage))bad('Invalid passage');
-      const {rows:[r]}=await db.query(`SELECT passage::text,kind,record,part,first_char,char_count,excerpt,current,CASE WHEN kind='chat' THEN (SELECT title FROM chats c WHERE (c.account,c.id)=(p.account,p.record)) ELSE (SELECT title FROM documents d WHERE (d.account,d.id)=(p.account,p.record)) END AS title,${savedOriginSql} AS provenance
-        FROM hydrated_passages p WHERE account=$1 AND project=$2 AND passage=$3`,[...scope,b.passage]);
+      const {rows:[r]}=await db.query(`SELECT event_time,time_basis,time_precision,first_observed_at,passage::text,kind,record,part,first_char,char_count,excerpt,current,CASE WHEN kind='chat' THEN (SELECT title FROM chats c WHERE (c.account,c.id)=(p.account,p.record)) ELSE (SELECT title FROM documents d WHERE (d.account,d.id)=(p.account,p.record)) END AS title,${savedOriginSql} AS provenance
+        FROM dated_passages p WHERE account=$1 AND project=$2 AND passage=$3 AND ${inWindow('p')}`,[...scope,b.passage]);
       if(!r)bad('Passage unavailable',404);
       return r;
     }
@@ -103,20 +108,20 @@ export async function evidenceRequest(pool,op,b,bank,projects){
     if(op==='get'){
       if(!identity(b.version)) bad('Invalid version');
       const {rows:[record]}=await db.query(`SELECT ${summary},v.payload,v.observed,r.current_version=v.version AS current
-        FROM source_versions v JOIN source_records r USING(account,project,source,native_id) WHERE ${scoped} AND v.version=$3
+        FROM dated_source_versions v JOIN source_records r USING(account,project,source,native_id) WHERE ${scoped} AND v.version=$3 AND ${inWindow('v')}
         AND ($4::bigint IS NULL OR EXISTS(SELECT FROM source_changes c WHERE c.version=v.version AND NOT c.withdrawn AND c.change_id<=$4))`,[...scope,b.version,cutoff??null]);
       if(!record || (b.asOf && Date.parse(record.observed)>Date.parse(b.asOf))) bad('Evidence unavailable',404);
       const run=record.payload.run_reference??record.payload.run??(record.kind==='run'?record.native_id:null);
       const neighbors=run?(await db.query(`SELECT ${summary},
         CASE WHEN v.source='mongo-states' THEN 'cited by publication' WHEN v.source='mlflow-metrics' THEN 'has metric history'
         WHEN $5='metric' THEN 'measured in run' ELSE 'cites run' END AS relationship
-        ${joined} WHERE ${scoped} AND v.version<>$4 AND
+        ${joined} WHERE ${scoped} AND ${inWindow('v')} AND v.version<>$4 AND
         ((v.source='mlflow-runs' AND v.native_id=$3) OR ($5='run' AND v.source='mongo-states' AND v.payload->>'run_reference'=$3)
         OR ($5='run' AND v.source='mlflow-metrics' AND v.payload->>'run'=$3)) ORDER BY v.version LIMIT 100`,[...scope,run,b.version,record.kind])).rows:[];
       return {record,neighbors};
     }
     if(op==='select' && b.passages!==undefined){
-      if(['versions','exclude','kind','query','status','asOf','cutoff'].some(k=>b[k]!=null))bad('Choose passage IDs or a structured record selection');
+      if(['versions','exclude','kind','query','status','asOf','cutoff','eventFrom','eventBefore','knownBy'].some(k=>b[k]!=null))bad('Choose passage IDs or a structured record selection');
       if(!Array.isArray(b.passages)||!b.passages.length||b.passages.length>10000||!b.passages.every(identity))bad('Invalid passage selection');
       const ids=[...new Set(b.passages)],id=randomUUID();
       const {rows:[r]}=await db.query('SELECT count(*)::int AS count FROM hydrated_passages WHERE account=$1 AND project=$2 AND passage=ANY($3::bigint[])',[...scope,ids]);
@@ -128,7 +133,7 @@ export async function evidenceRequest(pool,op,b,bank,projects){
       const explicit=b.versions??null,excluded=b.exclude??[];
       for(const ids of [explicit,excluded]) if(ids!==null && (!Array.isArray(ids)||ids.length>10000||!ids.every(identity)))bad('Invalid selection');
       const args=searchArgs(b),id=randomUUID();
-      await db.query('INSERT INTO evidence_sets(id,account,project,filters) VALUES($1,$2,$3,$4)',[id,...scope,{query:args[2],kind:args[3],status:args[4],asOf:b.asOf,cutoff}]);
+      await db.query('INSERT INTO evidence_sets(id,account,project,filters) VALUES($1,$2,$3,$4)',[id,...scope,{query:args[2],kind:args[3],status:args[4],eventFrom:b.eventFrom,eventBefore:b.eventBefore,knownBy:b.knownBy,asOf:b.asOf,cutoff}]);
       const {rowCount:count}=await db.query(`INSERT INTO evidence_set_members SELECT $6::uuid,v.version ${joined}
         WHERE ${filtered} AND ($7::bigint[] IS NULL OR v.version=ANY($7)) AND NOT(v.version=ANY($8::bigint[]))`,[...args,id,explicit,excluded]);
       return {selection:id,count};
@@ -140,9 +145,9 @@ export async function evidenceRequest(pool,op,b,bank,projects){
       const cursor=b.cursor??'0',limit=b.limit??25,query=b.query??'';
       if((cursor!=='0'&&!identity(cursor))||!Number.isInteger(limit)||limit<1||limit>100||typeof query!=='string'||query.length>512)bad('Invalid member search');
       const passageSet=selection.filters.passages;
-      const sql=passageSet?`SELECT p.passage::text AS passage,p.kind,p.record,p.part,p.excerpt FROM hydrated_passages p
+      const sql=passageSet?`SELECT p.passage::text AS passage,p.kind,p.record,p.part,p.event_time,p.time_basis,p.time_precision,p.first_observed_at,p.excerpt FROM dated_passages p
         WHERE p.account=$1 AND p.project=$2 AND p.passage=ANY($3::bigint[]) AND p.passage>$4 AND ($5='' OR p.words @@ plainto_tsquery('simple',$5)) ORDER BY p.passage`:
-        `SELECT ${summary} FROM evidence_set_members m JOIN source_versions v USING(version) JOIN source_records r USING(account,project,source,native_id)
+        `SELECT ${summary} FROM evidence_set_members m JOIN dated_source_versions v USING(version) JOIN source_records r USING(account,project,source,native_id)
         WHERE ${scoped} AND m.id=$3 AND v.version>$4 AND ($5='' OR v.native_id=$5 OR to_tsvector('simple',coalesce(v.payload->>'title','')||' '||v.native_id) @@ plainto_tsquery('simple',$5)) ORDER BY v.version`;
       const {rows}=await db.query(sql+' LIMIT $6',[...scope,passageSet??b.selection,cursor,query,limit+1]);
       return {hits:rows.slice(0,limit),next:rows.length>limit?(rows[limit-1].passage??rows[limit-1].version):null};
@@ -164,7 +169,7 @@ export async function evidenceRequest(pool,op,b,bank,projects){
         return n.rows[0].n===selection.filters.passages.length?r:{state:'unavailable',reason:'Selection access changed'};
       }
       const {rows:[members]}=await db.query(`SELECT count(*) FILTER(WHERE r.visible)::int AS accessible,
-        count(*) FILTER(WHERE NOT r.visible)::int AS withdrawn FROM evidence_set_members m JOIN source_versions v USING(version)
+        count(*) FILTER(WHERE NOT r.visible)::int AS withdrawn FROM evidence_set_members m JOIN dated_source_versions v USING(version)
         JOIN source_records r USING(account,project,source,native_id) WHERE m.id=$1`,[b.selection]);
       if(members.withdrawn || (r.result?.groups && members.accessible!==r.result.groups.reduce((n,g)=>n+g.count,0)))
         return {state:'unavailable',reason:'Selection access changed'};
@@ -175,7 +180,7 @@ export async function evidenceRequest(pool,op,b,bank,projects){
 }
 
 async function structuredAnswer(db,job){
-  const members=`FROM evidence_set_members m JOIN source_versions v USING(version)
+  const members=`FROM evidence_set_members m JOIN dated_source_versions v USING(version)
     JOIN source_records r USING(account,project,source,native_id) WHERE m.id=$1 AND r.visible`;
   const args=[job.selection];
   const groups=(await db.query(`SELECT v.source,v.payload->>'status' AS status,count(*)::int AS count
