@@ -1038,5 +1038,621 @@
       "title": "Assess real-time run streaming",
       "provenance": null
     }
+  },
+  {
+    "tag": "3.2",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run? A run can contain repeated loops and multiple attempts at one step.",
+      "provider": "anthropic"
+    },
+    "ms": 53197,
+    "response": {
+      "queries": {
+        "task": "hierarchical workflow run iteration inspection",
+        "mechanism": "focus plus context trace visualization",
+        "alternative": "aggregate metrics versus individual execution logs"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13185"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ac5eceeb2353a75a4c67333e48035a8e682ea8df333c96179656e0a453e6b9d2",
+          "passage": "13604"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12100"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "passage": "11179"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d71b8a5e345a32e2dffddcca4a5b2e7e73f8e4d81b3f9f2ba2a136fc8343ba26",
+          "passage": "8356"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "bc5912759638f4821c1ca769b8d3dcbb4f47eea7f6764e2d5c25d42dd204016b",
+          "passage": "2883"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The lookup function builds record keys from condition plus, where relevant, p and seed (e.g. `{pk}|scrambled|{p:.2f}|s{seed}`), and a separate `pooled` function drops missing records and pools several seeds' correctness into one accuracy with a Wilson CI.",
+          "transfer": "Give every step execution a composite address (run, loop path, iteration, step, attempt). The operator can then open one exact record, while a separate roll-up shows the overall run, built from the same records.",
+          "limit": "Seeds are parallel replicates that can be pooled; iterations and retries are ordered and causally dependent, so averaging them would hide what happened. `pooled` also drops missing records silently, whereas an operator view must show gaps.",
+          "action": "Define the key schema `run/loop[i]/.../step/attempt`, then prototype a detail view for one key with a persistent breadcrumb and run timeline. Test it on a run with nested loops and a retried step, marking missing records explicitly.",
+          "review": "The excerpt shows the composite keys, the None-dropping and the pooling with Wilson CI; the run/loop/iteration/step/attempt address directly handles nested loops and retries while keeping run context, and the limit on ordered attempts and silent gaps is meaningful.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "bc5912759638f4821c1ca769b8d3dcbb4f47eea7f6764e2d5c25d42dd204016b",
+            "title": "NURESA_Evo2_LoRA_MC_Sweep_V1.3.ipynb",
+            "passage": "2883",
+            "quote": "cond, p=None, seed=0):\n    pk = pk_for(p) if p is not None else None\n    if cond in (\"native\", \"vanilla\", \"full\", \"vault_sanity\"):\n        return RECORDS.get(f\"{pk}|{cond}\")\n    if cond == \"scrambled\":\n        return RECORDS.get(f\"{pk}|scrambled|{p:.2f}|s{seed}\")\n    return RECORDS.get(f\"{pk}|{cond}|{p:.2f}\")\n\n\ndef pooled(recs):\n    \"\"\"Pool several seeds' correctness into one accuracy + Wilson CI.\"\"\"\n    recs = [r for r in recs if r is not None]\n    if not recs:\n        return None\n    cs = np.c"
+          },
+          "id": "4bbe11c7-aa27-4340-a8e8-c16bbc986846"
+        },
+        {
+          "observation": "The sequential fine-tuning loop checkpoints after each task for crash recovery.",
+          "transfer": "Use loop boundaries as inspection points: save a state snapshot at the end of each iteration so an operator can compare the state before and after it without replaying the run.",
+          "limit": "These checkpoints are for recovery, not explanation. They may lack inputs, logs and decisions, and a per-task snapshot would not by itself distinguish failed attempts within a task.",
+          "action": "At each iteration boundary, write a small manifest with the iteration key, parent run, start and end state references, and a list of all attempts with their status. Link each manifest from the run timeline.",
+          "review": "The excerpt states the sequential loop checkpoints after each task for crash recovery; per-iteration manifests with parent run, state references and attempt lists advance the brief, and the recovery-versus-explanation limit is specific, though nested loops are only lightly addressed.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "d71b8a5e345a32e2dffddcca4a5b2e7e73f8e4d81b3f9f2ba2a136fc8343ba26",
+            "title": "NURESA_Transformer_Experiment_v3_16.ipynb",
+            "passage": "8356",
+            "quote": "## Cell 11: Sequential fine-tuning loop\n\nCheckpoints after each task for crash recovery."
+          },
+          "id": "38e75736-8dcb-45e4-817e-0867c9d6ddec"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "2883"
+    },
+    "ms": 313,
+    "response": {
+      "passage": "2883",
+      "kind": "document",
+      "record": "bc5912759638f4821c1ca769b8d3dcbb4f47eea7f6764e2d5c25d42dd204016b",
+      "part": "27",
+      "first_char": 1000,
+      "char_count": 1000,
+      "excerpt": "cond, p=None, seed=0):\n    pk = pk_for(p) if p is not None else None\n    if cond in (\"native\", \"vanilla\", \"full\", \"vault_sanity\"):\n        return RECORDS.get(f\"{pk}|{cond}\")\n    if cond == \"scrambled\":\n        return RECORDS.get(f\"{pk}|scrambled|{p:.2f}|s{seed}\")\n    return RECORDS.get(f\"{pk}|{cond}|{p:.2f}\")\n\n\ndef pooled(recs):\n    \"\"\"Pool several seeds' correctness into one accuracy + Wilson CI.\"\"\"\n    recs = [r for r in recs if r is not None]\n    if not recs:\n        return None\n    cs = np.concatenate([metrics(r)[\"correct\"] for r in recs])\n    lo, hi = wilson(int(cs.sum()), len(cs))\n    return {\"acc\": cs.mean(), \"lo\": lo, \"hi\": hi,\n            \"macro_f1\": float(np.mean([metrics(r)[\"macro_f1\"] for r in recs])),\n            \"recall\": np.mean([metrics(r)[\"recall\"] for r in recs], axis=0),\n            \"correct0\": metrics(recs[0])[\"correct\"]}\n\n\ndef fmt(m):\n    return \"      n/a      \" if m is None else f\"{100 * m['acc']:5.1f}% [{100 * m['lo']:4.1f},{100 * m['hi']:5.1f}]\"\n\n\nROWS = []\npri",
+      "current": true,
+      "title": "NURESA_Evo2_LoRA_MC_Sweep_V1.3.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "8356"
+    },
+    "ms": 334,
+    "response": {
+      "passage": "8356",
+      "kind": "document",
+      "record": "d71b8a5e345a32e2dffddcca4a5b2e7e73f8e4d81b3f9f2ba2a136fc8343ba26",
+      "part": "22",
+      "first_char": 0,
+      "char_count": 88,
+      "excerpt": "## Cell 11: Sequential fine-tuning loop\n\nCheckpoints after each task for crash recovery.",
+      "current": true,
+      "title": "NURESA_Transformer_Experiment_v3_16.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.3",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run? A run can contain repeated loops and multiple attempts at one step. Operators need both readable outcomes and the original inputs, outputs and errors when diagnosing a failed attempt.",
+      "provider": "anthropic"
+    },
+    "ms": 45562,
+    "response": {
+      "queries": {
+        "task": "workflow run iteration inspection UI",
+        "mechanism": "distributed tracing hierarchical span drilldown",
+        "alternative": "log aggregation correlation ID filtering"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "97e302caabd923f4576e192acc46c54007861efdfd02de6fcbe1504f854d296c",
+          "passage": "5658"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "01a03690-57e3-7d71-8933-4ba3d38379bf",
+          "passage": "258"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "fa60619e2b441e7b46a4abf0d86dee15acd38628190c8aece5c1292e4d30002e",
+          "passage": "4336"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13145"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dd708eedb52c021112e9f36b32c64cab4fac3dfe208cb4681f73c2c4c6231d85",
+          "passage": "5725"
+        },
+        {
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "kind": "chat",
+          "record": "01a0edcd-bd7b-7550-bccb-d99865ab9732",
+          "passage": "642"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "A sequential fine-tuning loop is described as checkpointing after each task for crash recovery.",
+          "transfer": "Use the loop's natural boundary as the unit of record: each iteration gets a stable, addressable snapshot that an operator can open from the overall run timeline.",
+          "limit": "These checkpoints are for resuming, not diagnosis. The excerpt does not mention saving inputs, outputs or errors, and a checkpoint written after a task may miss the attempt that failed. It states a design, not a measured result.",
+          "action": "Define a record keyed by run, loop, iteration, step and attempt. Write it at attempt start and finalize it on success or failure, with links to raw input, output and error. Test it by killing a step mid-attempt and confirming the partial record is still readable.",
+          "review": "The excerpt directly states per-task checkpointing for crash recovery in a sequential loop; the transfer to attempt-keyed records written at start fits the brief, and the limit clearly separates resuming from diagnosis and flags missed failed attempts.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "97e302caabd923f4576e192acc46c54007861efdfd02de6fcbe1504f854d296c",
+            "title": "Frozen_NURESA_Transformer_Experiment_v3_18.ipynb",
+            "passage": "5658",
+            "quote": "## Cell 11: Sequential fine-tuning loop\n\nCheckpoints after each task for crash recovery."
+          },
+          "id": "f23d25d1-b663-45ba-bb21-53c1e3482967"
+        },
+        {
+          "observation": "The exploration prompt requires the agent to inspect the complete available discovery history before proposing a new solution and to reason explicitly about both successful and failed attempts.",
+          "transfer": "Keep failed attempts as first-class history beside successful ones, so a selected attempt is read against its siblings and earlier iterations rather than only the final outcome.",
+          "limit": "The prompt guides an agent choosing its next proposal, not an operator diagnosing a past failure. Showing a person the complete history at once could bury the relevant iteration, and the excerpt reports no evidence of effectiveness.",
+          "action": "Prototype an iteration view with a persistent run breadcrumb, a list of all attempts per step with readable outcomes, and expandable raw input, output and error. Check it on a run where one step fails and then succeeds on retry.",
+          "review": "The excerpt explicitly requires inspecting the full history and reasoning about successful and failed attempts; the transfer yields a specific iteration view with run context, sibling attempts and raw data, bounded by the agent-versus-operator difference and overload risk.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+            "title": "dream-rsi.pdf",
+            "passage": "13145",
+            "quote": "Variables enclosed by dollar signs or braces are instantiated by the runtime\nsystem before execution.\nB.1. Exploration Prompt\nThe following prompt is used to guide the discovery agent during online exploration. It requires the\nagent to inspect the complete available discovery history before proposing a new solution, explicitly\nreason about both successful and failed attempts, and avoid repeatedly exploiting a locally saturated\ndirection.\nListing 1| Prompt used for online exploration.\n1 You must"
+          },
+          "id": "5ef871ea-4ce5-4e5f-9843-25e95676f5d7"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "5658"
+    },
+    "ms": 389,
+    "response": {
+      "passage": "5658",
+      "kind": "document",
+      "record": "97e302caabd923f4576e192acc46c54007861efdfd02de6fcbe1504f854d296c",
+      "part": "22",
+      "first_char": 0,
+      "char_count": 88,
+      "excerpt": "## Cell 11: Sequential fine-tuning loop\n\nCheckpoints after each task for crash recovery.",
+      "current": true,
+      "title": "Frozen_NURESA_Transformer_Experiment_v3_18.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13145"
+    },
+    "ms": 303,
+    "response": {
+      "passage": "13145",
+      "kind": "document",
+      "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+      "part": "18",
+      "first_char": 1000,
+      "char_count": 879,
+      "excerpt": "Variables enclosed by dollar signs or braces are instantiated by the runtime\nsystem before execution.\nB.1. Exploration Prompt\nThe following prompt is used to guide the discovery agent during online exploration. It requires the\nagent to inspect the complete available discovery history before proposing a new solution, explicitly\nreason about both successful and failed attempts, and avoid repeatedly exploiting a locally saturated\ndirection.\nListing 1| Prompt used for online exploration.\n1 You must read every historical proposal before proposing or implementing a new solution.\n2\n3 $direction_guidance\n4\n5 Variables (‘$node_dir‘, ‘$history_dir‘, ‘$baseline_dir‘, ‘$eval_program‘, ‘$problem_file‘) are\nfilled in by the calling system. ‘$node_dir‘ is your own attempt directory –- exclude it when\nscanning sibling ‘attempt_*/‘ dirs.\n6\n7 ## 1. Read the complete history first\n8\n18",
+      "current": true,
+      "title": "dream-rsi.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.1",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one?",
+      "provider": "anthropic"
+    },
+    "ms": 48178,
+    "response": {
+      "queries": {
+        "task": "knowledge distillation large to small",
+        "mechanism": "memoization amortized computation reuse",
+        "alternative": "small model independent training from scratch"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+          "passage": "12002"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "passage": "12630"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "8d60d7217aa3a2fb268e15f5afcdaecf26c0ed5e34a077e976c4c43252796796",
+          "passage": "13413"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+          "passage": "13502"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12457"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e8f95bc8d9291483c4975fdbc4a5709bfdb50fe8d870516c99c6cf568379e115",
+          "passage": "7405"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "In sequence-level distillation, a synthetic output generated by the teacher is used to train the student; the excerpt calls this efficient because it only requires running the teacher model once.",
+          "transfer": "Treat the larger model's outputs as a reusable asset: generate and store them once, then train the smaller model on them without calling the larger model again.",
+          "limit": "This reuses outputs through training, not the larger model's live computation. The student still pays training cost, and the excerpt describes sequence-to-sequence models, so benefit on other tasks or on inputs unlike the stored ones is not established.",
+          "action": "Cache the larger model's outputs on one task's training inputs, fine-tune the smaller model on them, and compare it on a held-out set with the same small model trained on the original labels.",
+          "review": "The excerpt states that teacher outputs train the student and that the teacher runs only once; caching them is a direct form of reuse, with a testable comparison and a clear limit to training-time reuse.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+            "title": "2304.14402v3.pdf",
+            "passage": "12002",
+            "quote": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effective"
+          },
+          "id": "2549822a-dad6-4a7b-945c-4ffa7781ab6b"
+        },
+        {
+          "observation": "Experiment 10 proposes training a larger source model, extracting memory registers, mapping them into a smaller model by layer matching, projection adapter or learned memory translator, and comparing to distillation and adapter transfer.",
+          "transfer": "Reuse internal state instead of outputs: translate the larger model's extracted memory into a form the smaller model can read.",
+          "limit": "This is a protocol, not a measured result. Differences in width, depth and representation may prevent a useful mapping, and a learned translator adds its own training cost.",
+          "action": "Run a minimal version with one large-small pair and a projection adapter, comparing against no transfer, shuffled memory registers and an output-distillation baseline with a matched training budget.",
+          "review": "The excerpt lists the source training, register extraction, three mapping options and comparisons; the transfer adds a distinct internal-state route with strong controls and admits it is an unproven protocol.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+            "title": "m_and_c_lifecycle_commercialization_summary.md",
+            "passage": "13502",
+            "quote": "payload with small performance loss\n```\n\n### Experiment 10: Cross-Architecture Transfer\n\nPurpose:\n\nTest the more ambitious claim that memories can move between different model sizes or architectures.\n\nProtocol:\n\n1. Train larger source model.\n2. Extract memory registers.\n3. Map into smaller model by:\n   - layer matching\n   - projection adapter\n   - learned memory translator\n4. Compare to distillation and adapter transfer.\n\nSuccess criteria:\n\n- smaller model improves from transferred memory\n- tran"
+          },
+          "id": "b8f03700-010d-49ba-8395-a24f34e48038"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12002"
+    },
+    "ms": 264,
+    "response": {
+      "passage": "12002",
+      "kind": "document",
+      "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+      "part": "3",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effectiveness of sequence-\nlevel distillation (Costa-jussà et al., 2022; Behnke\net al., 2021; Bogoychev et al., 2020). In our work,\nwe adopt sequence-level distillation using the out-\nput of gpt-3.5-turbo to train our model. Our\napproach stands out by training on a significantly\nlarger dataset and distilling it into much smaller\nmodels. Additionally, we provide various student\nmodels as part of our contributions.\n3 Dataset Generation\nOur approach involves the distillation of knowledge\nfrom large language",
+      "current": true,
+      "title": "2304.14402v3.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13502"
+    },
+    "ms": 356,
+    "response": {
+      "passage": "13502",
+      "kind": "document",
+      "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+      "part": "1",
+      "first_char": 18000,
+      "char_count": 1000,
+      "excerpt": "payload with small performance loss\n```\n\n### Experiment 10: Cross-Architecture Transfer\n\nPurpose:\n\nTest the more ambitious claim that memories can move between different model sizes or architectures.\n\nProtocol:\n\n1. Train larger source model.\n2. Extract memory registers.\n3. Map into smaller model by:\n   - layer matching\n   - projection adapter\n   - learned memory translator\n4. Compare to distillation and adapter transfer.\n\nSuccess criteria:\n\n- smaller model improves from transferred memory\n- transfer is cheaper than distillation\n- memory mapping is stable across seeds\n\nThis is higher risk, but commercially powerful if it works.\n\n### Experiment 11: Partner Pilot Demo\n\nPurpose:\n\nCreate a buyer-readable proof of value.\n\nPick one practical scenario:\n\n- personalized wearable model\n- enterprise assistant profile transfer\n- robotics fleet update\n- protein model domain adaptation\n\nBuild a demo showing:\n\n```text\none source learns\nmemory is extracted\nmany instances receive memory\nperformance impr",
+      "current": true,
+      "title": "m_and_c_lifecycle_commercialization_summary.md",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.2",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one? The repeated work happens before the first generated token; we can learn a translation once.",
+      "provider": "anthropic"
+    },
+    "ms": 46492,
+    "response": {
+      "queries": {
+        "task": "cross-model KV cache translation prefill",
+        "mechanism": "learned latent space alignment stitching",
+        "alternative": "prompt compression versus prefill reuse"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12413"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12727"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+          "passage": "12002"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "97e302caabd923f4576e192acc46c54007861efdfd02de6fcbe1504f854d296c",
+          "passage": "5639"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "passage": "12574"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dd708eedb52c021112e9f36b32c64cab4fac3dfe208cb4681f73c2c4c6231d85",
+          "passage": "5706"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The excerpt states that swapping between different-sized models in a family \"forces the receiver to repay the prefill from scratch\"; its title names \"A Closed-Form Linear Mapping for Prefill Reuse\" via cross-model KV cache transfer.",
+          "transfer": "Treat the larger model's KV cache as the reusable work: fit a linear map once from its keys and values to the smaller model's, then apply it at each handoff instead of re-running prefill.",
+          "limit": "The title limits the scope to LLM families, so transfer across unrelated architectures or tokenizers is unsupported. The excerpt cuts off before any method details or results, so quality and speedup remain unknown here.",
+          "action": "Pick one large/small pair from the same family with a shared tokenizer. Run both on the same calibration prompts, fit a least-squares KV map per layer, then on held-out prompts compare the small model's next-token KL divergence and time to first token using mapped cache versus native prefill.",
+          "review": "The excerpt directly states the prefill repayment and the title names a closed-form linear mapping for KV reuse; the per-layer fit with held-out KL and time-to-first-token tests addresses the brief, bounded to same-family models.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+            "title": "Cross-Model KV Cache Transfer.pdf",
+            "passage": "12413",
+            "quote": "Cross-Model KV Cache Transfer in LLM Families:\nA Closed-Form Linear Mapping for Prefill Reuse\nTaekyung Heo Rasoul Shafipour Ritchie Zhao Maximilian Golub\nMohammad Mahdi Kamani Ritika Borkar Makesh Tarun Chandran\nPantea Zardoshti Bita Darvish Rouhani\nNVIDIA\nAbstract\nProduction deployments often swap between different-sized models in a family for\ncost-quality cascading, mid-conversation switching, and routing, and each swap\nforces the receiver to repay the prefill from scratch. We propose cross-mo"
+          },
+          "id": "da0a5c1f-987a-4ec2-9288-af634bf3a88f"
+        },
+        {
+          "observation": "The excerpt says sequence-level distillation trains the student on synthetic output generated by the teacher, and is efficient because it \"only requires running the teacher model once\".",
+          "transfer": "Pay the large-model cost once offline: record its caches on a fixed calibration set, paired with the small model's caches, and reuse those pairs for every fit of the translation.",
+          "limit": "Distillation changes the student's weights using output text; it does not reuse per-prompt computation or skip prefill. Here the larger model must still process each new prompt at runtime, and only the learning of the map is one-time.",
+          "action": "Save paired large/small KV caches for one calibration set, fit the map on increasing subsets, and plot held-out error against prompt count to find how much one-time data is enough.",
+          "review": "The excerpt states that synthetic teacher output trains the student and the teacher runs only once; caching paired KV data to measure how much calibration is needed advances the learn-once part, and the limit clearly separates this from runtime prefill reuse.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+            "title": "2304.14402v3.pdf",
+            "passage": "12002",
+            "quote": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effective"
+          },
+          "id": "12a19e74-1cab-4302-859f-c13ae3d28c52"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12413"
+    },
+    "ms": 295,
+    "response": {
+      "passage": "12413",
+      "kind": "document",
+      "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "Cross-Model KV Cache Transfer in LLM Families:\nA Closed-Form Linear Mapping for Prefill Reuse\nTaekyung Heo Rasoul Shafipour Ritchie Zhao Maximilian Golub\nMohammad Mahdi Kamani Ritika Borkar Makesh Tarun Chandran\nPantea Zardoshti Bita Darvish Rouhani\nNVIDIA\nAbstract\nProduction deployments often swap between different-sized models in a family for\ncost-quality cascading, mid-conversation switching, and routing, and each swap\nforces the receiver to repay the prefill from scratch. We propose cross-model KV\ncache transfer, where the receiver reuses the source’s KV cache, skipping prefill.\nWe find that cross-model KV has substantial linear structure across matched-KV\npairs, where source and target share KV head count and per-head dimension. On\nQwen3 14B→32B, one source layer explains 56% of variance in the target’s keys\nand 32% in values, rising to 79% and 65% with multiple source layers. Building\non this, we design a closed-form ridge mapper that operates per head and proceeds\nin three steps",
+      "current": true,
+      "title": "Cross-Model KV Cache Transfer.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12002"
+    },
+    "ms": 351,
+    "response": {
+      "passage": "12002",
+      "kind": "document",
+      "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+      "part": "3",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effectiveness of sequence-\nlevel distillation (Costa-jussà et al., 2022; Behnke\net al., 2021; Bogoychev et al., 2020). In our work,\nwe adopt sequence-level distillation using the out-\nput of gpt-3.5-turbo to train our model. Our\napproach stands out by training on a significantly\nlarger dataset and distilling it into much smaller\nmodels. Additionally, we provide various student\nmodels as part of our contributions.\n3 Dataset Generation\nOur approach involves the distillation of knowledge\nfrom large language",
+      "current": true,
+      "title": "2304.14402v3.pdf",
+      "provenance": null
+    }
   }
 ]

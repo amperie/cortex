@@ -1225,5 +1225,659 @@
       "title": "NURESA_Qwen25_Privacy_GSM8K_30pct(7).ipynb",
       "provenance": null
     }
+  },
+  {
+    "tag": "4.1",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one?",
+      "provider": "openai"
+    },
+    "ms": 50935,
+    "response": {
+      "queries": {
+        "task": "large-to-small model knowledge transfer",
+        "mechanism": "cross-system computation reuse",
+        "alternative": "distillation versus inference caching"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "8d60d7217aa3a2fb268e15f5afcdaecf26c0ed5e34a077e976c4c43252796796",
+          "passage": "13413"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12416"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+          "passage": "11996"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+          "passage": "13502"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "0f4a3b5e42f9de14f1f610cdb99ba05454ecafa9e2c7ab1c93d8a99ea1d57a8f",
+          "passage": "13549"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a64fc4912ac6bd54660173831b3bb106f378faba4ff2b7d2bced7bdb34749cda",
+          "passage": "13541"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Cross-model KV cache transfer maps cache values from one model to another.",
+          "transfer": "Reuse a larger model’s completed prompt processing by translating its KV cache for a smaller model.",
+          "limit": "The excerpt establishes neither successful large-to-small transfer nor net computational savings.",
+          "action": "Compare transferred-cache decoding against independent small-model prefill, measuring output quality, latency and translation overhead.",
+          "review": "The excerpt explicitly describes cross-model KV mapping; the proposed benchmark tests large-to-small reuse without assuming computational savings.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+            "title": "Cross-Model KV Cache Transfer.pdf",
+            "passage": "12416",
+            "quote": "s pipeline generalizes intra-model KV reuse. Cross-layer sharing [Brandon et al., 2024,\nWu and Tu, 2024, Chang et al., 2025] exploits redundancy within a model, and prefix caching [Zheng\net al., 2024, Gim et al., 2024] reuses KV across requests of the same model. Cross-model KV cache\ntransfer maps the cache values from one model to another.\nPreprint.\narXiv:2608.03893v1  [cs.LG]  4 Aug 2026"
+          },
+          "id": "80a39994-2edc-409b-a778-6b5391d6578a"
+        },
+        {
+          "observation": "LaMini-LM develops smaller language models using offline sequence distillation from LLMs.",
+          "transfer": "Reuse previously generated large-model responses as training examples for a smaller model.",
+          "limit": "Distillation requires training and transfers output behavior rather than intermediate computation.",
+          "action": "Fine-tune a small model on archived large-model responses and compare held-out accuracy against the untreated model.",
+          "review": "The excerpt establishes offline distillation from LLMs; the controlled fine-tuning test evaluates output reuse while distinguishing it from intermediate computation reuse.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+            "title": "2304.14402v3.pdf",
+            "passage": "11996",
+            "quote": "l., 2020).\nIn this work, we introduce LaMini-LM, a collec-\ntion of language models that stand out due to their\nsmaller size compared to the majority of existing\ninstruction-tuned models. We develop LaMini-LM\nmodels by employing sequence distillation (also\nknown as offline distillation) (Kim and Rush, 2016)\nfrom LLMs. While previous studies (Taori et al.,\n2023; Chiang et al., 2023; Anand et al., 2023) have\nattempted similar approaches, there are several\ngaps in the current literature that we aim"
+          },
+          "id": "a9787ab9-3d4f-412c-bd88-135ffb96d25c"
+        },
+        {
+          "observation": "The proposed experiment extracts memory registers from a larger model and maps them into a smaller one using layer matching, projection adapters or a learned translator.",
+          "transfer": "Treat learned memory as a reusable artifact that can be translated across model sizes.",
+          "limit": "This is an experimental protocol, not evidence that cross-architecture memory transfer works.",
+          "action": "Test one projection adapter on a narrow domain and compare against no transfer, distillation and adapter transfer under matched training budgets.",
+          "review": "The excerpt specifies the proposed memory-transfer protocol; the matched-budget comparison tests its effectiveness without treating the proposal as proven.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+            "title": "m_and_c_lifecycle_commercialization_summary.md",
+            "passage": "13502",
+            "quote": "payload with small performance loss\n```\n\n### Experiment 10: Cross-Architecture Transfer\n\nPurpose:\n\nTest the more ambitious claim that memories can move between different model sizes or architectures.\n\nProtocol:\n\n1. Train larger source model.\n2. Extract memory registers.\n3. Map into smaller model by:\n   - layer matching\n   - projection adapter\n   - learned memory translator\n4. Compare to distillation and adapter transfer.\n\nSuccess criteria:\n\n- smaller model improves from transferred memory\n- tran"
+          },
+          "id": "874159bf-1d0d-4038-b9d3-42e44ab3251d"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12416"
+    },
+    "ms": 326,
+    "response": {
+      "passage": "12416",
+      "kind": "document",
+      "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+      "part": "1",
+      "first_char": 3000,
+      "char_count": 392,
+      "excerpt": "s pipeline generalizes intra-model KV reuse. Cross-layer sharing [Brandon et al., 2024,\nWu and Tu, 2024, Chang et al., 2025] exploits redundancy within a model, and prefix caching [Zheng\net al., 2024, Gim et al., 2024] reuses KV across requests of the same model. Cross-model KV cache\ntransfer maps the cache values from one model to another.\nPreprint.\narXiv:2608.03893v1  [cs.LG]  4 Aug 2026",
+      "current": true,
+      "title": "Cross-Model KV Cache Transfer.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "11996"
+    },
+    "ms": 354,
+    "response": {
+      "passage": "11996",
+      "kind": "document",
+      "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+      "part": "1",
+      "first_char": 3000,
+      "char_count": 863,
+      "excerpt": "l., 2020).\nIn this work, we introduce LaMini-LM, a collec-\ntion of language models that stand out due to their\nsmaller size compared to the majority of existing\ninstruction-tuned models. We develop LaMini-LM\nmodels by employing sequence distillation (also\nknown as offline distillation) (Kim and Rush, 2016)\nfrom LLMs. While previous studies (Taori et al.,\n2023; Chiang et al., 2023; Anand et al., 2023) have\nattempted similar approaches, there are several\ngaps in the current literature that we aim to ad-\ndress. These gaps include: (i) the provision of a\nsmall-scale distilled dataset, (ii) limited diversity in\nthe dataset, (iii) a restricted number of models (typ-\nically only one), and (iv) a lack of comprehensive\nevaluation and analysis regarding the performance\nof the models. Additionally, it is important to note\narXiv:2304.14402v3  [cs.CL]  29 Jan 2024",
+      "current": true,
+      "title": "2304.14402v3.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13502"
+    },
+    "ms": 352,
+    "response": {
+      "passage": "13502",
+      "kind": "document",
+      "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+      "part": "1",
+      "first_char": 18000,
+      "char_count": 1000,
+      "excerpt": "payload with small performance loss\n```\n\n### Experiment 10: Cross-Architecture Transfer\n\nPurpose:\n\nTest the more ambitious claim that memories can move between different model sizes or architectures.\n\nProtocol:\n\n1. Train larger source model.\n2. Extract memory registers.\n3. Map into smaller model by:\n   - layer matching\n   - projection adapter\n   - learned memory translator\n4. Compare to distillation and adapter transfer.\n\nSuccess criteria:\n\n- smaller model improves from transferred memory\n- transfer is cheaper than distillation\n- memory mapping is stable across seeds\n\nThis is higher risk, but commercially powerful if it works.\n\n### Experiment 11: Partner Pilot Demo\n\nPurpose:\n\nCreate a buyer-readable proof of value.\n\nPick one practical scenario:\n\n- personalized wearable model\n- enterprise assistant profile transfer\n- robotics fleet update\n- protein model domain adaptation\n\nBuild a demo showing:\n\n```text\none source learns\nmemory is extracted\nmany instances receive memory\nperformance impr",
+      "current": true,
+      "title": "m_and_c_lifecycle_commercialization_summary.md",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.2",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one? The repeated work happens before the first generated token; we can learn a translation once.",
+      "provider": "openai"
+    },
+    "ms": 52210,
+    "response": {
+      "queries": {
+        "task": "cross-model KV cache reuse",
+        "mechanism": "learned latent space alignment",
+        "alternative": "shared prefix caching"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12413"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12727"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+          "passage": "12002"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "97e302caabd923f4576e192acc46c54007861efdfd02de6fcbe1504f854d296c",
+          "passage": "5639"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12156"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dd708eedb52c021112e9f36b32c64cab4fac3dfe208cb4681f73c2c4c6231d85",
+          "passage": "5706"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Model swaps within a family force the receiving model to repeat prefill. The paper proposes a closed-form linear mapping for cross-model KV cache reuse.",
+          "transfer": "Learn a mapping once from the larger model’s KV cache to the smaller model’s cache, then translate cached state instead of repeating prefill.",
+          "limit": "The excerpt reports no measured speedup, translation overhead, or generation-quality impact.",
+          "action": "Fit a linear mapping on paired caches from identical prompts. On held-out prompts, compare translation against fresh small-model prefill for time to first token and output quality.",
+          "review": "The title and abstract establish repeated prefill and linear KV transfer; the proposed evaluation directly tests latency and quality without assuming gains.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+            "title": "Cross-Model KV Cache Transfer.pdf",
+            "passage": "12413",
+            "quote": "Cross-Model KV Cache Transfer in LLM Families:\nA Closed-Form Linear Mapping for Prefill Reuse\nTaekyung Heo Rasoul Shafipour Ritchie Zhao Maximilian Golub\nMohammad Mahdi Kamani Ritika Borkar Makesh Tarun Chandran\nPantea Zardoshti Bita Darvish Rouhani\nNVIDIA\nAbstract\nProduction deployments often swap between different-sized models in a family for\ncost-quality cascading, mid-conversation switching, and routing, and each swap\nforces the receiver to repay the prefill from scratch. We propose cross-mo"
+          },
+          "id": "cd28c984-c357-43bb-b78e-e807e5434005"
+        },
+        {
+          "observation": "Sequence-level distillation uses synthetic teacher outputs to train a student and requires running the teacher only once.",
+          "transfer": "Amortize teacher computation by collecting reusable training targets offline; use paired model states to train the cache translator.",
+          "limit": "Distillation transfers output behavior, not prompt-specific attention state, and does not itself eliminate prefill.",
+          "action": "Collect paired large- and small-model KV caches once for a calibration corpus, then reuse them to fit and compare translation methods.",
+          "review": "The excerpt establishes one-time teacher execution; reusing paired calibration caches concretely amortizes translator fitting while distinguishing distillation from prefill reuse.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+            "title": "2304.14402v3.pdf",
+            "passage": "12002",
+            "quote": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effective"
+          },
+          "id": "9fc5b908-371f-4d46-9a48-29e441d0e961"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12413"
+    },
+    "ms": 319,
+    "response": {
+      "passage": "12413",
+      "kind": "document",
+      "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "Cross-Model KV Cache Transfer in LLM Families:\nA Closed-Form Linear Mapping for Prefill Reuse\nTaekyung Heo Rasoul Shafipour Ritchie Zhao Maximilian Golub\nMohammad Mahdi Kamani Ritika Borkar Makesh Tarun Chandran\nPantea Zardoshti Bita Darvish Rouhani\nNVIDIA\nAbstract\nProduction deployments often swap between different-sized models in a family for\ncost-quality cascading, mid-conversation switching, and routing, and each swap\nforces the receiver to repay the prefill from scratch. We propose cross-model KV\ncache transfer, where the receiver reuses the source’s KV cache, skipping prefill.\nWe find that cross-model KV has substantial linear structure across matched-KV\npairs, where source and target share KV head count and per-head dimension. On\nQwen3 14B→32B, one source layer explains 56% of variance in the target’s keys\nand 32% in values, rising to 79% and 65% with multiple source layers. Building\non this, we design a closed-form ridge mapper that operates per head and proceeds\nin three steps",
+      "current": true,
+      "title": "Cross-Model KV Cache Transfer.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12002"
+    },
+    "ms": 317,
+    "response": {
+      "passage": "12002",
+      "kind": "document",
+      "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+      "part": "3",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effectiveness of sequence-\nlevel distillation (Costa-jussà et al., 2022; Behnke\net al., 2021; Bogoychev et al., 2020). In our work,\nwe adopt sequence-level distillation using the out-\nput of gpt-3.5-turbo to train our model. Our\napproach stands out by training on a significantly\nlarger dataset and distilling it into much smaller\nmodels. Additionally, we provide various student\nmodels as part of our contributions.\n3 Dataset Generation\nOur approach involves the distillation of knowledge\nfrom large language",
+      "current": true,
+      "title": "2304.14402v3.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.3",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one? The repeated work happens before the first generated token; we can learn a translation once. The models are from one family. We need separate measures for prompt processing cost and the quality of what the smaller model generates.",
+      "provider": "openai"
+    },
+    "ms": 49509,
+    "response": {
+      "queries": {
+        "task": "cross-model KV cache transfer",
+        "mechanism": "learned neural representation alignment",
+        "alternative": "prefill latency versus generation quality"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12460"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12749"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+          "passage": "12001"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "8a3af2c8542b4eef6b7fb7a29edc33a28ba412c89e90eb1b9ff267717b016fe0",
+          "passage": "13333"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "passage": "12542"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+          "passage": "13502"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The authors describe a gradient-free, closed-form mapping that transfers KV values across models of different sizes.",
+          "transfer": "Translate the larger model’s existing prompt KV cache into the smaller model’s cache instead of repeating prefill.",
+          "limit": "The excerpt reports neither prefill savings nor generation quality for the target model pair.",
+          "action": "Benchmark closed-form cache translation against native small-model prefill. Measure translation-inclusive prefill latency and downstream generation quality separately.",
+          "review": "The excerpt establishes all four mapping properties, and the proposed benchmark separately measures prefill savings and generation quality without assuming either outcome.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+            "title": "Cross-Model KV Cache Transfer.pdf",
+            "passage": "12460",
+            "quote": "A Cross-model KV cache transfer methods\nThis appendix tabulates the cross-model KV cache transfer methods discussed in the prose comparison\nof §2.2. Each row records whether the method is gradient-free, whether it works cross-scale (different\nparameter counts), whether it transfers KV values rather than attention patterns, and whether the\nmapping is closed-form. Our method is the only one that satisfies all four criteria.\nTable 6: Comparison of cross-model KV cache transfer methods.\nMethod Gradi"
+          },
+          "id": "5c90fa64-2214-4322-8a28-3b6d5f7529ee"
+        },
+        {
+          "observation": "The proposed experiment maps larger-model memory registers into a smaller model using layer matching, projection adapters, or a learned translator.",
+          "transfer": "Fit a reusable translator on paired prompt states from the two same-family models, comparing layer matching with learned projections.",
+          "limit": "Memory registers are not necessarily prompt KV caches, and the protocol provides no measured results.",
+          "action": "Collect paired KV caches on calibration prompts, fit the translator once, then evaluate on held-out prompts against native prefill and the closed-form baseline.",
+          "review": "The excerpt supports the proposed mapping strategies, and the held-out KV-cache experiment concretely adapts them while acknowledging that memory registers may differ from KV caches and results are unreported.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+            "title": "m_and_c_lifecycle_commercialization_summary.md",
+            "passage": "13502",
+            "quote": "payload with small performance loss\n```\n\n### Experiment 10: Cross-Architecture Transfer\n\nPurpose:\n\nTest the more ambitious claim that memories can move between different model sizes or architectures.\n\nProtocol:\n\n1. Train larger source model.\n2. Extract memory registers.\n3. Map into smaller model by:\n   - layer matching\n   - projection adapter\n   - learned memory translator\n4. Compare to distillation and adapter transfer.\n\nSuccess criteria:\n\n- smaller model improves from transferred memory\n- tran"
+          },
+          "id": "38c4d70b-bdeb-4509-9a0d-08acd762665a"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12460"
+    },
+    "ms": 329,
+    "response": {
+      "passage": "12460",
+      "kind": "document",
+      "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+      "part": "13",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "A Cross-model KV cache transfer methods\nThis appendix tabulates the cross-model KV cache transfer methods discussed in the prose comparison\nof §2.2. Each row records whether the method is gradient-free, whether it works cross-scale (different\nparameter counts), whether it transfers KV values rather than attention patterns, and whether the\nmapping is closed-form. Our method is the only one that satisfies all four criteria.\nTable 6: Comparison of cross-model KV cache transfer methods.\nMethod Gradient-free Cross-scale Transfers KV values Closed-form\nC2C [Fu et al., 2026] – ✓ ✓ –\nLatentAlign [Dery et al., 2026] – ✓ ✓ –\nIAM [Zhao et al., 2025] ✓ ✓ – –\nDroidSpeak [Liu et al., 2026]† ✓ – ✓ –\nOurs ✓ ✓ ✓ ✓\n† DroidSpeak transfers KV only between architecturally identical models (same hidden size, layer count, head configuration).\nThe cross-scale and closed-form columns are therefore marked “—” as inapplicable rather than absent.\nB Linear structure analysis\nThis appendix collects the empirical ev",
+      "current": true,
+      "title": "Cross-Model KV Cache Transfer.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13502"
+    },
+    "ms": 320,
+    "response": {
+      "passage": "13502",
+      "kind": "document",
+      "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+      "part": "1",
+      "first_char": 18000,
+      "char_count": 1000,
+      "excerpt": "payload with small performance loss\n```\n\n### Experiment 10: Cross-Architecture Transfer\n\nPurpose:\n\nTest the more ambitious claim that memories can move between different model sizes or architectures.\n\nProtocol:\n\n1. Train larger source model.\n2. Extract memory registers.\n3. Map into smaller model by:\n   - layer matching\n   - projection adapter\n   - learned memory translator\n4. Compare to distillation and adapter transfer.\n\nSuccess criteria:\n\n- smaller model improves from transferred memory\n- transfer is cheaper than distillation\n- memory mapping is stable across seeds\n\nThis is higher risk, but commercially powerful if it works.\n\n### Experiment 11: Partner Pilot Demo\n\nPurpose:\n\nCreate a buyer-readable proof of value.\n\nPick one practical scenario:\n\n- personalized wearable model\n- enterprise assistant profile transfer\n- robotics fleet update\n- protein model domain adaptation\n\nBuild a demo showing:\n\n```text\none source learns\nmemory is extracted\nmany instances receive memory\nperformance impr",
+      "current": true,
+      "title": "m_and_c_lifecycle_commercialization_summary.md",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.1",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up?",
+      "provider": "openai"
+    },
+    "ms": 48220,
+    "response": {
+      "queries": {
+        "task": "screening referral thresholds",
+        "mechanism": "sequential testing cost optimization",
+        "alternative": "false positive downstream harms"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "2f5f33589dd21b7ba37ab4b74caab6f17ba80081bf6c6446d4a2edcefc498aed",
+          "passage": "8433"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "96c8aafbf9067e0c92fc08295679044f9f755498e21e5b8fe0aabfb40bd9bb84",
+          "passage": "10385"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "b22258555df719db2950cb03f11139ae6915d9bf5e228f19ebdac515cabfc66d",
+          "passage": "10617"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12095"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d71b8a5e345a32e2dffddcca4a5b2e7e73f8e4d81b3f9f2ba2a136fc8343ba26",
+          "passage": "8362"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "cc47276851275eac091ad250a3f735ade09177fff2540b199c99425cb1e93d3c",
+          "passage": "6727"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The code counts values and calculates percentages within threshold bands and above the highest threshold.",
+          "transfer": "Use the screening score distribution to estimate how many candidates each cutoff would send to expensive follow-up.",
+          "limit": "Score frequencies alone establish neither predictive value nor the benefit of follow-up.",
+          "action": "Sample candidates from each score band for follow-up, estimate confirmation rates, and select a cutoff that balances expected benefit against cost and capacity.",
+          "review": "The code computes threshold-band frequencies, and sampling each band adds confirmation evidence needed to choose a cost- and capacity-aware cutoff.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "2f5f33589dd21b7ba37ab4b74caab6f17ba80081bf6c6446d4a2edcefc498aed",
+            "title": "NURESA_Transformer_Experiment_v3_17.ipynb",
+            "passage": "8433",
+            "quote": ".0]\n        for i in range(len(thresholds) - 1):\n            lo, hi = thresholds[i], thresholds[i+1]\n            count = ((all_M >= lo) & (all_M < hi)).sum().item()\n            pct = count / len(all_M) * 100\n            bar = '#' * int(pct)\n            print(f'   [{lo:.1f}-{hi:.1f}): {count:5d} ({pct:5.1f}%) {bar}')\n        count_above = (all_M >= thresholds[-1]).sum().item()\n        pct_above = count_above / len(all_M) * 100\n        print(f'   [{thresholds[-1]:.1f}+  ): {count_above:5d} ({pct_a"
+          },
+          "id": "3619ce9a-a975-40fb-96ba-fe92d8a401d2"
+        },
+        {
+          "observation": "The proposed experiment contrasts two flat-cost conditions with full retraining whose cost grows linearly with task history.",
+          "transfer": "Make escalation depend on the marginal cost of follow-up rather than assuming a fixed screening threshold remains economical.",
+          "limit": "The excerpt describes an experimental comparison, not measured costs or evidence that screening predicts success.",
+          "action": "Measure follow-up cost across workload sizes and escalate when the estimated incremental benefit exceeds that cost.",
+          "review": "The proposed comparison explicitly distinguishes flat from growing costs, and measuring workload-dependent follow-up costs enables a marginal-benefit escalation rule without assuming predictive validity.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "cc47276851275eac091ad250a3f735ade09177fff2540b199c99425cb1e93d3c",
+            "title": "NURESA_CIFAR100_Efficiency_Test.ipynb",
+            "passage": "6727",
+            "quote": "---\n## Experiment: Three-Condition Efficiency Comparison\n\n> C1: NURESA incremental — flat cost\n> C2: Sequential baseline — flat cost, no protection\n> C3: Full retraining baseline — cost grows linearly with task history"
+          },
+          "id": "62a45bb2-d0eb-49ec-b8ed-a68fe86e4378"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "8433"
+    },
+    "ms": 361,
+    "response": {
+      "passage": "8433",
+      "kind": "document",
+      "record": "2f5f33589dd21b7ba37ab4b74caab6f17ba80081bf6c6446d4a2edcefc498aed",
+      "part": "23",
+      "first_char": 5000,
+      "char_count": 1000,
+      "excerpt": ".0]\n        for i in range(len(thresholds) - 1):\n            lo, hi = thresholds[i], thresholds[i+1]\n            count = ((all_M >= lo) & (all_M < hi)).sum().item()\n            pct = count / len(all_M) * 100\n            bar = '#' * int(pct)\n            print(f'   [{lo:.1f}-{hi:.1f}): {count:5d} ({pct:5.1f}%) {bar}')\n        count_above = (all_M >= thresholds[-1]).sum().item()\n        pct_above = count_above / len(all_M) * 100\n        print(f'   [{thresholds[-1]:.1f}+  ): {count_above:5d} ({pct_above:5.1f}%)')\n        print()\n\n        # 3. Near-threshold neurons\n        print('3. NEAR-THRESHOLD ANALYSIS:')\n        threshold = COMMIT_THRESHOLD\n        within_10pct = ((all_M >= threshold * 0.9) & (all_M <= threshold * 1.1)).sum().item()\n        within_20pct = ((all_M >= threshold * 0.8) & (all_M <= threshold * 1.2)).sum().item()\n        pct_10 = within_10pct / len(all_M) * 100\n        pct_20 = within_20pct / len(all_M) * 100\n        print(f'   COMMIT_THRESHOLD = {threshold}')\n        prin",
+      "current": true,
+      "title": "NURESA_Transformer_Experiment_v3_17.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "6727"
+    },
+    "ms": 315,
+    "response": {
+      "passage": "6727",
+      "kind": "document",
+      "record": "cc47276851275eac091ad250a3f735ade09177fff2540b199c99425cb1e93d3c",
+      "part": "10",
+      "first_char": 0,
+      "char_count": 219,
+      "excerpt": "---\n## Experiment: Three-Condition Efficiency Comparison\n\n> C1: NURESA incremental — flat cost\n> C2: Sequential baseline — flat cost, no protection\n> C3: Full retraining baseline — cost grows linearly with task history\n",
+      "current": true,
+      "title": "NURESA_CIFAR100_Efficiency_Test.ipynb",
+      "provenance": null
+    }
   }
 ]

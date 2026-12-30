@@ -33,6 +33,21 @@ if(method==='recall'){
   if(!receipt.id || receipt.skipped)throw Error('Record was not ingested');
   result={receipts:{...state.receipts,[id]:receipt.id}};
 }else if(method==='ask'){
-  result={fresh_answer:await post('evidence/guidance',{mode:'investigate',internal_only:true,task:c.question,project_filter:project})};
+  const {hits}=await post('evidence/passages',{query:'packet-transfer-qwen',strategy:'full_text',project_filter:project});
+  const records=hits.filter(p=>p.excerpt.includes('"campaign": "packet-transfer-qwen"'));
+  if(new Set(records.map(p=>p.record)).size!==4)throw Error('Expected all four pilot documents in live search');
+  const {selection}=await post('evidence/select',{passages:records.map(p=>p.passage)});
+  const {id}=await post('evidence/ask',{selection,question:c.question});
+  let answer;
+  for(let attempt=0;attempt<45;attempt++){
+    answer=await post('evidence/result',{selection,id});
+    if(!['queued','running','synthesizing'].includes(answer.state))break;
+    await new Promise(resolve=>setTimeout(resolve,3000));
+  }
+  if(!answer.result?.claims?.length){
+    console.log(JSON.stringify({api:'researcher/1',error:{selection,id,state:answer.state,model:answer.result?.model}}));
+    process.exit(0);
+  }
+  result={selection,id,fresh_answer:answer.result};
 }else throw Error('Unknown provider method');
 console.log(JSON.stringify({api:'researcher/1',result}));
