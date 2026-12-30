@@ -68,11 +68,18 @@ const maintenanceScopes=(!process.env.CORTEX_CONFIG && process.env.CORTEX_MAINTE
 if(!Array.isArray(maintenanceScopes)||maintenanceScopes.some(s=>!s || typeof s.account!=='string'||!s.account ||
   typeof s.project!=='string'||!s.project || (s.database&&!ingestName.test(s.database))))throw Error('Invalid maintenance scopes');
 if(maintenanceScopes.length&&!llmConfig)throw Error('Maintenance requires CORTEX_LLM_CONFIG');
-const migratedMaintenanceBanks=new Map();
-async function migrateMaintenanceBank(target,name,started){
-  if(migratedMaintenanceBanks.get(name)===started)return;
-  await migrate(target);
-  migratedMaintenanceBanks.set(name,started);
+const ingestMigrations=new Map();
+function ensureIngestSchema(name,started){
+  const cached=ingestMigrations.get(name);
+  if(cached?.started===started)return cached.ready;
+  // Browsing uses read-only transactions. Run DDL separately as the ingest owner.
+  const owner=new pg.Pool({connectionString:databaseUrl(DATABASE_URL,name),max:1});
+  const ready=migrate(owner).finally(()=>owner.end()).catch(error=>{
+    if(ingestMigrations.get(name)?.ready===ready)ingestMigrations.delete(name);
+    throw error;
+  });
+  ingestMigrations.set(name,{started,ready});
+  return ready;
 }
 const manualRuns=new Map();
 const maintenanceKey=s=>JSON.stringify([s.database,s.account,s.project]);
@@ -93,7 +100,7 @@ async function runMaintenance(scope,manual=false){
     if(!bank)throw Error('Maintenance ingest unavailable');
     const target=new pg.Pool({connectionString:databaseUrl(DATABASE_URL,scope.database)});
     try{
-      await migrateMaintenanceBank(target,scope.database,bank.started);
+      await ensureIngestSchema(scope.database,bank.started);
       for(const [lane,budget] of (manual?[['full',Infinity]]:[['full',12],['changes',4]])){
         for(let n=0;n<budget;n++){
           if(!await maintenanceStep(target,scope,llmConfig,controlPool,undefined,lane,manual && n===0))break;
@@ -268,6 +275,7 @@ http
         manualWriter=writer && run.manual && !!device;
         if(writer && run.manual && !manualWriter)fail(403);
         if(writer && !admin && !manualWriter)device=['ingest-worker',{accounts:[run.account]}];
+        if(run.status==='ready')await ensureIngestSchema(selected,run.started);
         const readBase=(route.startsWith('/api/evidence/guidance')||['/api/catalog','/api/inspect','/api/topics','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
         const opts={connectionString:databaseUrl(readBase||DATABASE_URL,selected),max:4};
         if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
@@ -417,7 +425,6 @@ http
       if(path==='/api/maintenance'){
         if(!admin)fail(403);
         if(!bank)fail(403);
-        await migrateMaintenanceBank(pool,bank,bankStarted);
         const scopes=await availableMaintenanceScopes(pool,bank);
         if(b?.scopes===true)return send(200,{scopes:scopes.map(({account,project})=>({account,project})),actions:Object.keys(actions)});
         const scope=scopes.find(s=>s.account===b?.account && s.project===b?.project);
