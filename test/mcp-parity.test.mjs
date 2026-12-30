@@ -13,5 +13,7 @@ test('every API route and evidence operation has a named MCP binding',async()=>{
     ['status','setup','start','claim','folders','connect','disconnect'].map(action=>
       ['admin','drive_'+action,['start','status'].includes(action)?'GET':'POST']));
   const handlers=new Set([...evidence.matchAll(/op==='([a-z]+)'/g)].map(m=>m[1]));
-  assert.deepEqual(new Set([...mcp.matchAll(/register\('memory_\w+','(\w+)'/g)].map(m=>m[1])),handlers);
+  for(const match of api.matchAll(/if\(operation==='([a-z-]+)'/g))handlers.add(match[1]);
+  const bindings=new Set([...mcp.matchAll(/register\('[\w]+','([\w-]+)'/g)].map(m=>m[1]));
+  assert.deepEqual(bindings,handlers);
 });

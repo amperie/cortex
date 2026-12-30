@@ -31,7 +31,9 @@ import {topicRequest,linkSavedTopics} from './topics.mjs';
 import {actions,maintenanceStep} from './maintenance.mjs';
 import {reviewRequest} from './maintenance-review.mjs';
 import {guidance} from './guidance-service.mjs';
-import {entries,revise} from './guidance.mjs';
+import {investigator,validateInvestigation} from './investigation.mjs';
+import {saveCandidate,arxivTools} from './investigation-external.mjs';
+import {entries,revise,parseBrief} from './guidance.mjs';
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
 if (!DATABASE_URL || !ADMIN_TOKEN || (!WORKERS && !config.workerGrants))
@@ -46,6 +48,7 @@ if (
 )
   throw Error("Use distinct secrets of at least 24 characters");
 const llmConfig=config.routes && validateLlmConfig(catalog(config));
+validateInvestigation(config.investigation,llmConfig);
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 const controlPool=pool;
 async function sourceProfiles(section,legacyFile){
@@ -157,7 +160,7 @@ const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS 
 // Keep unknown URLs and query strings out of logs.
 const apiRoutes=new Set(('topics drive watch health policy local-inference remote-inference databases replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
   'maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
-  'guidance-standards evidence/guidance evidence/guidance-passage evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
+  'guidance-standards evidence/guidance evidence/guidance-passage evidence/guidance-record evidence/query-read evidence/save-candidate evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
   .createServer(async (req, res) => {
     const route=req.url.split('?')[0];
@@ -190,7 +193,7 @@ http
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
         return res.end(await readFile(new URL('./guidance.html',import.meta.url)));
       }
-      if(req.method==='GET' && ['/topics-ui.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
+      if(req.method==='GET' && ['/query-methods.mjs','/query-lab.js','/topics-ui.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
         res.writeHead(200,{'Content-Type':'text/javascript'});
         return res.end(await readFile(new URL('.'+path,import.meta.url)));
       }
@@ -462,6 +465,22 @@ http
       if(path.startsWith('/api/evidence/')){
         if(!admin) fail(403);
         const operation=path.slice('/api/evidence/'.length);
+        const investigationEnv=()=> ({config:config.investigation,models:llmConfig,control:controlPool,
+            library:config.guidanceLibraries?.[b.account],policy:query,profiles,bank,started:bankStarted,
+            external:config.investigation?.enabled?arxivTools(controlPool,b,config.investigation,fetch,config.guidanceLibraries?.[b.account]?.projects?.[b.project]?.externalDestinations):undefined});
+        if(operation==='query-read'){
+          if(!str(b.account)||!str(b.project)||!str(b.tool,80)||!b.args||typeof b.args!=='object'||Array.isArray(b.args))fail(400);
+          if(b.public_query!==undefined&&!str(b.public_query,512))fail(400);
+          if(config.investigation?.registry?.[b.tool]?.adapter==='arxiv_search'&&(!b.public_query||b.public_query!==b.args.query))fail(400);
+          const context=investigationEnv();
+          return send(200,await investigator(pool,{account:b.account,project:b.project}, {...context,manualRead:{tool:b.tool,args:b.args}}));
+        }
+        if(operation==='guidance-record'){
+          if(!str(b.project)||!str(b.source_project))fail(400);
+          const grants=config.guidanceLibraries?.[b.account]?.projects?.[b.project]?.readProjects??[];
+          if(b.source_project!==b.project&&!grants.includes(b.source_project)&&!grants.includes('*'))fail(403);
+          return send(200,await evidenceRequest(pool,'get',{account:b.account,project:b.source_project,version:b.version},bank));
+        }
         if(operation==='guidance-passage'){
           if(!str(b.project)||!str(b.source_project))fail(400);
           const grants=config.guidanceLibraries?.[b.account]?.projects?.[b.project]?.readProjects??[];
@@ -469,6 +488,28 @@ http
           const p=await evidenceRequest(pool,'passage',{account:b.account,project:b.source_project,passage:b.passage});
           if(!p.current)fail(404);
           return send(200,p);
+        }
+        if(operation==='save-candidate'){
+          if(!config.investigation?.enabled)fail(409);
+          if(selected)fail(403);
+          return send(200,await saveCandidate(controlPool,b,config.investigation,config.guidanceLibraries?.[b.account]?.projects?.[b.project]?.writeProjects));
+        }
+        if(operation==='guidance'&&b.mode==='configured')b.mode=config.investigation?.defaultMode||'search';
+        if(operation==='guidance'&&b.mode==='auto'){
+          b.auto=!!(config.investigation?.enabled&&config.investigation.autoRoute.enabled);
+          b.mode=b.auto?'investigate':'search';
+        }
+        if(operation==='guidance' && b.mode==='search'){
+          return send(200,await evidenceRequest(pool,'passages',{account:b.account,project:b.project,query:b.task},bank));
+        }
+        if(operation==='guidance' && b.mode==='investigate'){
+          if(!str(b.project)||!str(b.account)||!str(b.task,2000)||b.project_brief!=null&&!str(b.project_brief,6000)||b.provider && !['local','openai','anthropic'].includes(b.provider))fail(400);
+          if(b.constraints && (!Array.isArray(b.constraints)||!b.constraints.every(x=>str(x,512))))fail(400);
+          // The general-query MCP binding can omit the project brief. Validate REST callers identically.
+          const validated=parseBrief({...b,project_brief:b.project_brief||b.task});
+          const request={...validated,account:b.account,project:b.project,auto:b.auto===true};
+          const result=await investigator(pool,request,investigationEnv());
+          return send(200,result);
         }
         if(operation==='guidance'){
           if(!str(b.project))fail(400);

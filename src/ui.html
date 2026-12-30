@@ -91,18 +91,34 @@
     #messages p { white-space: pre-wrap; overflow-wrap: anywhere; }
     #messages section { margin: 0; padding: 16px 0; border-bottom: 1px solid #d4dcd3; }
     .inspect-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,2fr);gap:1rem}.inspect-layout>div,.inspect-layout aside{max-height:75vh;overflow:auto}.inspect-layout .item{display:block;text-align:left;margin:.3rem}.inspect-layout small{display:block}.inspect-layout pre{white-space:pre-wrap;overflow-wrap:anywhere}.inspect-layout svg line{stroke:#879c92}.inspect-layout svg circle{fill:#29765b}.inspect-layout svg g{cursor:pointer}.inspect-layout svg text{font:12px system-ui}@media(max-width:700px){.inspect-layout{grid-template-columns:1fr}}
+    .query-scope { display:flex; gap:1rem; flex-wrap:wrap; margin:1rem 0; }
+    #queries [role=tablist] { display:flex; overflow-x:auto; border-bottom:1px solid #a6b7ab; background:#f2f5f2; }
+    #queries [role=tab] { flex:none; padding:.75rem 1rem; text-decoration:none; color:#374a40; border-bottom:3px solid transparent; }
+    #queries [role=tab]:hover { background:#e5eee8; }
+    #queries [role=tab][aria-selected=true] { background:white; color:#19583f; border-color:currentColor; font-weight:650; }
+    #queries [role=tab]:focus-visible { outline:2px solid currentColor; outline-offset:-4px; }
+    #queries [role=tabpanel] form { display:grid; gap:.65rem; margin:1rem 0; }
+    #queries label { display:grid; gap:.2rem; }
+    #queries pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:34rem; overflow:auto; }
   </style>
   <main>
     <header>
       <h1>Cortex knowledge review</h1>
       <label>Database <select id="database-picker"><option value="">cortex · live</option></select></label>
       <a href="/imports">Import inventory</a>
-      <a href="/guidance">Guidance</a>
+      <a href="/guidance">Guidance and investigation</a>
       <b class="row"><img src="/cortex-icon.png" alt="" width="32" height="32" style="border-radius: 7px" />cortex</b>
     </header>
 
     <p id="msg" role="status"></p>
-    <nav id="review-tabs" aria-label="Review views"><button data-view="overview">Overview</button> <button data-view="explore">Explore</button> <button data-view="compare">Compare</button> <button data-view="maintenance">Maintenance</button> <button data-view="admin">Admin</button></nav>
+    <nav id="review-tabs" aria-label="Review views"><button data-view="overview">Overview</button> <button data-view="explore">Explore</button> <button data-view="queries">Queries</button> <button data-view="compare">Compare</button> <button data-view="maintenance">Maintenance</button> <button data-view="admin">Admin</button></nav>
+    <section id="queries" hidden>
+      <h2>Queries</h2>
+      <div class="query-scope"><label>Account <input name="account" required placeholder="codex-w11" list="query-accounts"></label>
+      <label>Project <input name="project" required placeholder="Project name or path" list="query-projects"></label>
+      <datalist id="query-accounts"></datalist><datalist id="query-projects"></datalist></div>
+      <div class="query-layout"><div role="tablist" aria-label="Query methods"></div><div class="method-panels"></div></div>
+    </section>
     <section id="maintenance" hidden><h2>Maintenance</h2>
       <form id="maintenance-login"><button>Open review queue</button></form>
       <form id="maintenance-filters" hidden><label>Scope <select name="scope"></select></label>
@@ -511,6 +527,7 @@
   </script>
   <script src="/navigator.js"></script>
   <script src="/evidence-ui.js"></script>
+  <script type="module" src="/query-lab.js"></script>
   <script src="/review-tabs.js"></script>
   <script src="/maintenance-ui.js"></script>
 </html>
