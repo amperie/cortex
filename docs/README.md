@@ -32,7 +32,7 @@ git pull --ff-only origin main
 ./cortex.sh status
 ```
 
-Place credential files beside `cortex.sh` in the install checkout. The server and Compose use `.env`, the worker uses `worker.env`, and Hindsight uses `hindsight.env`. Connector and provisioning jobs use `connector.env` and `provision.env` when configured. Installed services continue reading these files from that checkout. The installer keeps a pre-update copy at `~/cortex/rollback/before-<commit>.env`. During migration the installer contacts the old user manager through its standard socket, even from a shell with a stale bus address.
+Keep one mode-0600 `.env` beside `cortex.sh`. For an existing installation, merge the assignments from the former worker, Hindsight, connector and provisioning files into that file before reinstalling. Keep each variable once and use shell-compatible assignments. The worker uses `WORKER_TOKEN`, Hindsight uses `HINDSIGHT_API_DATABASE_URL`, Mongo sync uses `CORTEX_NURESA_MONGO_URI` by default, and provisioning uses `CORTEX_PROVISION_DSN`. Installed services read credentials from the same checkout. The installer keeps a pre-update copy at `~/cortex/rollback/before-<commit>.env`. During migration the installer contacts the old user manager through its standard socket, even from a shell with a stale bus address.
 
 Install takes Cortex offline before building images or migrating the database. It stops schedules first, then jobs, inference, the encoder and both Cortex Compose projects. Every installation leaves ingestion timers, replay activation and ingestion jobs disabled. If a build or migration fails, fix the error and rerun install.
 

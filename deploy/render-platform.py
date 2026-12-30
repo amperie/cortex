@@ -21,16 +21,9 @@ def render(source, dest, tag):
     merge(config, deploy["runtime"])
     dest.mkdir(parents=True, exist_ok=True)
     app = deploy["compose"]["app"]["services"]
-    credentials = source.resolve().parent
-    for project in deploy["compose"].values():
-        for service in project["services"].values():
-            if "env_file" in service:
-                service["env_file"] = str(credentials / service["env_file"])
     variables = {
         "PLATFORM_HOME": deploy["home"],
-        "SERVICE_SECRETS": credentials / deploy["secretFiles"]["service"],
-        "CONNECTOR_SECRETS": credentials / deploy["secretFiles"]["connector"],
-        "PROVISION_SECRETS": credentials / deploy["secretFiles"]["provision"],
+        "SERVICE_SECRETS": source.resolve().parent / ".env",
         "RESEARCH_PYTHON": deploy["python"]["researcher"],
         "ENCODER_PYTHON": deploy["python"]["encoder"],
         "RESTART_SECONDS": deploy["restartSeconds"],

@@ -79,8 +79,7 @@ git -C "$checkout" remote add origin "$tmp/origin.git"
 if bash "$checkout/cortex.sh" install; then exit 1; fi
 [[ ! -s "$TRACE" ]]
 git -C "$checkout" push -q origin HEAD:refs/heads/main
-touch "$checkout"/{hindsight,worker,connector,provision}.env
-echo CORTEX_TAG=previous > "$checkout/.env"
+printf "%s\n" CORTEX_TAG=previous WORKER_TOKEN=test-worker HINDSIGHT_API_DATABASE_URL=postgresql://test > "$checkout/.env"
 for tool in npm flock; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/bin/$tool"
   chmod +x "$tmp/bin/$tool"
@@ -143,8 +142,8 @@ if command -v systemd-analyze >/dev/null; then
   systemd-analyze verify "$HOME/system-units"/cortex-*.{service,timer,path}
 fi
 grep -Fq -- "--env-file $checkout/.env" "$TRACE"
-grep -Fq "$checkout/worker.env" "$HOME/cortex/releases/$tag/.platform/app.yaml"
-grep -Fq "$checkout/hindsight.env" "$HOME/cortex/releases/$tag/.platform/hindsight.yaml"
+grep -Fq '${WORKER_TOKEN:-}' "$HOME/cortex/releases/$tag/.platform/app.yaml"
+grep -Fq '${HINDSIGHT_API_DATABASE_URL:?required}' "$HOME/cortex/releases/$tag/.platform/hindsight.yaml"
 grep -qx "CORTEX_TAG=$tag" "$checkout/.env"
 grep -qx CORTEX_TAG=previous "$HOME/cortex/rollback/before-$tag.env"
 : > "$TRACE"
