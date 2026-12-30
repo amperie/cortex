@@ -1879,5 +1879,389 @@
       "title": "NURESA_CIFAR100_Efficiency_Test.ipynb",
       "provenance": null
     }
+  },
+  {
+    "tag": "5.2",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up? Many candidates share data and the initial measurement can be noisy.",
+      "provider": "openai"
+    },
+    "ms": 51253,
+    "response": {
+      "queries": {
+        "task": "two-stage screening thresholds",
+        "mechanism": "correlated multi-fidelity optimization",
+        "alternative": "selection bias regression to mean"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13184"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "4374ea3543d88bd6a738a25b24c341e746f6e907172639b28d32f70047341d37",
+          "passage": "5132"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+          "passage": "11976"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12184"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "5eef98f7c3ffd0c9b113b48b5c147e3a48fe46da5f87601da76e0880c24f7eee",
+          "passage": "12847"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12448"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The code requires higher accuracy and p < 0.05 against both a largest-change baseline and random alternatives, using McNemar tests for the random comparisons.",
+          "transfer": "Use paired comparisons on shared observations to distinguish a promising screen from measurement noise before spending more.",
+          "limit": "The excerpt defines a decision rule, not a demonstrated win. Pairwise significance alone does not control false discoveries across many screened candidates.",
+          "action": "Reserve independent confirmation data, define a minimum worthwhile improvement, and require paired evidence with multiplicity correction before promotion.",
+          "review": "The code specifies accuracy and significance gates; paired testing, independent confirmation, and multiplicity correction directly address shared data and noisy selection.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "4374ea3543d88bd6a738a25b24c341e746f6e907172639b28d32f70047341d37",
+            "title": "NURESA_Qwen25_Selection_Ablation_MATH.ipynb",
+            "passage": "5132",
+            "quote": "ath500'])\n        m_acc, g_acc = M['math500'].mean(), G['math500'].mean()\n        r_accs = [x['math500'].mean() for x in R if x['math500'] is not None]\n        beats_all_random = all(\n            m_acc > ra and mcnemar(M['math500'], x['math500'])[2] < 0.05\n            for ra, x in zip(r_accs, R) if x['math500'] is not None\n        )\n        if m_acc > g_acc and p_mag < 0.05 and beats_all_random:\n            v = 'M SELECTION WINS ON MATH: M-selected beats both largest-change and random on MATH-50"
+          },
+          "id": "abc11ff2-e657-428a-9e8f-6b4fadf60b1a"
+        },
+        {
+          "observation": "On diverse datasets, slightly larger fine-tuning gains for weaker initial representations did not fully offset their initial disadvantage.",
+          "transfer": "A cheap initial score can justify prioritization when its advantage persists after expensive follow-up.",
+          "limit": "The finding is specific to the reported datasets and does not establish a universal cutoff or robustness to noisy screening.",
+          "action": "Run follow-ups on a stratified sample of high-, middle-, and low-scoring candidates. Estimate how often the screen retains eventual winners and use that rate to set a promotion threshold.",
+          "review": "The excerpt reports persistent initial advantages on diverse datasets; stratified follow-ups can calibrate a promotion threshold without assuming universal predictive validity.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+            "title": "fine-tuning protein language models supplement.pdf",
+            "passage": "11976",
+            "quote": "o the best fine-tuned one (Fig. S4 marked as star).\nIn contrast, for the diverse datasets, the slightly higher gains seen for models with less optimal initial representations do not\nfully offset this initial gap between representations (Fig. S3). As resulting differences between fine-tuned models are significant\nhere, we suggest to select a model with good initial representation for these tasks.\nFigure S4. Impact of initial representation quality. Reuses the aggregated fine-tuning and pre-traine"
+          },
+          "id": "bc767a71-be1e-4dbe-ac31-21c746bfe1b1"
+        },
+        {
+          "observation": "Attention-output cosine requires fitting the mapper and is therefore a post-hoc diagnostic; a pre-fitting predictor is proposed as a follow-up.",
+          "transfer": "Distinguish a genuinely cheap screening signal from a diagnostic that already incurs the cost the screen is meant to avoid.",
+          "limit": "The pre-fitting predictor is proposed, not validated.",
+          "action": "Benchmark candidate proxies against completed follow-ups on held-out cases, comparing screening cost and missed winners at a fixed follow-up budget.",
+          "review": "The excerpt explicitly distinguishes a post-hoc diagnostic from a proposed pre-fitting predictor; held-out cost and missed-winner comparisons test whether screening actually saves resources.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+            "title": "Cross-Model KV Cache Transfer.pdf",
+            "passage": "12448",
+            "quote": "pagation, which made it the practical starting point. The MLP results in §4.4\nshow that nonlinear variants can recover the matched-KV pairs where ridge falls short, so systematic\ncomparison across MLP, MoE, and attention-aligned objectives that directly optimize cosine is\na natural follow-up. (2) Predictive transferability. Attention-output cosine acts as a post-hoc\ndiagnostic since it requires fitting the mapper. A signal that estimates transferability before fitting\nwould accelerate deployment"
+          },
+          "id": "4434dffc-ddbd-436b-ba64-c3878ebc02e7"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "5132"
+    },
+    "ms": 314,
+    "response": {
+      "passage": "5132",
+      "kind": "document",
+      "record": "4374ea3543d88bd6a738a25b24c341e746f6e907172639b28d32f70047341d37",
+      "part": "21",
+      "first_char": 2000,
+      "char_count": 1000,
+      "excerpt": "ath500'])\n        m_acc, g_acc = M['math500'].mean(), G['math500'].mean()\n        r_accs = [x['math500'].mean() for x in R if x['math500'] is not None]\n        beats_all_random = all(\n            m_acc > ra and mcnemar(M['math500'], x['math500'])[2] < 0.05\n            for ra, x in zip(r_accs, R) if x['math500'] is not None\n        )\n        if m_acc > g_acc and p_mag < 0.05 and beats_all_random:\n            v = 'M SELECTION WINS ON MATH: M-selected beats both largest-change and random on MATH-500 (p < 0.05). The selection mechanism generalizes beyond GSM8K.'\n        elif p_mag >= 0.05 and beats_all_random:\n            v = 'M TIES LARGEST-CHANGE ON MATH, BEATS RANDOM: M finds task-relevant neurons as well as the task-vector heuristic on a second domain.'\n        elif g_acc > m_acc and p_mag < 0.05:\n            v = 'LARGEST-CHANGE WINS ON MATH: task-vector selection beats M on MATH-500.'\n        else:\n            v = 'NO CLEAR DIFFERENCE ON MATH at this sparsity.'\n        verdicts.append",
+      "current": true,
+      "title": "NURESA_Qwen25_Selection_Ablation_MATH.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "11976"
+    },
+    "ms": 321,
+    "response": {
+      "passage": "11976",
+      "kind": "document",
+      "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+      "part": "10",
+      "first_char": 1000,
+      "char_count": 936,
+      "excerpt": "o the best fine-tuned one (Fig. S4 marked as star).\nIn contrast, for the diverse datasets, the slightly higher gains seen for models with less optimal initial representations do not\nfully offset this initial gap between representations (Fig. S3). As resulting differences between fine-tuned models are significant\nhere, we suggest to select a model with good initial representation for these tasks.\nFigure S4. Impact of initial representation quality. Reuses the aggregated fine-tuning and pre-trained embedding results\nfrom Table S3 - S6. Mapping initial representation quality (performance of pre-trained embeddings) to gains achieved from\nfine-tuning. The best model (average values) for each task marked as star. Analog to Fig. 1 and Fig. S5 we report performance\nof fully fine-tuned models for smaller ESM2 models up to 650M. Grey regression line with 95% confidence intervals. Source\ndata are provided as a Source Data file.\n10/15",
+      "current": true,
+      "title": "fine-tuning protein language models supplement.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12448"
+    },
+    "ms": 351,
+    "response": {
+      "passage": "12448",
+      "kind": "document",
+      "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+      "part": "9",
+      "first_char": 1000,
+      "char_count": 1000,
+      "excerpt": "pagation, which made it the practical starting point. The MLP results in §4.4\nshow that nonlinear variants can recover the matched-KV pairs where ridge falls short, so systematic\ncomparison across MLP, MoE, and attention-aligned objectives that directly optimize cosine is\na natural follow-up. (2) Predictive transferability. Attention-output cosine acts as a post-hoc\ndiagnostic since it requires fitting the mapper. A signal that estimates transferability before fitting\nwould accelerate deployment screening, with downstream retention on representative workloads\nsuch as HellaSwag as one candidate proxy. (3) Cross-family transfer. Whether the closed-form\napproach extends across families such as Qwen3→Llama 3.1 is open. Different families may share\nenough representation structure to admit a similar mapping, or may require different machinery.\n(4) Hidden factors. Beyond architecture, training-data overlap, fine-tuning recipe, and other non-\narchitectural factors may also influence transferab",
+      "current": true,
+      "title": "Cross-Model KV Cache Transfer.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.3",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up? Many candidates share data and the initial measurement can be noisy. We need an independent confirmation, a fixed compute budget and a record of candidates that failed to reproduce.",
+      "provider": "openai"
+    },
+    "ms": 53544,
+    "response": {
+      "queries": {
+        "task": "budgeted two-stage replication screening",
+        "mechanism": "correlated hypothesis testing resource allocation",
+        "alternative": "winner’s curse regression to mean"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "345fa4cb7f356b7fef0556cdcaad96c0f348da4be18cfd448bc84ddfdd561d51",
+          "passage": "13432"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "5714c74858957dd45bd3e8669eb8bd45121c606a035ae1f2ed7f8f0a49bc533a",
+          "passage": "5456"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "2752aa542ebea814c78066ef32f3c93d76f34009a95ce9bbce4e9f820e41e487",
+          "passage": "13295"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+          "passage": "12795"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "665d91895ad9606f041bb0abe1a5c03f9834177793ba50f3d4e69b722fc6d85e",
+          "passage": "13715"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "passage": "12592"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The reporting standards prescribe at least three seeds per headline number, mean and standard deviation, and matched compute or data budgets for baseline comparisons.",
+          "transfer": "Require evidence that a screening advantage survives measurement noise before allocating expensive follow-up compute.",
+          "limit": "These are reporting recommendations, not validated promotion thresholds. Multiple seeds do not eliminate dependence from shared data.",
+          "action": "Predefine a minimum improvement and uncertainty criterion, repeat qualifying screens across fresh seeds, and rank survivors within a fixed follow-up compute budget.",
+          "review": "The excerpt explicitly prescribes seed counts, variability reporting, and matched budgets; the action translates these into a noise-aware promotion rule while acknowledging that fresh seeds cannot resolve shared-data dependence.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+            "title": "NURESA_Knowledge_Transfer_Claude.pdf",
+            "passage": "12795",
+            "quote": "Organize\tbenchmarking\taround\tclaims,\tnot\taround\texperiments.\tEach\trun\tshould\texist\tto\tsupport\tor\tfalsify\ta\tspecific\tclaim,\tand\teach\tclaim\nshould\tcome\twith\tthe\tobjection\ta\tskeptical\treviewer\twould\traise\tand\tthe\tbenchmark\tthat\tanswers\tit.\n5.1\tReporting\tstandards\nMinimum\t3\tseeds\tper\theadline\tnumber\t(5\tpreferred).\tReport\tmean\tand\tstandard\tdeviation.\tA\tsingle-seed\tnumber\tis\tnot\ta\tresult.\nEvery\tbaseline\tcomparison\tmust\tuse\ta\tmatched\tcompute\tor\tmatched\tdata\tbudget.\tState\tthe\tbudget.\nReport\tvariance\tacr"
+          },
+          "id": "130c0f9e-058b-4f9c-9dfd-9ddd8faf4e0b"
+        },
+        {
+          "observation": "The membership inference experiment used 1,600 training sequences and 1,600 held-out sequences from the same corpus.",
+          "transfer": "Reserve data excluded from screening for a separate confirmation stage.",
+          "limit": "The experiment tests membership inference, not candidate replication. A same-corpus holdout does not guarantee independence when examples share underlying sources.",
+          "action": "Split data by shared source or dependency group before screening. Freeze the shortlist and confirmation criterion before accessing the holdout.",
+          "review": "The excerpt confirms both sequence counts and their common corpus; dependency-group splitting and a frozen shortlist make confirmation more independent without assuming a same-corpus holdout suffices.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "2752aa542ebea814c78066ef32f3c93d76f34009a95ce9bbce4e9f820e41e487",
+            "title": "NURESA Paper Draft FINAL - Updated 10 30 2026.docx",
+            "passage": "13295",
+            "quote": "ussian vectors scored the same way. If the M+C scores match the random baseline, the package retains little recoverable training structure under this attack. To test whether the transferred package reveals which examples were used in training, we ran a membership inference attack (Shokri et al., 2017 [61]; Salem et al., 2019 [62]). We used 1,600 training sequences (members) and 1,600 held-out sequences from the same corpus (non-members). For each sequence, we took the layer-12 hidden state of th"
+          },
+          "id": "b1f5a124-8960-4884-aee7-696da2f62262"
+        },
+        {
+          "observation": "The excerpt describes a research record intended to include replication attempts and negative results as evidence develops.",
+          "transfer": "Preserve failed confirmations alongside successful ones so screening reliability can be assessed.",
+          "limit": "The excerpt describes an intended record, not measured replication rates or an implemented tracking protocol.",
+          "action": "Create an append-only candidate ledger containing screening scores, confirmation scores, data split identifiers, compute spent, and final status. Distinguish failed replication from candidates not tested due to budget limits.",
+          "review": "The excerpt identifies replication attempts and negative results as part of the developing record; the proposed ledger distinguishes failed confirmations from budget exclusions without claiming an existing tracking protocol.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "665d91895ad9606f041bb0abe1a5c03f9834177793ba50f3d4e69b722fc6d85e",
+            "title": "NURESA _ Neuron-Centric Artificial Intelligence-unmetered memory.html",
+            "passage": "13715",
+            "quote": "iments, replication attempts, negative results, and architectural advances as the evidence develops. The research record begins with the foundational paper. October 30, 2026 Neurons Are All You Need: arXiv v1 The initial paper introduces NURESA and reports experiments across MLP, GPT-2, and Qwen2.5 1.5B, including transfer, commitment selection, forgetting, compression, and privacy evaluations. Read the primary paper What the evidence establishes · What comes next Demonstrated in the paper Trans"
+          },
+          "id": "89562a0c-f672-4adb-84af-a539bca66610"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12795"
+    },
+    "ms": 356,
+    "response": {
+      "passage": "12795",
+      "kind": "document",
+      "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+      "part": "4",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "Organize\tbenchmarking\taround\tclaims,\tnot\taround\texperiments.\tEach\trun\tshould\texist\tto\tsupport\tor\tfalsify\ta\tspecific\tclaim,\tand\teach\tclaim\nshould\tcome\twith\tthe\tobjection\ta\tskeptical\treviewer\twould\traise\tand\tthe\tbenchmark\tthat\tanswers\tit.\n5.1\tReporting\tstandards\nMinimum\t3\tseeds\tper\theadline\tnumber\t(5\tpreferred).\tReport\tmean\tand\tstandard\tdeviation.\tA\tsingle-seed\tnumber\tis\tnot\ta\tresult.\nEvery\tbaseline\tcomparison\tmust\tuse\ta\tmatched\tcompute\tor\tmatched\tdata\tbudget.\tState\tthe\tbudget.\nReport\tvariance\tacross\trecipients\tfor\tany\tfleet\tor\tmulti-instance\tclaim.\nLog\truns,\tconfigs,\tseeds,\tand\toutputs\tso\tresults\tare\treproducible\tand\tdated.\n5.2\tBaselines\tthat\tactually\tmatter\nThe\tstrongest\tcriticism\tNURESA\twill\treceive\tis\t\"this\tis\tjust\tdistillation\tor\tparameter-efficient\tfine-tuning\trebranded.\"\tThe\tbenchmarks\tthat\nanswer\tit:\nKnowledge\tdistillation\t(source\tas\tteacher),\tmatched\tcompute.\nLoRA\t/\tparameter-efficient\tfine-tuning,\tmatched\tcompute.\nEWC\tand\tSynaptic\tIntelligence\tfor\tany\tcontinual-learning\tor\tforg",
+      "current": true,
+      "title": "NURESA_Knowledge_Transfer_Claude.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13295"
+    },
+    "ms": 316,
+    "response": {
+      "passage": "13295",
+      "kind": "document",
+      "record": "2752aa542ebea814c78066ef32f3c93d76f34009a95ce9bbce4e9f820e41e487",
+      "part": "1",
+      "first_char": 26000,
+      "char_count": 1000,
+      "excerpt": "ussian vectors scored the same way. If the M+C scores match the random baseline, the package retains little recoverable training structure under this attack. To test whether the transferred package reveals which examples were used in training, we ran a membership inference attack (Shokri et al., 2017 [61]; Salem et al., 2019 [62]). We used 1,600 training sequences (members) and 1,600 held-out sequences from the same corpus (non-members). For each sequence, we took the layer-12 hidden state of the trained model, mean-pooled over non-padding tokens, and projected it onto the committed rows of that layer. From this projection we computed summary features, such as the mean, standard deviation, maximum, and minimum of the projection. We trained a logistic regression classifier (scikit-learn; Pedregosa et al., 2011 [63]) on standardized features from a random 70% of the examples and evaluated it on the remaining 30%. Performance is reported as the area under the ROC curve. AUROC equals the p",
+      "current": true,
+      "title": "NURESA Paper Draft FINAL - Updated 10 30 2026.docx",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13715"
+    },
+    "ms": 332,
+    "response": {
+      "passage": "13715",
+      "kind": "document",
+      "record": "665d91895ad9606f041bb0abe1a5c03f9834177793ba50f3d4e69b722fc6d85e",
+      "part": "1",
+      "first_char": 26000,
+      "char_count": 1000,
+      "excerpt": "iments, replication attempts, negative results, and architectural advances as the evidence develops. The research record begins with the foundational paper. October 30, 2026 Neurons Are All You Need: arXiv v1 The initial paper introduces NURESA and reports experiments across MLP, GPT-2, and Qwen2.5 1.5B, including transfer, commitment selection, forgetting, compression, and privacy evaluations. Read the primary paper What the evidence establishes · What comes next Demonstrated in the paper Transfer between compatible models; performance improvements without recipient retraining; benchmark-specific forgetting mitigation; promising results under two tested privacy attacks. Next frontiers Cross-architecture transfer, transfer between arbitrary initializations, robust skill composition, production-scale continual learning, and general privacy guarantees. Research collaborations, replication inquiries, and technical discussion are welcome. For code and data access, the paper identifies  UCL",
+      "current": true,
+      "title": "NURESA _ Neuron-Centric Artificial Intelligence-unmetered memory.html",
+      "provenance": null
+    }
   }
 ]

@@ -1654,5 +1654,505 @@
       "title": "2304.14402v3.pdf",
       "provenance": null
     }
+  },
+  {
+    "tag": "4.3",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one? The repeated work happens before the first generated token; we can learn a translation once. The models are from one family. We need separate measures for prompt processing cost and the quality of what the smaller model generates.",
+      "provider": "anthropic"
+    },
+    "ms": 47492,
+    "response": {
+      "queries": {
+        "task": "cross-model KV cache translation",
+        "mechanism": "learned latent space stitching",
+        "alternative": "prompt compression prefill latency tradeoff"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12460"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12727"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "2752aa542ebea814c78066ef32f3c93d76f34009a95ce9bbce4e9f820e41e487",
+          "passage": "13308"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+          "passage": "12001"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "passage": "12626"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+          "passage": "13502"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The appendix compares cross-model KV cache transfer methods on four criteria: gradient-free, cross-scale (different parameter counts), transferring KV values rather than attention patterns, and closed-form mapping. It says the authors' method is the only one satisfying all four.",
+          "transfer": "Treat the larger model's prompt KV cache as the reusable work, and fit a one-time closed-form map from its keys and values to the smaller model's, so the smaller model can skip most of its own prefill.",
+          "limit": "The excerpt gives method properties, not speed or quality results, and the table is cut off. Savings only arise if the larger model has already processed the same prompt and if transferring and mapping the cache costs less than the smaller model's native prefill. Differences in layers, heads, positional encoding or tokenizer may break the mapping.",
+          "action": "On one same-family pair with a shared tokenizer, fit a per-layer ridge regression from large to small KV on calibration prompts. On held-out prompts, report (a) time to first token and compute, including cache transfer and mapping, against native small-model prefill, and (b) separately, generation quality against the small model with its native cache and with no context.",
+          "review": "The excerpt states all four criteria and the sole-method claim; the one-time closed-form KV map targets prefill reuse directly, with separate cost and quality measures and a clear break-even boundary.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+            "title": "Cross-Model KV Cache Transfer.pdf",
+            "passage": "12460",
+            "quote": "A Cross-model KV cache transfer methods\nThis appendix tabulates the cross-model KV cache transfer methods discussed in the prose comparison\nof §2.2. Each row records whether the method is gradient-free, whether it works cross-scale (different\nparameter counts), whether it transfers KV values rather than attention patterns, and whether the\nmapping is closed-form. Our method is the only one that satisfies all four criteria.\nTable 6: Comparison of cross-model KV cache transfer methods.\nMethod Gradi"
+          },
+          "id": "f7828d20-4661-4063-aea1-12f4d141c6f9"
+        },
+        {
+          "observation": "Experiment 10 proposes extracting memory registers from a larger source model, mapping them into a smaller one by layer matching, projection adapter or learned memory translator, and comparing against distillation and adapter transfer. One success criterion is that the smaller model improves from transferred memory.",
+          "transfer": "Use the three mapping options as an ablation ladder for the KV translator, from simplest to most learned, to find the least complex map that preserves quality.",
+          "limit": "This is a protocol, not a measured result. Its memory registers are extracted after training a source model and may not behave like per-prompt KV caches. Its visible criterion concerns quality improvement, not prompt processing cost.",
+          "action": "Run layer matching only, a linear projection and a small learned translator on the same held-out prompts. Record one-time fitting cost, per-prompt mapping cost and generation quality in separate columns, and set the acceptable quality loss before running.",
+          "review": "The excerpt lists the three mapping options, the comparisons and the improvement criterion; the ablation ladder helps choose the one-time translator, tracks cost and quality separately, and flags that memory registers may not behave like prompt KV caches.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+            "title": "m_and_c_lifecycle_commercialization_summary.md",
+            "passage": "13502",
+            "quote": "payload with small performance loss\n```\n\n### Experiment 10: Cross-Architecture Transfer\n\nPurpose:\n\nTest the more ambitious claim that memories can move between different model sizes or architectures.\n\nProtocol:\n\n1. Train larger source model.\n2. Extract memory registers.\n3. Map into smaller model by:\n   - layer matching\n   - projection adapter\n   - learned memory translator\n4. Compare to distillation and adapter transfer.\n\nSuccess criteria:\n\n- smaller model improves from transferred memory\n- tran"
+          },
+          "id": "4e73209c-8861-4b95-8846-7115ba3cb23f"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12460"
+    },
+    "ms": 311,
+    "response": {
+      "passage": "12460",
+      "kind": "document",
+      "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+      "part": "13",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "A Cross-model KV cache transfer methods\nThis appendix tabulates the cross-model KV cache transfer methods discussed in the prose comparison\nof §2.2. Each row records whether the method is gradient-free, whether it works cross-scale (different\nparameter counts), whether it transfers KV values rather than attention patterns, and whether the\nmapping is closed-form. Our method is the only one that satisfies all four criteria.\nTable 6: Comparison of cross-model KV cache transfer methods.\nMethod Gradient-free Cross-scale Transfers KV values Closed-form\nC2C [Fu et al., 2026] – ✓ ✓ –\nLatentAlign [Dery et al., 2026] – ✓ ✓ –\nIAM [Zhao et al., 2025] ✓ ✓ – –\nDroidSpeak [Liu et al., 2026]† ✓ – ✓ –\nOurs ✓ ✓ ✓ ✓\n† DroidSpeak transfers KV only between architecturally identical models (same hidden size, layer count, head configuration).\nThe cross-scale and closed-form columns are therefore marked “—” as inapplicable rather than absent.\nB Linear structure analysis\nThis appendix collects the empirical ev",
+      "current": true,
+      "title": "Cross-Model KV Cache Transfer.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13502"
+    },
+    "ms": 316,
+    "response": {
+      "passage": "13502",
+      "kind": "document",
+      "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+      "part": "1",
+      "first_char": 18000,
+      "char_count": 1000,
+      "excerpt": "payload with small performance loss\n```\n\n### Experiment 10: Cross-Architecture Transfer\n\nPurpose:\n\nTest the more ambitious claim that memories can move between different model sizes or architectures.\n\nProtocol:\n\n1. Train larger source model.\n2. Extract memory registers.\n3. Map into smaller model by:\n   - layer matching\n   - projection adapter\n   - learned memory translator\n4. Compare to distillation and adapter transfer.\n\nSuccess criteria:\n\n- smaller model improves from transferred memory\n- transfer is cheaper than distillation\n- memory mapping is stable across seeds\n\nThis is higher risk, but commercially powerful if it works.\n\n### Experiment 11: Partner Pilot Demo\n\nPurpose:\n\nCreate a buyer-readable proof of value.\n\nPick one practical scenario:\n\n- personalized wearable model\n- enterprise assistant profile transfer\n- robotics fleet update\n- protein model domain adaptation\n\nBuild a demo showing:\n\n```text\none source learns\nmemory is extracted\nmany instances receive memory\nperformance impr",
+      "current": true,
+      "title": "m_and_c_lifecycle_commercialization_summary.md",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.1",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up?",
+      "provider": "anthropic"
+    },
+    "ms": 46007,
+    "response": {
+      "queries": {
+        "task": "two-stage screening threshold confirmatory testing",
+        "mechanism": "value of information sequential decision",
+        "alternative": "verification bias overdiagnosis false positives"
+      },
+      "considered": [
+        {
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "kind": "chat",
+          "record": "01a0edcd-bd7b-7550-bccb-d99865ab9732",
+          "passage": "653"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12130"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "b22258555df719db2950cb03f11139ae6915d9bf5e228f19ebdac515cabfc66d",
+          "passage": "10617"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a4c79af2eda5bc1bcb7adfa9f32105c115c59211ffb362fa22043b42f2151d3a",
+          "passage": "6302"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "5714c74858957dd45bd3e8669eb8bd45121c606a035ae1f2ed7f8f0a49bc533a",
+          "passage": "5469"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "cc47276851275eac091ad250a3f735ade09177fff2540b199c99425cb1e93d3c",
+          "passage": "6727"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The report is planned to include per-model and per-category breakdowns, plus achieved test catch and false-alarm rates at thresholds chosen from training data.",
+          "transfer": "Treat the cheap screen as a gate: fix the escalation threshold on one dataset, then judge it on held-out data by how many true leads it catches and how many false alarms it sends to expensive follow-up. Check by category, since one global cutoff may hide weak segments.",
+          "limit": "The excerpt describes a planned report, not results. Catch and false-alarm rates also do not set the cutoff alone: follow-up cost, the value of a true lead and the base rate matter, and screened-out items need some follow-up to reveal misses.",
+          "action": "Write down the cost of a follow-up and of a missed lead, choose the threshold on past screens that minimizes expected cost, freeze it, then test it on a held-out batch that includes a random sample of below-threshold items sent to follow-up.",
+          "review": "The excerpt states the planned breakdowns and the test catch and false-alarm rates at training-chosen thresholds; the transfer gives a concrete cost-based, held-out escalation test, bounded by base rates, costs and unseen misses.",
+          "citation": {
+            "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+            "kind": "chat",
+            "record": "01a0edcd-bd7b-7550-bccb-d99865ab9732",
+            "title": "Run Terminal Wrench and TRACE",
+            "passage": "653",
+            "quote": "The report will include per-model and per-category breakdowns, plus the achieved test catch and false-alarm rates at thresholds chosen from training data."
+          },
+          "id": "c162de16-3693-4708-98c4-1693a383bc9a"
+        },
+        {
+          "observation": "The excerpt names an exploration-exploitation trade-off and says optimal sequential decision-making essentially requires knowledge of the \"true\" dynamics.",
+          "transfer": "Treat follow-up as buying information: escalate when the result could plausibly change the next decision and that improvement is worth more than the cost. A borderline screen can therefore deserve follow-up more than a strong one whose decision is already settled.",
+          "limit": "The excerpt concerns general sequential decisions with arbitrary dynamics and gives no escalation rule. A one-off screen with a fixed follow-up is simpler, and its value estimates may be rough guesses.",
+          "action": "For each current candidate, list the decision you would make now, the follow-up result that would reverse it, the rough probability of that result and the gain from switching; escalate only where probability times gain exceeds follow-up cost.",
+          "review": "The excerpt names the trade-off and the need for \"true\" dynamics, though the observation omits its \"or at least\" qualifier; the transfer adds a specific value-of-information rule and admits the source gives no escalation rule.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+            "title": "AGI to ASI Google DeepMind.pdf",
+            "passage": "12130",
+            "quote": "dynamics and rewards\ncan be arbitrary computable functions). Note that the trade-off between short- and long-term\nrewards for non-finite-length tasks has no unique optimal solution and requires choosing a\ndiscounting scheme that dictates how near- and long-term rewards are weighed against each\nother.\n• Exploration-exploitation trade-off. A problem implied by the first two points: optimal sequential\ndecision-making essentially requires knowledge of the “true” dynamics (or at least maximal\npredic"
+          },
+          "id": "b13224ac-f9ec-46e7-8420-c8d17ecded3d"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\neuralsignal\\neuralsignal",
+      "passage": "653"
+    },
+    "ms": 200,
+    "response": {
+      "passage": "653",
+      "kind": "chat",
+      "record": "01a0edcd-bd7b-7550-bccb-d99865ab9732",
+      "part": "msg_0bfa25e772e3164b016abbe5210e2487d0b6e8c283310fdf34",
+      "first_char": 0,
+      "char_count": 154,
+      "excerpt": "The report will include per-model and per-category breakdowns, plus the achieved test catch and false-alarm rates at thresholds chosen from training data.",
+      "current": true,
+      "title": "Run Terminal Wrench and TRACE",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12130"
+    },
+    "ms": 333,
+    "response": {
+      "passage": "12130",
+      "kind": "document",
+      "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+      "part": "12",
+      "first_char": 1000,
+      "char_count": 1000,
+      "excerpt": " dynamics and rewards\ncan be arbitrary computable functions). Note that the trade-off between short- and long-term\nrewards for non-finite-length tasks has no unique optimal solution and requires choosing a\ndiscounting scheme that dictates how near- and long-term rewards are weighed against each\nother.\n• Exploration-exploitation trade-off. A problem implied by the first two points: optimal sequential\ndecision-making essentially requires knowledge of the “true” dynamics (or at least maximal\npredictability of the outcomes of actions), but taking purely exploratory actions is unlikely to\ncontribute most to the overall cumulative reward. Both over- and under-exploration can be\nsuboptimal. In AIXI, this trade-off is solved automatically, or rather, implicitly. Initially AIXI has\nhigh uncertainty over the true reward function. Actions that are likely to reduce this uncertainty,\nunder its current (posterior) belief over the environment, help achieve higher expected rewards\nin the long run, thu",
+      "current": true,
+      "title": "AGI to ASI Google DeepMind.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.2",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up? Many candidates share data and the initial measurement can be noisy.",
+      "provider": "anthropic"
+    },
+    "ms": 51243,
+    "response": {
+      "queries": {
+        "task": "two-stage screening follow-up threshold",
+        "mechanism": "multi-fidelity optimization correlated arms",
+        "alternative": "winner's curse selection bias"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13185"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "4374ea3543d88bd6a738a25b24c341e746f6e907172639b28d32f70047341d37",
+          "passage": "5132"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+          "passage": "11976"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "passage": "12660"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "5eef98f7c3ffd0c9b113b48b5c147e3a48fe46da5f87601da76e0880c24f7eee",
+          "passage": "12847"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12448"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The outer loop checks non-active screened features for violations, using a KKT bound of lam * (1.0 + 1e-9), and collects violators for activation.",
+          "transfer": "Treat the cheap screen as provisional: work on a small active set, then recheck set-aside candidates against an explicit criterion and promote any that violate it.",
+          "limit": "KKT conditions are a deterministic optimality test, and the 1e-9 slack looks like numerical tolerance, not a noise margin. Noisy screening scores offer no such certificate, so the threshold must come from estimated measurement error.",
+          "action": "Write a promotion rule with a margin based on replicate variance, and send a small random sample of rejected candidates to follow-up to estimate the false-negative rate.",
+          "review": "The code shows the KKT bound, the violation check on non-active screened features, and a to_activate list; the variance-based promotion margin and random audit of rejects address noisy screening, and the limit separates numerical tolerance from measurement noise.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+            "title": "dream-rsi.pdf",
+            "passage": "13185",
+            "quote": "Dream-RSI: Recursive Self-Improvement through Evolving Worlds\n332 ++i;\n333 }\n334 }\n335\n336 // ---- Step 2: Outer loop ----\n337 int nlp = 0;\n338 while (true) {\n339 // 2a. Identify violating features among screened features\n340 to_activate.clear();\n341 const double KKT_bound_screen = lam * (1.0 + 1e-9);\n342 for (int i = 0; i < screened_size; ++i) {\n343 int j = screened_list[i];\n344 // At this point, screened_list only contains non-active screened features.\n345 // Absolutely no feat_to_idx branches"
+          },
+          "id": "4949c917-5215-4367-a68f-a12d338614b8"
+        },
+        {
+          "observation": "The code declares that M selection wins only if M's accuracy exceeds G's with p_mag < 0.05 and M beats every available random selection with a McNemar result below 0.05.",
+          "transfer": "Judge the screening rule itself against both a simple heuristic and several random selections, using paired tests because candidates are evaluated on shared items.",
+          "limit": "This is a verdict condition, not a reported win. It tests a selection method after evaluation, not when one candidate merits follow-up, and pairing does not correct for screening many candidates on the same data.",
+          "action": "In a pilot, give equal follow-up budgets to screen-selected, simple-heuristic and multiple random sets, then compare them with paired tests on held-out data not used for screening.",
+          "review": "The condition shown matches the stated verdict rule; the equal-budget pilot against heuristic and random picks on held-out data tests whether the screen deserves follow-up spending, though the limit rightly notes it sets no per-candidate threshold.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "4374ea3543d88bd6a738a25b24c341e746f6e907172639b28d32f70047341d37",
+            "title": "NURESA_Qwen25_Selection_Ablation_MATH.ipynb",
+            "passage": "5132",
+            "quote": "ath500'])\n        m_acc, g_acc = M['math500'].mean(), G['math500'].mean()\n        r_accs = [x['math500'].mean() for x in R if x['math500'] is not None]\n        beats_all_random = all(\n            m_acc > ra and mcnemar(M['math500'], x['math500'])[2] < 0.05\n            for ra, x in zip(r_accs, R) if x['math500'] is not None\n        )\n        if m_acc > g_acc and p_mag < 0.05 and beats_all_random:\n            v = 'M SELECTION WINS ON MATH: M-selected beats both largest-change and random on MATH-50"
+          },
+          "id": "9ec37628-cf7f-4f37-a0da-b0e1c1f382e8"
+        },
+        {
+          "observation": "For the diverse datasets, slightly higher gains in models with less optimal initial representations do not fully offset the initial gap, so the authors suggest selecting a model with good initial representation for these tasks.",
+          "transfer": "A cheap initial measurement earns weight when follow-up gains rarely reverse the initial ranking, so measure how well early gaps persist before setting a cutoff.",
+          "limit": "The finding concerns representation quality before fine-tuning on diverse datasets, and the excerpt contrasts this with another case. It does not show that noisy screening scores in general predict final results.",
+          "action": "Run follow-up on a pilot sample spanning high, middle and low screening scores, measure rank reversals by score gap, and promote candidates whose plausible gain could change the final choice.",
+          "review": "The excerpt directly states that gains do not fully offset the initial gap and recommends good initial representations; measuring rank reversals by score gap gives a concrete basis for a cutoff, bounded to the diverse-dataset case.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+            "title": "fine-tuning protein language models supplement.pdf",
+            "passage": "11976",
+            "quote": "o the best fine-tuned one (Fig. S4 marked as star).\nIn contrast, for the diverse datasets, the slightly higher gains seen for models with less optimal initial representations do not\nfully offset this initial gap between representations (Fig. S3). As resulting differences between fine-tuned models are significant\nhere, we suggest to select a model with good initial representation for these tasks.\nFigure S4. Impact of initial representation quality. Reuses the aggregated fine-tuning and pre-traine"
+          },
+          "id": "bc028b45-e0b1-4812-8303-783e65193da7"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13185"
+    },
+    "ms": 356,
+    "response": {
+      "passage": "13185",
+      "kind": "document",
+      "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+      "part": "29",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "Dream-RSI: Recursive Self-Improvement through Evolving Worlds\n332 ++i;\n333 }\n334 }\n335\n336 // ---- Step 2: Outer loop ----\n337 int nlp = 0;\n338 while (true) {\n339 // 2a. Identify violating features among screened features\n340 to_activate.clear();\n341 const double KKT_bound_screen = lam * (1.0 + 1e-9);\n342 for (int i = 0; i < screened_size; ++i) {\n343 int j = screened_list[i];\n344 // At this point, screened_list only contains non-active screened features.\n345 // Absolutely no feat_to_idx branches needed!\n346 if (std::abs(grad_ptr[j]) > KKT_bound_screen) {\n347 to_activate.push_back(j);\n348 }\n349 }\n350\n351 // If some screened features violate KKT, add them to active set\n352 if (!to_activate.empty()) {\n353 for (int j : to_activate) {\n354 add_active(j);\n355 if (oom) goto cleanup;\n356 }\n357 }\n358\n359 // 2b. CD over active set until convergence\n360 int active_size = static_cast<int>(active.size());\n361\n362 // Save beta at the start of the outer iteration to track changes\n363 if (active_size >",
+      "current": true,
+      "title": "dream-rsi.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "5132"
+    },
+    "ms": 345,
+    "response": {
+      "passage": "5132",
+      "kind": "document",
+      "record": "4374ea3543d88bd6a738a25b24c341e746f6e907172639b28d32f70047341d37",
+      "part": "21",
+      "first_char": 2000,
+      "char_count": 1000,
+      "excerpt": "ath500'])\n        m_acc, g_acc = M['math500'].mean(), G['math500'].mean()\n        r_accs = [x['math500'].mean() for x in R if x['math500'] is not None]\n        beats_all_random = all(\n            m_acc > ra and mcnemar(M['math500'], x['math500'])[2] < 0.05\n            for ra, x in zip(r_accs, R) if x['math500'] is not None\n        )\n        if m_acc > g_acc and p_mag < 0.05 and beats_all_random:\n            v = 'M SELECTION WINS ON MATH: M-selected beats both largest-change and random on MATH-500 (p < 0.05). The selection mechanism generalizes beyond GSM8K.'\n        elif p_mag >= 0.05 and beats_all_random:\n            v = 'M TIES LARGEST-CHANGE ON MATH, BEATS RANDOM: M finds task-relevant neurons as well as the task-vector heuristic on a second domain.'\n        elif g_acc > m_acc and p_mag < 0.05:\n            v = 'LARGEST-CHANGE WINS ON MATH: task-vector selection beats M on MATH-500.'\n        else:\n            v = 'NO CLEAR DIFFERENCE ON MATH at this sparsity.'\n        verdicts.append",
+      "current": true,
+      "title": "NURESA_Qwen25_Selection_Ablation_MATH.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "11976"
+    },
+    "ms": 318,
+    "response": {
+      "passage": "11976",
+      "kind": "document",
+      "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+      "part": "10",
+      "first_char": 1000,
+      "char_count": 936,
+      "excerpt": "o the best fine-tuned one (Fig. S4 marked as star).\nIn contrast, for the diverse datasets, the slightly higher gains seen for models with less optimal initial representations do not\nfully offset this initial gap between representations (Fig. S3). As resulting differences between fine-tuned models are significant\nhere, we suggest to select a model with good initial representation for these tasks.\nFigure S4. Impact of initial representation quality. Reuses the aggregated fine-tuning and pre-trained embedding results\nfrom Table S3 - S6. Mapping initial representation quality (performance of pre-trained embeddings) to gains achieved from\nfine-tuning. The best model (average values) for each task marked as star. Analog to Fig. 1 and Fig. S5 we report performance\nof fully fine-tuned models for smaller ESM2 models up to 650M. Grey regression line with 95% confidence intervals. Source\ndata are provided as a Source Data file.\n10/15",
+      "current": true,
+      "title": "fine-tuning protein language models supplement.pdf",
+      "provenance": null
+    }
   }
 ]
