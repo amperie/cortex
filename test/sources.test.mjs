@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { codex, exported, scan } from "../src/sources.mjs";
+import { codex, exported, scan } from "../src/ingestion/sources.mjs";
 test("Guardian source is skipped even when renamed; a human chat with the same title survives", async () => {
   const dir=await mkdtemp(join(tmpdir(),"cortex-guardian-"));
   try {

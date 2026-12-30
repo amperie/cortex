@@ -1,0 +1,57 @@
+{
+  "asOf": "2026-12-30T03:07:04.869Z",
+  "runs": [
+    {
+      "name": "ingest_20261228_073111_6f3a5f0e",
+      "status": "ready",
+      "account": "codex-w11"
+    },
+    {
+      "name": "ingest_20261228_195102_b230fb10",
+      "status": "ready",
+      "account": "codex-w11"
+    }
+  ],
+  "inventory": [
+    {
+      "database": "cortex",
+      "status": "live",
+      "accounts": [
+        {
+          "account": "codex-w11",
+          "passages": 2918,
+          "source_groups": 15,
+          "text_bytes": "1238895"
+        }
+      ]
+    },
+    {
+      "database": "ingest_20261228_073111_6f3a5f0e",
+      "name": "ingest_20261228_073111_6f3a5f0e",
+      "status": "ready",
+      "account": "codex-w11",
+      "accounts": [
+        {
+          "account": "codex-w11",
+          "passages": 13807,
+          "source_groups": 465,
+          "text_bytes": "9447725"
+        }
+      ]
+    },
+    {
+      "database": "ingest_20261228_195102_b230fb10",
+      "name": "ingest_20261228_195102_b230fb10",
+      "status": "ready",
+      "account": "codex-w11",
+      "accounts": [
+        {
+          "account": "codex-w11",
+          "passages": 13970,
+          "source_groups": 508,
+          "text_bytes": "9464665"
+        }
+      ]
+    }
+  ]
+}

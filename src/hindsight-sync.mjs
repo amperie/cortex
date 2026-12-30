@@ -1,7 +1,7 @@
 import pg from 'pg';
 import {pathToFileURL} from 'node:url';
 import {reconcile} from './hindsight.mjs';
-import {databaseUrl} from './ingest-databases.mjs';
+import {databaseUrl} from './maintenance/ingest-databases.mjs';
 import {migrate} from './migrate.mjs';
 import {log} from './logging.mjs';
 

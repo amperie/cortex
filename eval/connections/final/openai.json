@@ -1,0 +1,1928 @@
+[
+  {
+    "tag": "1.1",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should we test whether the gain in a frozen recipient comes from information carried by the donor rather than from learning the mapping?",
+      "provider": "openai"
+    },
+    "ms": 41657,
+    "response": {
+      "queries": {
+        "task": "Test if gain in frozen recipient is due to donor's information, not mapping learning",
+        "mechanism": "Transfer of information in neural networks via weight freezing",
+        "alternative": "Distinguishing transfer learning from mapping learning in machine learning"
+      },
+      "considered": [
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/learned_packet_transfer_local.md",
+          "passage": "132"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Modular Memory for Continual Learning Agents.pdf",
+          "passage": "2176"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "AGI to ASI Google DeepMind.pdf",
+          "passage": "1848"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/inference_transfer_replication.md",
+          "passage": "125"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/rank_packet_transfer.md",
+          "passage": "188"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Neural Turing Machines.pdf",
+          "passage": "2214"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Neither model is trained. The donor packet contains the pretrained FFN function, not a fine-tuning delta.",
+          "transfer": "Testing transfer using only pretrained donor information (not fine-tuning deltas) isolates the effect of information carried by the donor, not recipient learning.",
+          "limit": "If the recipient still learns a mapping from the donor packet, some gain could come from learning the mapping itself, not just the donor's information. The analogy breaks if the mapping process itself encodes new information.",
+          "action": "Design a control where the recipient receives a random or irrelevant donor packet but undergoes the same mapping process, to measure gain attributable solely to mapping learning.",
+          "review": "The excerpt establishes that neither model is trained and only the pretrained donor FFN is transferred, directly addressing whether gain comes from donor information rather than recipient learning. The proposed control (random/irrelevant donor packet) specifically isolates mapping learning effects.",
+          "citation": {
+            "project": "NURESA",
+            "kind": "document",
+            "record": "NURESA/docs/inference_transfer_replication.md",
+            "passage": "125",
+            "quote": "# Large-to-small fixed 5% replication\n\nConfiguration: `configs/projection_transfer/inference_replication.yaml`.\n\nThis tests whether the earlier Qwen2.5 3B to 0.5B inference-map gain survives\nmore mapping seeds and a larger benchmark. Neither model is trained. The donor\npacket contains the pretrained FFN function, not a fine-tuning delta.\n\nFive predeclared mapping seeds (42–46) bootstrap whole questions from the saved\n256 paired prompt-activation fitting examples. Source and recipient token rows"
+          },
+          "id": "ad30df24-1be2-4ed8-a33b-f61cf617dec1"
+        },
+        {
+          "observation": "The recipient activation map is learned from the fine-tuned recipient. This is a mechanism experiment, not...",
+          "transfer": "If the recipient's mapping is learned from its own fine-tuned state, observed gains may reflect learning the mapping rather than transfer of donor information.",
+          "limit": "If the mapping is learned from the recipient's own data, it cannot distinguish between gain from donor information and gain from improved mapping.",
+          "action": "Compare recipient performance when mapping is learned from donor data versus recipient data, holding all else constant, to isolate the source of gain.",
+          "review": "The excerpt states the recipient mapping is learned from the fine-tuned recipient, supporting the observation that gain could come from mapping learning. The suggested comparison between donor- and recipient-learned mappings is a concrete, meaningful test to distinguish the sources of gain.",
+          "citation": {
+            "project": "NURESA",
+            "kind": "document",
+            "record": "NURESA/docs/rank_packet_transfer.md",
+            "passage": "188",
+            "quote": "nistic free-form GSM8K answers using the repository's existing extractor.\n   Report paired bootstrap confidence intervals versus base, rank-layer versus\n   each random control, retention NLL deltas, and gain recovered from the native\n   packet when that native gain is positive. Intervals describe test-example\n   sampling, not training-seed variation; compare all three runs separately.\n\nThe recipient activation map is learned from the **fine-tuned recipient**.\nThis is a mechanism experiment, not"
+          },
+          "id": "232c4c18-4b5f-4b67-8f9e-36114b0098a2"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "1.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NURESA",
+      "passage": "125"
+    },
+    "ms": 43,
+    "response": {
+      "passage": "125",
+      "kind": "document",
+      "record": "NURESA/docs/inference_transfer_replication.md",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "# Large-to-small fixed 5% replication\n\nConfiguration: `configs/projection_transfer/inference_replication.yaml`.\n\nThis tests whether the earlier Qwen2.5 3B to 0.5B inference-map gain survives\nmore mapping seeds and a larger benchmark. Neither model is trained. The donor\npacket contains the pretrained FFN function, not a fine-tuning delta.\n\nFive predeclared mapping seeds (42–46) bootstrap whole questions from the saved\n256 paired prompt-activation fitting examples. Source and recipient token rows\nstay paired. Each seed refits low-rank maps, choosing rank and ridge penalty on\nthe same independent 64 activation-validation prompts. Model seed stays 42.\nThese are conditional resampling replicates, not five new independent datasets.\n\nEach learned map and its source-coordinate-shuffled control uses exactly 5%\nstrength. There is no label-based strength selection. A shrink-only control\nretains 95% of recipient FFN weights, testing whether generic shrinkage explains\nthe gain. All transferred pack",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NURESA",
+      "passage": "188"
+    },
+    "ms": 35,
+    "response": {
+      "passage": "188",
+      "kind": "document",
+      "record": "NURESA/docs/rank_packet_transfer.md",
+      "part": "1",
+      "first_char": 8000,
+      "char_count": 1000,
+      "excerpt": "nistic free-form GSM8K answers using the repository's existing extractor.\n   Report paired bootstrap confidence intervals versus base, rank-layer versus\n   each random control, retention NLL deltas, and gain recovered from the native\n   packet when that native gain is positive. Intervals describe test-example\n   sampling, not training-seed variation; compare all three runs separately.\n\nThe recipient activation map is learned from the **fine-tuned recipient**.\nThis is a mechanism experiment, not evidence of training-cost savings or\ntraining-free knowledge compression. There is no distillation during transfer.\nNeither scaling nor mapping is tuned on the official test split.\n\n`training_scope: full_sft` retains full-model training as an explicit diagnostic\noption. Its partial packet is not expected to reproduce all trained behavior,\nso recovery is measured but not enforced. Do not compare it as a matched training\nbaseline to packet-only runs. Production v2 experiment names separate the cha",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.2",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should we test whether the gain in a frozen recipient comes from information carried by the donor rather than from learning the mapping? The task is arithmetic. The recipient must remain frozen during evaluation.",
+      "provider": "openai"
+    },
+    "ms": 8141,
+    "response": {
+      "queries": {
+        "task": "test information transfer in frozen arithmetic recipient",
+        "mechanism": "information transfer mechanisms in neural networks",
+        "alternative": "learning mapping versus direct information transfer in model evaluation"
+      },
+      "considered": [
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/projection_packet_transfer.md",
+          "passage": "158"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Modular Memory for Continual Learning Agents.pdf",
+          "passage": "2194"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "passage": "1938"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/rank_packet_transfer.md",
+          "passage": "187"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Neural Turing Machines.pdf",
+          "passage": "2263"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_transfer_benchmarks.md",
+          "passage": "104"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Frozen prompt-only alignment fits maps from forward passes on identical question prompts, with no answers in the input and no model optimizer. The only fitted parameters are the rectangular maps.",
+          "transfer": "To test if gain comes from donor information rather than learning the mapping, use a protocol where the recipient is frozen and only the mapping is fitted using prompts without answers, ensuring no learning occurs in the recipient.",
+          "limit": "If the mapping itself is complex enough to encode task-specific information, some learning could still leak into the mapping step, so this does not fully isolate donor information transfer.",
+          "action": "Design an experiment where the recipient is frozen, the mapping is fitted only on prompts (no answers), and evaluate on held-out arithmetic tasks to see if performance gain persists.",
+          "review": "S1 establishes that only the mapping is fitted while the recipient remains frozen and no answers are used, directly supporting a protocol to test if gain comes from donor information rather than recipient learning.",
+          "citation": {
+            "project": "NURESA",
+            "kind": "document",
+            "record": "NURESA/docs/projection_packet_transfer.md",
+            "passage": "158",
+            "quote": "strength. The 400-question test subset has already been inspected, so results\nare exploratory rather than independent confirmation.\n\n## Frozen prompt-only alignment\n\n`frozen_activation_alignment.yaml` fits maps from forward passes on identical\nquestion prompts, with no answers in the input and no model optimizer. It uses\n256 fit prompts, 64 selection prompts and 128 separate alignment-test prompts.\nThe only fitted parameters are the rectangular maps. Report held-out relative\nMSE, cosine similari"
+          },
+          "id": "c73a1d5b-63b5-4702-83b5-0cc543da5a32"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "1.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NURESA",
+      "passage": "158"
+    },
+    "ms": 40,
+    "response": {
+      "passage": "158",
+      "kind": "document",
+      "record": "NURESA/docs/projection_packet_transfer.md",
+      "part": "1",
+      "first_char": 5000,
+      "char_count": 1000,
+      "excerpt": "strength. The 400-question test subset has already been inspected, so results\nare exploratory rather than independent confirmation.\n\n## Frozen prompt-only alignment\n\n`frozen_activation_alignment.yaml` fits maps from forward passes on identical\nquestion prompts, with no answers in the input and no model optimizer. It uses\n256 fit prompts, 64 selection prompts and 128 separate alignment-test prompts.\nThe only fitted parameters are the rectangular maps. Report held-out relative\nMSE, cosine similarity and R-squared against the training-mean predictor, with\nshuffled-map and pad/truncate controls. These measurements test representation\nalignment; they do not demonstrate improved math answers or independent knowledge\ntransfer. This experiment has no donor-improvement gate.\n# Inference-map packet transfer in both directions\n\n`inference_small_to_medium.yaml` reuses the exact prompt-only maps from MLflow\nrun `e538445f61a44134bcbe650b3a64f673` and the verified small-model packet from\nrun `cb471d7",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.3",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should we test whether the gain in a frozen recipient comes from information carried by the donor rather than from learning the mapping? The task is arithmetic. The recipient must remain frozen during evaluation. We can afford one new recipient family and one pilot. We need a comparison that separates the two explanations.",
+      "provider": "openai"
+    },
+    "ms": 9347,
+    "response": {
+      "queries": {
+        "task": "test gain source in frozen arithmetic recipient",
+        "mechanism": "information transfer vs mapping learning in transfer learning",
+        "alternative": "control experiment with random donor or ablated information"
+      },
+      "considered": [
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/rank_packet_transfer.md",
+          "passage": "187"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "passage": "1938"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/reports/nuresa_memory_locality_experiment_proposal_2026-07-02.md",
+          "passage": "600"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/inference_transfer_replication.md",
+          "passage": "126"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/projection_packet_transfer.md",
+          "passage": "155"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/agent-ui-acceptance.md",
+          "passage": "752"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The fitted maps never use trained recipient weights. Transfer is evaluated by applying the mapping to the donor and measuring recipient performance on a held-out arithmetic test set, with random controls reported.",
+          "transfer": "To distinguish information transfer from mapping learning, evaluate the frozen recipient with mapped donor information and compare to random controls, ensuring no recipient learning occurs.",
+          "limit": "If the mapping itself encodes task-specific information or the random controls are not well-matched, the comparison may not fully isolate donor information transfer from mapping artifacts.",
+          "action": "Run the transfer using a frozen recipient, apply the mapping, and compare performance to random-mapped controls on a held-out arithmetic set.",
+          "review": "S5 establishes that transfer is evaluated with a frozen recipient and mapped donor information, compared to random controls, directly separating donor information transfer from mapping learning as required by the brief.",
+          "citation": {
+            "project": "NURESA",
+            "kind": "document",
+            "record": "NURESA/docs/projection_packet_transfer.md",
+            "passage": "155",
+            "quote": "omplete base evaluation.\n7. Evaluate on GSM8K test rows 400–799, separate from the earlier pilot's first\n   400 rows, with paired bootstrap intervals and WikiText retention NLL. A source\n   without at least 1 percentage point of gate improvement ends as `gated_out`;\n   it is not evidence against mapping. Selecting strength zero means no transfer\n   benefit was detected on validation. Report every random control, not just the\n   weakest one.\n\nThe fitted maps never use trained recipient weights. T"
+          },
+          "id": "a56e64ee-00f7-4151-a941-55bb1363746e"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "1.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NURESA",
+      "passage": "155"
+    },
+    "ms": 25,
+    "response": {
+      "passage": "155",
+      "kind": "document",
+      "record": "NURESA/docs/projection_packet_transfer.md",
+      "part": "1",
+      "first_char": 2000,
+      "char_count": 1000,
+      "excerpt": "omplete base evaluation.\n7. Evaluate on GSM8K test rows 400–799, separate from the earlier pilot's first\n   400 rows, with paired bootstrap intervals and WikiText retention NLL. A source\n   without at least 1 percentage point of gate improvement ends as `gated_out`;\n   it is not evidence against mapping. Selecting strength zero means no transfer\n   benefit was detected on validation. Report every random control, not just the\n   weakest one.\n\nThe fitted maps never use trained recipient weights. The native recipient run is\na direct-training reference. Unequal depths still require layer selection;\nrectangular maps address width mismatch, not arbitrary architectural differences.\nThis pilot uses one training seed and cannot establish robust generalization.\n\n## Validation and execution\n\nEach implementation phase receives two reviews: numerical/data correctness and\nintegration/failure handling. Regression tests include known rectangular maps,\nboth tiny-Qwen directions, a forced nonzero packet",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.1",
+    "project": "Quorum",
+    "tool": "find_connections",
+    "args": {
+      "task": "Which parts of the workflow screen should the host own when extensions define their own stages and display different results?",
+      "provider": "openai"
+    },
+    "ms": 7811,
+    "response": {
+      "queries": {
+        "task": "workflow screen ownership with extension-defined stages",
+        "mechanism": "ownership delegation in modular UI frameworks",
+        "alternative": "centralized vs distributed UI control in plugin systems"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Neural Turing Machines.pdf",
+          "passage": "2265"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/v0-auth-admin-ui.md",
+          "passage": "1245"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/rank_packet_transfer.md",
+          "passage": "183"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/component-library.md",
+          "passage": "819"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/AGENTS.md",
+          "passage": "687"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/reports/gpt2_commitment_sweep_results.md",
+          "passage": "248"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Implement in small stages. Stop to inspect and test each stage, then continue automatically; user approval is not required between stages.",
+          "transfer": "The host should own the orchestration of workflow stages, ensuring that transitions between extension-defined stages are managed centrally, and that inspection or validation can occur at each stage without requiring user intervention.",
+          "limit": "The analogy breaks if extensions require interactive approval or have complex dependencies that the host cannot anticipate or validate generically.",
+          "action": "Design the workflow screen so the host manages stage transitions and provides hooks for extensions to display results, but keeps control over the overall flow and validation checkpoints.",
+          "review": "The excerpt establishes that the host should control stage transitions and validation (inspection/testing at each stage), supporting the host owning orchestration and checkpoints in the workflow screen, while allowing extensions to define stages and display results.",
+          "citation": {
+            "project": "QC/qc",
+            "kind": "document",
+            "record": "QC/qc/specs/v0-auth-admin-ui.md",
+            "passage": "1245",
+            "quote": "server pagination or totals; label client-side search\nas filtering loaded results and do not fabricate total counts.\n\n## Delivery stages and acceptance\n\nImplement in small stages. Stop to inspect and test each stage, then continue\nautomatically; user approval is not required between stages.\n\n1. Session adapter, login/account pages and tenant switcher. Verify reload, expiry,\n   bad credentials, password change, logout-all and disabled-auth behavior.\n2. Tenant admin members/settings. Verify Read/"
+          },
+          "id": "93cf9991-d908-4eaf-8450-00cf0d3331a5"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "2.1-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "QC/qc",
+      "passage": "1245"
+    },
+    "ms": 53,
+    "response": {
+      "passage": "1245",
+      "kind": "document",
+      "record": "QC/qc/specs/v0-auth-admin-ui.md",
+      "part": "1",
+      "first_char": 15000,
+      "char_count": 1000,
+      "excerpt": " server pagination or totals; label client-side search\nas filtering loaded results and do not fabricate total counts.\n\n## Delivery stages and acceptance\n\nImplement in small stages. Stop to inspect and test each stage, then continue\nautomatically; user approval is not required between stages.\n\n1. Session adapter, login/account pages and tenant switcher. Verify reload, expiry,\n   bad credentials, password change, logout-all and disabled-auth behavior.\n2. Tenant admin members/settings. Verify Read/Write denial, Admin creation/linking,\n   role/status edits, last-admin conflict and settings revision conflicts.\n3. Platform admin. Verify tenant-only admins cannot open it; an operator can manage\n   a target tenant without changing their own session, with scope clearly displayed.\n4. Public access request and operator review. Verify generic acceptance, throttling,\n   separate review/delivery status and failed-notification retry.\n5. Integrate existing data/resource actions with session cookies an",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.2",
+    "project": "Quorum",
+    "tool": "find_connections",
+    "args": {
+      "task": "Which parts of the workflow screen should the host own when extensions define their own stages and display different results? Operators move between extensions and still need to know which stage is running.",
+      "provider": "openai"
+    },
+    "ms": 7290,
+    "response": {
+      "queries": {
+        "task": "Host ownership of workflow UI with extension-defined stages",
+        "mechanism": "Coordination of workflow state display across modular extensions",
+        "alternative": "Centralized vs decentralized control of workflow stage indicators"
+      },
+      "considered": [
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/src/api/README.md",
+          "passage": "1371"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/agent-workspace-ui.md",
+          "passage": "782"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/reports/nuresa_memory_locality_experiment_proposal_2026-07-02.md",
+          "passage": "593"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/v0-auth-admin-ui.md",
+          "passage": "1245"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/research-validity-v2.md",
+          "passage": "1005"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/small-runs-and-live-results.md",
+          "passage": "1042"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Delivery stages are implemented in small steps, with inspection and testing at each stage, and no user approval required between stages.",
+          "transfer": "The host UI can own the responsibility for tracking and displaying the current stage and its status, regardless of which extension is running, by providing a consistent stage indicator and checkpointing mechanism.",
+          "limit": "The analogy breaks if extensions require user approval or have interactive steps between stages, as the referenced workflow assumes automatic progression without user intervention.",
+          "action": "Design the workflow screen so the host always displays the current stage and its status, even as operators move between extensions, and ensure the host checkpoints and logs transitions between stages.",
+          "review": "The excerpt describes a workflow where stages are implemented in small steps with inspection and testing at each stage, and no user approval is required between stages. This supports the observation that the host should own tracking and displaying the current stage and its status, as the workflow assumes automatic progression and the need for consistent stage indication, which is directly relevant to the brief.",
+          "citation": {
+            "project": "QC/qc",
+            "kind": "document",
+            "record": "QC/qc/specs/v0-auth-admin-ui.md",
+            "passage": "1245",
+            "quote": "server pagination or totals; label client-side search\nas filtering loaded results and do not fabricate total counts.\n\n## Delivery stages and acceptance\n\nImplement in small stages. Stop to inspect and test each stage, then continue\nautomatically; user approval is not required between stages.\n\n1. Session adapter, login/account pages and tenant switcher. Verify reload, expiry,\n   bad credentials, password change, logout-all and disabled-auth behavior.\n2. Tenant admin members/settings. Verify Read/"
+          },
+          "id": "50a3064a-42f2-410a-b0d1-8ac4cc96b1a6"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "2.2-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "QC/qc",
+      "passage": "1245"
+    },
+    "ms": 27,
+    "response": {
+      "passage": "1245",
+      "kind": "document",
+      "record": "QC/qc/specs/v0-auth-admin-ui.md",
+      "part": "1",
+      "first_char": 15000,
+      "char_count": 1000,
+      "excerpt": " server pagination or totals; label client-side search\nas filtering loaded results and do not fabricate total counts.\n\n## Delivery stages and acceptance\n\nImplement in small stages. Stop to inspect and test each stage, then continue\nautomatically; user approval is not required between stages.\n\n1. Session adapter, login/account pages and tenant switcher. Verify reload, expiry,\n   bad credentials, password change, logout-all and disabled-auth behavior.\n2. Tenant admin members/settings. Verify Read/Write denial, Admin creation/linking,\n   role/status edits, last-admin conflict and settings revision conflicts.\n3. Platform admin. Verify tenant-only admins cannot open it; an operator can manage\n   a target tenant without changing their own session, with scope clearly displayed.\n4. Public access request and operator review. Verify generic acceptance, throttling,\n   separate review/delivery status and failed-notification retry.\n5. Integrate existing data/resource actions with session cookies an",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.3",
+    "project": "Quorum",
+    "tool": "find_connections",
+    "args": {
+      "task": "Which parts of the workflow screen should the host own when extensions define their own stages and display different results? Operators move between extensions and still need to know which stage is running. Each extension supplies its stages in configuration. The same navigation should work even if its result types change.",
+      "provider": "openai"
+    },
+    "ms": 8544,
+    "response": {
+      "queries": {
+        "task": "workflow screen ownership in extension-defined stages",
+        "mechanism": "navigation consistency in modular workflow systems",
+        "alternative": "centralized vs decentralized workflow stage management"
+      },
+      "considered": [
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/executor-architecture.md",
+          "passage": "903"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/plateau-memory.md",
+          "passage": "958"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/admin-and-access-requests.md",
+          "passage": "726"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/v0-auth-admin-ui.md",
+          "passage": "1245"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/docs/platform-integration.md",
+          "passage": "1540"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/small-runs-and-live-results.md",
+          "passage": "1049"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Progress reports real stages, not fabricated percentages. The durable status, stage, timestamps, and final result are returned for each request.",
+          "transfer": "The workflow UI should display the actual current stage and result type as reported by each extension, rather than relying on generic or fabricated progress indicators.",
+          "limit": "This approach assumes each extension can accurately report its current stage and result type in a standardized way. If extensions are inconsistent or lack this reporting, the host cannot reliably display the workflow state.",
+          "action": "Define a contract for extensions to report their current stage and result type. Update the host workflow screen to always show the real stage and result as provided by the active extension.",
+          "review": "S5 establishes that the host should display the real stage and result as reported by each extension, and proposes a contract for extensions to report these, directly addressing the brief's need for accurate stage tracking and navigation across extensions.",
+          "citation": {
+            "project": "NeuralSignalResearcher",
+            "kind": "document",
+            "record": "NeuralSignalResearcher/docs/platform-integration.md",
+            "passage": "1540",
+            "quote": "estId}` returns the durable status, stage, timestamps,\n  final result, and sanitized error. Poll only while needed; ordinary chat can\n  simply await the initial POST. Progress reports real stages, not fabricated percentages.\n- `POST /v1/requests/{requestId}/stop` fences publication immediately. The running\n  request notices the persisted stop and cancels its async work. Already-completed\n  results remain completed; stop cannot turn success into cancellation.\n- Completion is conditional on an act"
+          },
+          "id": "b2269b4b-8dfe-4146-9323-82df63f24e4a"
+        },
+        {
+          "observation": "Stage results and job/attempt states are published together in a short transaction, with publication checking current ownership and attempt identity. All terminal transitions are conditional and resolved by whichever valid transition commits first.",
+          "transfer": "The host should own the navigation and state display logic, ensuring that only the current, valid stage/result is shown, even if extensions define their own stages. This prevents race conditions or stale displays when operators switch between extensions.",
+          "limit": "This analogy breaks if extensions can change their stage definitions or result types mid-run without notifying the host, leading to possible mismatches or confusion in the UI.",
+          "action": "Require extensions to declare their stages and result types up front in configuration. The host should listen for stage/result updates and only update the UI when a valid transition is committed.",
+          "review": "S1 supports host ownership of navigation and state display, requiring extensions to declare stages/results up front and updating the UI only on valid transitions, which specifically advances the brief's requirements for consistent workflow navigation and state awareness.",
+          "citation": {
+            "project": "QC/qc",
+            "kind": "document",
+            "record": "QC/qc/specs/executor-architecture.md",
+            "passage": "903",
+            "quote": "y of handler computation.\n6. Stage results, then publish the result reference and successful job/attempt states together in one short transaction. Publication checks unexpired ownership, current attempt identity, and absence of cancellation.\n\nAll terminal transitions must be conditional. Concurrent completion and cancellation are resolved by whichever valid transition commits first; cancellation of an already completed job does not change its result.\n\n## Recovery, retries, and cancellation\n\nExec"
+          },
+          "id": "1e617f68-f5d6-4f4a-ba8d-3f94f6d1e8f4"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "2.3-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NeuralSignalResearcher",
+      "passage": "1540"
+    },
+    "ms": 19,
+    "response": {
+      "passage": "1540",
+      "kind": "document",
+      "record": "NeuralSignalResearcher/docs/platform-integration.md",
+      "part": "1",
+      "first_char": 13000,
+      "char_count": 1000,
+      "excerpt": "estId}` returns the durable status, stage, timestamps,\n  final result, and sanitized error. Poll only while needed; ordinary chat can\n  simply await the initial POST. Progress reports real stages, not fabricated percentages.\n- `POST /v1/requests/{requestId}/stop` fences publication immediately. The running\n  request notices the persisted stop and cancels its async work. Already-completed\n  results remain completed; stop cannot turn success into cancellation.\n- Completion is conditional on an active, unexpired receipt. Late output after\n  stop/expiry is discarded. Partial code is never published as a proposal.\n- After a process crash, expired receipts become `interrupted` when inspected.\n  They do not automatically restart or silently repeat paid calls. Inspect usage\n  before creating a new attempt. Work is not durable across process death; QC's\n  executor owns deliberate recovery of long workflows.\n- The client does not retry transport timeouts automatically. Inspect the same\n  request",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.3-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "QC/qc",
+      "passage": "903"
+    },
+    "ms": 26,
+    "response": {
+      "passage": "903",
+      "kind": "document",
+      "record": "QC/qc/specs/executor-architecture.md",
+      "part": "1",
+      "first_char": 7000,
+      "char_count": 1000,
+      "excerpt": "y of handler computation.\n6. Stage results, then publish the result reference and successful job/attempt states together in one short transaction. Publication checks unexpired ownership, current attempt identity, and absence of cancellation.\n\nAll terminal transitions must be conditional. Concurrent completion and cancellation are resolved by whichever valid transition commits first; cancellation of an already completed job does not change its result.\n\n## Recovery, retries, and cancellation\n\nExecution is at least once, not exactly once. Handlers must make effects idempotent or stage them until fenced publication. Ownership checks protect application state, but cannot undo arbitrary external effects; external writes need their own idempotency keys or equivalent protection.\n\n- Reconcile persisted unfinished attempts against backend state and lease/launch deadlines after dispatcher restart and periodically thereafter.\n- For ECS, retry an uncertain `RunTask` launch with the same attempt-der",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.1",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run?",
+      "provider": "openai"
+    },
+    "ms": 7478,
+    "response": {
+      "queries": {
+        "task": "operator inspect single iteration job",
+        "mechanism": "debugging iteration context software engineering",
+        "alternative": "compare logging vs checkpointing for job monitoring"
+      },
+      "considered": [
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/v0-dataset-ui-integration.md",
+          "passage": "1265"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/README.md",
+          "passage": "1465"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/scripts/aws/README.md",
+          "passage": "715"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/AGENTS.md",
+          "passage": "692"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/executor-operations.md",
+          "passage": "926"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/docs/brainstorm_mode.md",
+          "passage": "1486"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Poll run detail for current jobs/attempts, progress and terminal state. Navigation and observer abort do not cancel jobs; explicit Cancel uses the run endpoint. Refresh/reopen must restore the run ID and immutable inputs.",
+          "transfer": "Maintaining a persistent run ID and immutable inputs allows an operator to inspect any iteration's details without losing the context of the overall job, even across UI refreshes or navigation events.",
+          "limit": "This approach assumes the system supports immutable run IDs and input restoration; if not, context could be lost on navigation or refresh.",
+          "action": "Ensure the inspection UI always references the persistent run ID and reloads immutable inputs when the operator navigates or refreshes, so context is preserved during per-iteration inspection.",
+          "review": "The excerpt establishes that refreshing or reopening must restore the run ID and immutable inputs, directly supporting the ability to inspect an iteration without losing overall context, and the action meaningfully advances the brief by ensuring context is preserved during inspection.",
+          "citation": {
+            "project": "QC/qc",
+            "kind": "document",
+            "record": "QC/qc/specs/v0-dataset-ui-integration.md",
+            "passage": "1265",
+            "quote": "send commands, paths or\nengine credentials. A missing approved template is an operator configuration blocker,\nnot a reason to run fixture results. Dataset prerequisite failures return 409 with\n`detail:{code:\"dataset_not_ready\",reasons:[...]}` and are rechecked on submission.\n\nPoll run detail for current jobs/attempts, progress and terminal state. Navigation and\nobserver abort do not cancel jobs; explicit Cancel uses the run endpoint. Refresh/reopen\nmust restore the run ID and immutable inputs. I"
+          },
+          "id": "c823139e-b0b1-4192-98df-d5a4ff0119bc"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "QC/qc",
+      "passage": "1265"
+    },
+    "ms": 23,
+    "response": {
+      "passage": "1265",
+      "kind": "document",
+      "record": "QC/qc/specs/v0-dataset-ui-integration.md",
+      "part": "1",
+      "first_char": 15000,
+      "char_count": 1000,
+      "excerpt": "send commands, paths or\nengine credentials. A missing approved template is an operator configuration blocker,\nnot a reason to run fixture results. Dataset prerequisite failures return 409 with\n`detail:{code:\"dataset_not_ready\",reasons:[...]}` and are rechecked on submission.\n\nPoll run detail for current jobs/attempts, progress and terminal state. Navigation and\nobserver abort do not cancel jobs; explicit Cancel uses the run endpoint. Refresh/reopen\nmust restore the run ID and immutable inputs. Inspect artifacts through authorized job\nAPIs, preserving null/unavailable metrics and measured usage. No fake benchmark series.\nSee [execution workflows](execution-workflows.md) for Crucible dependencies, evidence,\nusage, cancellation, decision and artifact contracts. Wire promote/revise/reject to\nthe existing decision endpoint; rejection and archiving are separate actions.\n\n## Delivery batches and acceptance\n\n1. Raw shared adapter, identity handling and paginated library/detail/versions.\n2. Sha",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.2",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run? A run can contain repeated loops and multiple attempts at one step.",
+      "provider": "openai"
+    },
+    "ms": 7091,
+    "response": {
+      "queries": {
+        "task": "operator inspection of single iteration in long-running job",
+        "mechanism": "debugging iterative processes in software engineering",
+        "alternative": "comparing step-level vs run-level monitoring in workflow systems"
+      },
+      "considered": [
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/README.md",
+          "passage": "1465"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "AGI to ASI Google DeepMind.pdf",
+          "passage": "1722"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/AGENTS.md",
+          "passage": "692"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/IaC/README.md",
+          "passage": "705"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/CLAUDE.md",
+          "passage": "1441"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/executor-operations.md",
+          "passage": "938"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "APIs should be stateless and job state should be durable, not dependent on a single process or machine.",
+          "transfer": "If job state is durable and not tied to a single process, an operator can inspect any iteration's state without losing the context of the overall run, since the full job history is preserved independently.",
+          "limit": "This analogy breaks if the job's state is not actually persisted in a durable store, or if iteration-level granularity is not available in the stored state.",
+          "action": "Ensure that each iteration's state and relevant metadata are durably stored (e.g., in a database or log), and provide an interface for operators to query both iteration-specific and overall run context.",
+          "review": "The excerpt establishes that job state should be durable and not tied to a single process, supporting the observation. The action is useful because it specifically recommends storing iteration-level state and providing an interface for inspection, directly addressing the brief's need to inspect iterations without losing overall context.",
+          "citation": {
+            "project": "QC/qc",
+            "kind": "document",
+            "record": "QC/qc/AGENTS.md",
+            "passage": "692",
+            "quote": "n mind without prematurely\nbuilding infrastructure that the current feature does not need.\n\n- Keep hosts, ports, database connections, storage locations, and credentials configurable.\n  Do not embed workstation paths, LAN hostnames, or secrets in business logic or contracts.\n- Keep APIs stateless and job state durable. Do not depend on one process, one machine,\n  browser lifetime, or an API server's local disk for authoritative application state.\n- Separate long-running execution from request ha"
+          },
+          "id": "a038f735-ff5a-482c-8aaf-9883801496d4"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "QC/qc",
+      "passage": "692"
+    },
+    "ms": 46,
+    "response": {
+      "passage": "692",
+      "kind": "document",
+      "record": "QC/qc/AGENTS.md",
+      "part": "1",
+      "first_char": 5000,
+      "char_count": 1000,
+      "excerpt": "n mind without prematurely\nbuilding infrastructure that the current feature does not need.\n\n- Keep hosts, ports, database connections, storage locations, and credentials configurable.\n  Do not embed workstation paths, LAN hostnames, or secrets in business logic or contracts.\n- Keep APIs stateless and job state durable. Do not depend on one process, one machine,\n  browser lifetime, or an API server's local disk for authoritative application state.\n- Separate long-running execution from request handling. Make retries, cancellation,\n  concurrency, and recovery safe across multiple processes and eventual containers/tasks.\n- Follow `specs/executor-architecture.md` for the execution roadmap: local processes first,\n  with execution backends that can later support Docker and AWS ECS without rewriting handlers.\n- Keep storage and deployment boundaries clear so managed PostgreSQL, object storage, and\n  managed secrets can be adopted when needed. Do not assume particular AWS services are\n  alread",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.3",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run? A run can contain repeated loops and multiple attempts at one step. Operators need both readable outcomes and the original inputs, outputs and errors when diagnosing a failed attempt.",
+      "provider": "openai"
+    },
+    "ms": 7221,
+    "response": {
+      "queries": {
+        "task": "operator inspection of job iteration context",
+        "mechanism": "debugging iterative processes in software engineering",
+        "alternative": "contrasting log aggregation versus step-level tracing"
+      },
+      "considered": [
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/executor-architecture.md",
+          "passage": "898"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/small-runs-and-live-results.md",
+          "passage": "1059"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/IaC/README.md",
+          "passage": "705"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/engine-publication-recovery.md",
+          "passage": "869"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/README.md",
+          "passage": "1465"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/authoring-persistence.md",
+          "passage": "808"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The ExecutionBackend interface provides an inspect(ref: ExecutionRef) method to retrieve the status of a specific execution attempt, and AttemptSpec includes a stable attempt ID.",
+          "transfer": "By using a stable attempt ID and an inspect method, operators can directly query the status and details of any specific attempt within a long-running job, preserving context across repeated loops and retries.",
+          "limit": "This approach assumes that the inspect method returns sufficiently detailed information (inputs, outputs, errors) for diagnosis; if it only returns status, further mechanisms are needed.",
+          "action": "Ensure the inspect method for execution attempts returns comprehensive diagnostic data (inputs, outputs, errors) and document how operators can use attempt IDs to retrieve context for any iteration.",
+          "review": "The excerpt establishes that each execution attempt has a stable ID and can be inspected via the inspect method, supporting targeted diagnosis of specific iterations without losing overall context.",
+          "citation": {
+            "project": "QC/qc",
+            "kind": "document",
+            "record": "QC/qc/specs/executor-architecture.md",
+            "passage": "898",
+            "quote": "**Handler:** implements a registered job type such as `dataset.ingest` or `backtest.run`. It receives validated input and a job context, without knowledge of the execution backend.\n\nThe backend contract is deliberately small:\n\n```python\nclass ExecutionBackend(Protocol):\n    def launch(self, attempt: AttemptSpec) -> ExecutionRef: ...\n    def inspect(self, ref: ExecutionRef) -> ExecutionStatus: ...\n    def cancel(self, ref: ExecutionRef) -> None: ...\n```\n\n`AttemptSpec` includes a stable attempt ID"
+          },
+          "id": "36d21fc4-3242-4b64-8e2e-8d8f7e960361"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "QC/qc",
+      "passage": "898"
+    },
+    "ms": 40,
+    "response": {
+      "passage": "898",
+      "kind": "document",
+      "record": "QC/qc/specs/executor-architecture.md",
+      "part": "1",
+      "first_char": 2000,
+      "char_count": 1000,
+      "excerpt": "**Handler:** implements a registered job type such as `dataset.ingest` or `backtest.run`. It receives validated input and a job context, without knowledge of the execution backend.\n\nThe backend contract is deliberately small:\n\n```python\nclass ExecutionBackend(Protocol):\n    def launch(self, attempt: AttemptSpec) -> ExecutionRef: ...\n    def inspect(self, ref: ExecutionRef) -> ExecutionStatus: ...\n    def cancel(self, ref: ExecutionRef) -> None: ...\n```\n\n`AttemptSpec` includes a stable attempt ID, launch identity, resource profile, and runner release. `ExecutionRef` identifies the backend execution. Inspection describes infrastructure state; a stopped process or container alone does not establish successful application completion. Launch must support recovery of an uncertain response using the persisted launch identity.\n\n## PostgreSQL lock and transaction invariant\n\n**Never hold PostgreSQL locks or an open transaction across job execution, computation, waits, sleeps, or external calls. ",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.1",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one?",
+      "provider": "openai"
+    },
+    "ms": 8215,
+    "response": {
+      "queries": {
+        "task": "smaller model reuse from larger model",
+        "mechanism": "knowledge distillation transfer learning",
+        "alternative": "model compression versus knowledge transfer"
+      },
+      "considered": [
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+          "passage": "166"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/single_domain_distillation.md",
+          "passage": "228"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/rank_packet_transfer.md",
+          "passage": "188"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Modular Memory for Continual Learning Agents.pdf",
+          "passage": "2171"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/reports/gpt2_commitment_sweep_results.md",
+          "passage": "252"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "2304.14402v3.pdf",
+          "passage": "1573"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "A method is explored to compress a larger model's science-reasoning behavior into a smaller model using logit distillation, without copying internal tensors.",
+          "transfer": "The idea that a smaller model can learn to mimic the outputs (behavior) of a larger model in a specific domain by training on the larger model's predictions, rather than its internal representations.",
+          "limit": "The analogy breaks if the smaller model lacks sufficient capacity to represent the teacher's behavior, or if the domain is too broad or complex for effective distillation.",
+          "action": "Design a distillation experiment where a small model is trained on the output logits of a larger model for a specific task, then evaluate the small model's performance on that task.",
+          "review": "The excerpt describes a concrete method (logit distillation) for transferring a larger model's behavior to a smaller one, and proposes a specific experiment to test this, directly addressing the brief with a meaningful boundary (domain-specific, capacity limits).",
+          "citation": {
+            "project": "NURESA",
+            "kind": "document",
+            "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+            "passage": "166",
+            "quote": "# Transferring Qwen3-8B Science Behavior Into Qwen3-1.7B With Logit Distillation\n\n## Summary\n\nThis method explores whether a larger model's science-reasoning behavior can be compressed into a smaller model without copying internal tensors between models.\n\nThe proposed setup uses:\n\n```text\nTeacher: Qwen3-8B\nStudent: Qwen3-1.7B\nDomain: science multiple-choice reasoning\nTraining signal: teacher next-token logits\nTrainable target: a constrained NURESA overlay on the student\nFrozen weights: the stude"
+          },
+          "id": "88c8e80a-0b07-4347-8640-836a8d1371b6"
+        },
+        {
+          "observation": "Knowledge distilled from a larger teacher can be consolidated into a state and expressed by a fresh copy of a smaller student model, with independent runs for math, coding, and science.",
+          "transfer": "The concept that domain-specific knowledge can be transferred from a large to a small model, and that this transfer can be modular and domain-isolated.",
+          "limit": "The analogy breaks if knowledge transfer is attempted across domains simultaneously, or if the student model is not fresh (i.e., already fine-tuned on other tasks).",
+          "action": "Run independent distillation processes for different domains, ensuring the student model is initialized fresh for each domain to test isolated transfer.",
+          "review": "The excerpt establishes that knowledge from a larger model can be distilled into a smaller one in a domain-specific and modular way, and proposes independent, fresh initializations for each domain, which is a specific and meaningful action advancing the brief.",
+          "citation": {
+            "project": "NURESA",
+            "kind": "document",
+            "record": "NURESA/docs/single_domain_distillation.md",
+            "passage": "228",
+            "quote": "# Single-Domain Distillation and NURESA Transfer\n\n## Purpose\n\nThis experiment tests whether knowledge distilled from a larger teacher can be\nconsolidated into NURESA `M+C` state and expressed by a fresh copy of a smaller\nstudent model.\n\nMath, coding, and science are evaluated as independent runs. No run trains on\nor combines more than one domain.\n\nThe central comparison is between:\n\n1. The untouched student.\n2. The teacher.\n3. A conventionally distilled student trained without NURESA.\n4. A fresh"
+          },
+          "id": "18a2d875-7ade-43f4-8716-c3cb79438e16"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NURESA",
+      "passage": "166"
+    },
+    "ms": 37,
+    "response": {
+      "passage": "166",
+      "kind": "document",
+      "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "# Transferring Qwen3-8B Science Behavior Into Qwen3-1.7B With Logit Distillation\n\n## Summary\n\nThis method explores whether a larger model's science-reasoning behavior can be compressed into a smaller model without copying internal tensors between models.\n\nThe proposed setup uses:\n\n```text\nTeacher: Qwen3-8B\nStudent: Qwen3-1.7B\nDomain: science multiple-choice reasoning\nTraining signal: teacher next-token logits\nTrainable target: a constrained NURESA overlay on the student\nFrozen weights: the student's original base model weights\n```\n\nThe core idea is simple: run the same science prompt through both models, ask the smaller model to match the larger model's next-token probability distribution, and allow only the student's NURESA overlay to change.\n\nThis is not direct `M`/`C` transfer. We are not reshaping 8B tensors into 1.7B tensors. The models have different depths, widths, and internal representations, so direct tensor transfer would probably be garbage. Instead, the experiment transfer",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NURESA",
+      "passage": "228"
+    },
+    "ms": 31,
+    "response": {
+      "passage": "228",
+      "kind": "document",
+      "record": "NURESA/docs/single_domain_distillation.md",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "# Single-Domain Distillation and NURESA Transfer\n\n## Purpose\n\nThis experiment tests whether knowledge distilled from a larger teacher can be\nconsolidated into NURESA `M+C` state and expressed by a fresh copy of a smaller\nstudent model.\n\nMath, coding, and science are evaluated as independent runs. No run trains on\nor combines more than one domain.\n\nThe central comparison is between:\n\n1. The untouched student.\n2. The teacher.\n3. A conventionally distilled student trained without NURESA.\n4. A fresh student carrying an `M+C` overlay obtained from a separately\n   distilled student.\n\nThis separates the value of ordinary distillation from the value of packaging\nand transferring the learned capability through NURESA.\n\n## Models\n\n- Teacher: `Qwen/Qwen3-8B`\n- Student: `Qwen/Qwen3-1.7B`\n- Precision: BF16\n\nThe overlay source and destination use the same student architecture. NURESA\ndoes not copy tensors directly from the 8B teacher into the 1.7B student. The\nteacher transfers knowledge through gen",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.2",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one? The repeated work happens before the first generated token; we can learn a translation once.",
+      "provider": "openai"
+    },
+    "ms": 8327,
+    "response": {
+      "queries": {
+        "task": "smaller model reusing larger model's computation",
+        "mechanism": "transfer learning in neural networks",
+        "alternative": "knowledge distillation versus transfer learning"
+      },
+      "considered": [
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+          "passage": "166"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Modular Memory for Continual Learning Agents.pdf",
+          "passage": "2187"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/rank_packet_transfer.md",
+          "passage": "188"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "2304.14402v3.pdf",
+          "passage": "1574"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Neural Turing Machines.pdf",
+          "passage": "2266"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/single_domain_distillation.md",
+          "passage": "228"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Sequence-level distillation allows a student model to learn from outputs generated by a teacher model, and this only requires running the teacher once.",
+          "transfer": "A smaller model can reuse the work of a larger model by training on its outputs, avoiding repeated computation for each inference.",
+          "limit": "The analogy breaks if the student model cannot adequately represent or generalize the teacher's knowledge, or if the domain shifts significantly.",
+          "action": "Implement sequence-level distillation by generating a dataset with the large model and training the small model on this data.",
+          "review": "The excerpt explicitly states that sequence-level distillation lets a student model learn from teacher outputs, requiring only one teacher run, directly supporting and advancing the brief's claim about reusing work before generation.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "2304.14402v3.pdf",
+            "passage": "1574",
+            "quote": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effective"
+          },
+          "id": "31715b93-498a-4895-9738-3e1db41a42ff"
+        },
+        {
+          "observation": "Logit distillation is used to transfer science-reasoning behavior from a larger model (Qwen3-8B) to a smaller one (Qwen3-1.7B) without copying internal tensors.",
+          "transfer": "A smaller model can inherit complex behaviors from a larger one by training on its output distributions, not just final answers.",
+          "limit": "If the student model's architecture or capacity is too limited, it may not capture the nuanced behaviors of the teacher.",
+          "action": "Train the smaller model using the larger model's next-token logits as targets on a relevant dataset.",
+          "review": "The excerpt describes logit distillation where a smaller model is trained on a larger model's outputs, showing reuse of prior computation and transfer of behavior, which specifically advances the brief's question.",
+          "citation": {
+            "project": "NURESA",
+            "kind": "document",
+            "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+            "passage": "166",
+            "quote": "# Transferring Qwen3-8B Science Behavior Into Qwen3-1.7B With Logit Distillation\n\n## Summary\n\nThis method explores whether a larger model's science-reasoning behavior can be compressed into a smaller model without copying internal tensors between models.\n\nThe proposed setup uses:\n\n```text\nTeacher: Qwen3-8B\nStudent: Qwen3-1.7B\nDomain: science multiple-choice reasoning\nTraining signal: teacher next-token logits\nTrainable target: a constrained NURESA overlay on the student\nFrozen weights: the stude"
+          },
+          "id": "d3c7f305-a651-43fe-8761-021745af45e6"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "1574"
+    },
+    "ms": 15,
+    "response": {
+      "passage": "1574",
+      "kind": "document",
+      "record": "2304.14402v3.pdf",
+      "part": "3",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effectiveness of sequence-\nlevel distillation (Costa-jussà et al., 2022; Behnke\net al., 2021; Bogoychev et al., 2020). In our work,\nwe adopt sequence-level distillation using the out-\nput of gpt-3.5-turbo to train our model. Our\napproach stands out by training on a significantly\nlarger dataset and distilling it into much smaller\nmodels. Additionally, we provide various student\nmodels as part of our contributions.\n3 Dataset Generation\nOur approach involves the distillation of knowledge\nfrom large language",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NURESA",
+      "passage": "166"
+    },
+    "ms": 19,
+    "response": {
+      "passage": "166",
+      "kind": "document",
+      "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "# Transferring Qwen3-8B Science Behavior Into Qwen3-1.7B With Logit Distillation\n\n## Summary\n\nThis method explores whether a larger model's science-reasoning behavior can be compressed into a smaller model without copying internal tensors between models.\n\nThe proposed setup uses:\n\n```text\nTeacher: Qwen3-8B\nStudent: Qwen3-1.7B\nDomain: science multiple-choice reasoning\nTraining signal: teacher next-token logits\nTrainable target: a constrained NURESA overlay on the student\nFrozen weights: the student's original base model weights\n```\n\nThe core idea is simple: run the same science prompt through both models, ask the smaller model to match the larger model's next-token probability distribution, and allow only the student's NURESA overlay to change.\n\nThis is not direct `M`/`C` transfer. We are not reshaping 8B tensors into 1.7B tensors. The models have different depths, widths, and internal representations, so direct tensor transfer would probably be garbage. Instead, the experiment transfer",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.3",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one? The repeated work happens before the first generated token; we can learn a translation once. The models are from one family. We need separate measures for prompt processing cost and the quality of what the smaller model generates.",
+      "provider": "openai"
+    },
+    "ms": 9012,
+    "response": {
+      "queries": {
+        "task": "Reuse of computation in smaller models after larger model inference",
+        "mechanism": "Knowledge distillation and transfer learning in neural networks",
+        "alternative": "Prompt processing cost versus output quality in model efficiency"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "passage": "1944"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Modular Memory for Continual Learning Agents.pdf",
+          "passage": "2171"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+          "passage": "166"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/reports/nuresa_memory_locality_experiment_proposal_2026-07-02.md",
+          "passage": "592"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "2304.14402v3.pdf",
+          "passage": "1574"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Neural Turing Machines.pdf",
+          "passage": "2266"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "A smaller model (Qwen3-1.7B) can be trained to mimic the science-reasoning behavior of a larger model (Qwen3-8B) using logit distillation, without copying internal tensors.",
+          "transfer": "Knowledge or behaviors learned by a larger model can be transferred to a smaller model via distillation, allowing the smaller model to reuse the 'work' (reasoning patterns) of the larger one.",
+          "limit": "Distillation requires additional training and does not allow the smaller model to directly reuse the larger model's prompt processing at inference time; it only approximates the output distribution.",
+          "action": "Implement logit distillation from a larger to a smaller model on a specific domain and measure both prompt processing cost and output quality separately.",
+          "review": "The excerpt describes logit distillation from a larger to a smaller model within the same family, directly supporting knowledge transfer and reuse of reasoning work, and proposes measuring prompt cost and output quality separately.",
+          "citation": {
+            "project": "NURESA",
+            "kind": "document",
+            "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+            "passage": "166",
+            "quote": "# Transferring Qwen3-8B Science Behavior Into Qwen3-1.7B With Logit Distillation\n\n## Summary\n\nThis method explores whether a larger model's science-reasoning behavior can be compressed into a smaller model without copying internal tensors between models.\n\nThe proposed setup uses:\n\n```text\nTeacher: Qwen3-8B\nStudent: Qwen3-1.7B\nDomain: science multiple-choice reasoning\nTraining signal: teacher next-token logits\nTrainable target: a constrained NURESA overlay on the student\nFrozen weights: the stude"
+          },
+          "id": "bd8b46eb-3b97-475d-9991-10bc1a83f4e3"
+        },
+        {
+          "observation": "Sequence-level distillation allows a student model to be trained using outputs generated by a teacher model, requiring the teacher to be run only once.",
+          "transfer": "A smaller model can reuse the outputs (e.g., translations) generated by a larger model as training data, reducing repeated computation for similar tasks.",
+          "limit": "This approach does not reduce the prompt processing cost at inference for the smaller model; it only reduces training-time redundancy.",
+          "action": "Generate a dataset of teacher outputs for a set of prompts and train the smaller model on this data, then evaluate inference efficiency and output quality.",
+          "review": "The excerpt establishes that sequence-level distillation lets a smaller model reuse outputs from a larger one, reducing repeated work, and suggests a concrete action to measure prompt cost and output quality.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "2304.14402v3.pdf",
+            "passage": "1574",
+            "quote": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effective"
+          },
+          "id": "0b9b21d3-eea8-46fc-af0b-c6d1131fe907"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NURESA",
+      "passage": "166"
+    },
+    "ms": 34,
+    "response": {
+      "passage": "166",
+      "kind": "document",
+      "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "# Transferring Qwen3-8B Science Behavior Into Qwen3-1.7B With Logit Distillation\n\n## Summary\n\nThis method explores whether a larger model's science-reasoning behavior can be compressed into a smaller model without copying internal tensors between models.\n\nThe proposed setup uses:\n\n```text\nTeacher: Qwen3-8B\nStudent: Qwen3-1.7B\nDomain: science multiple-choice reasoning\nTraining signal: teacher next-token logits\nTrainable target: a constrained NURESA overlay on the student\nFrozen weights: the student's original base model weights\n```\n\nThe core idea is simple: run the same science prompt through both models, ask the smaller model to match the larger model's next-token probability distribution, and allow only the student's NURESA overlay to change.\n\nThis is not direct `M`/`C` transfer. We are not reshaping 8B tensors into 1.7B tensors. The models have different depths, widths, and internal representations, so direct tensor transfer would probably be garbage. Instead, the experiment transfer",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "1574"
+    },
+    "ms": 16,
+    "response": {
+      "passage": "1574",
+      "kind": "document",
+      "record": "2304.14402v3.pdf",
+      "part": "3",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effectiveness of sequence-\nlevel distillation (Costa-jussà et al., 2022; Behnke\net al., 2021; Bogoychev et al., 2020). In our work,\nwe adopt sequence-level distillation using the out-\nput of gpt-3.5-turbo to train our model. Our\napproach stands out by training on a significantly\nlarger dataset and distilling it into much smaller\nmodels. Additionally, we provide various student\nmodels as part of our contributions.\n3 Dataset Generation\nOur approach involves the distillation of knowledge\nfrom large language",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.1",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up?",
+      "provider": "openai"
+    },
+    "ms": 6046,
+    "response": {
+      "queries": {
+        "task": "criteria for follow-up after positive screening",
+        "mechanism": "signal detection theory in medical testing",
+        "alternative": "cost-benefit analysis versus risk stratification"
+      },
+      "considered": [
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/stack-deployment.md",
+          "passage": "1069"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/README.md",
+          "passage": "1459"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/research-validity-v3.md",
+          "passage": "1014"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "AGI to ASI Google DeepMind.pdf",
+          "passage": "1667"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/CLAUDE.md",
+          "passage": "1435"
+        },
+        {
+          "project": "NURESA",
+          "kind": "document",
+          "record": "NURESA/reports/qwen3_lora_nuresa_experiment_summary_2026-07-02.md",
+          "passage": "612"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Very short measurement windows can yield extreme CAGRs and must be interpreted alongside total return and duration.",
+          "transfer": "A cheap screening result (analogous to a short window) may produce extreme or misleading signals; its interpretation should be contextualized with additional metrics before triggering expensive follow-up.",
+          "limit": "Financial return windows are not diagnostic tests; the analogy breaks if the screening test's false positive/negative rates are not well characterized.",
+          "action": "Require that a cheap screening result be accompanied by contextual metrics (e.g., duration, confidence) before approving a costly follow-up test.",
+          "review": "The excerpt establishes that very short measurement windows can yield extreme results and must be interpreted with additional context (total return and duration), supporting the observation and justifying the action to require contextual metrics before expensive follow-up.",
+          "citation": {
+            "project": "QC/qc",
+            "kind": "document",
+            "record": "QC/qc/specs/research-validity-v3.md",
+            "passage": "1014",
+            "quote": "of pooled/reset windows. Regime returns are attributed\nover the full measured window with zero exposure outside that regime. Missing or\nnonpositive duration yields null; very short windows can yield extreme CAGRs and\nmust be interpreted alongside total return and duration.\n\nReports expose an annualized-return table with source, candidate/window/scenario,\nmeasure, time basis, and available bounds. Continuous-return diagnostics preserve\nthe source start timestamp. `StageResult.assessment` disting"
+          },
+          "id": "5dea81ec-b5f7-43ea-8b9c-2988e0ff3931"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "QC/qc",
+      "passage": "1014"
+    },
+    "ms": 28,
+    "response": {
+      "passage": "1014",
+      "kind": "document",
+      "record": "QC/qc/specs/research-validity-v3.md",
+      "part": "1",
+      "first_char": 4000,
+      "char_count": 1000,
+      "excerpt": " of pooled/reset windows. Regime returns are attributed\nover the full measured window with zero exposure outside that regime. Missing or\nnonpositive duration yields null; very short windows can yield extreme CAGRs and\nmust be interpreted alongside total return and duration.\n\nReports expose an annualized-return table with source, candidate/window/scenario,\nmeasure, time basis, and available bounds. Continuous-return diagnostics preserve\nthe source start timestamp. `StageResult.assessment` distinguishes available,\nnot-evaluated, screening, and proxy-only evidence. Counts may be zero when nothing\nran; missing performance is null. Version 3 probability columns use fraction units;\nlegacy probabilities are not silently relabeled. Policy and metric versions prevent\nresuming incompatible checkpoints.\n\n## Verification and limits\n\nThe follow-up sweep separates boundary exclusions from unfinished perturbation work.\nOnly the common authorized grid is planned; completion is counted from unique matc",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.2",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up? Many candidates share data and the initial measurement can be noisy.",
+      "provider": "openai"
+    },
+    "ms": 8469,
+    "response": {
+      "queries": {
+        "task": "criteria for follow-up after cheap screening",
+        "mechanism": "signal detection theory in medical diagnostics",
+        "alternative": "cost-benefit analysis versus risk-based triage"
+      },
+      "considered": [
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/stack-deployment.md",
+          "passage": "1069"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Modular Memory for Continual Learning Agents.pdf",
+          "passage": "2152"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "passage": "1935"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/research-validity-v3.md",
+          "passage": "1014"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "AGI to ASI Google DeepMind.pdf",
+          "passage": "1762"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/CLAUDE.md",
+          "passage": "1435"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Very short measurement windows can yield extreme results and must be interpreted alongside total return and duration; missing or nonpositive duration yields null.",
+          "transfer": "Initial cheap screening results (analogous to short windows) may be unreliable or misleading if not contextualized with additional metrics or duration, suggesting that follow-up should be triggered not just by the result but by its context and reliability.",
+          "limit": "The analogy breaks if the screening test's noise is not due to short duration or if the follow-up cost structure is fundamentally different from the financial measurement context.",
+          "action": "Augment screening protocols to flag not only positive results but also those with low reliability (e.g., short duration, high variance) for follow-up, rather than relying solely on threshold crossing.",
+          "review": "The excerpt establishes that short measurement windows can yield extreme (potentially unreliable) results and must be interpreted with context, supporting the observation and justifying follow-up based on reliability, not just result magnitude.",
+          "citation": {
+            "project": "QC/qc",
+            "kind": "document",
+            "record": "QC/qc/specs/research-validity-v3.md",
+            "passage": "1014",
+            "quote": "of pooled/reset windows. Regime returns are attributed\nover the full measured window with zero exposure outside that regime. Missing or\nnonpositive duration yields null; very short windows can yield extreme CAGRs and\nmust be interpreted alongside total return and duration.\n\nReports expose an annualized-return table with source, candidate/window/scenario,\nmeasure, time basis, and available bounds. Continuous-return diagnostics preserve\nthe source start timestamp. `StageResult.assessment` disting"
+          },
+          "id": "365669fb-2df8-49e3-9285-c145e943a14d"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "QC/qc",
+      "passage": "1014"
+    },
+    "ms": 27,
+    "response": {
+      "passage": "1014",
+      "kind": "document",
+      "record": "QC/qc/specs/research-validity-v3.md",
+      "part": "1",
+      "first_char": 4000,
+      "char_count": 1000,
+      "excerpt": " of pooled/reset windows. Regime returns are attributed\nover the full measured window with zero exposure outside that regime. Missing or\nnonpositive duration yields null; very short windows can yield extreme CAGRs and\nmust be interpreted alongside total return and duration.\n\nReports expose an annualized-return table with source, candidate/window/scenario,\nmeasure, time basis, and available bounds. Continuous-return diagnostics preserve\nthe source start timestamp. `StageResult.assessment` distinguishes available,\nnot-evaluated, screening, and proxy-only evidence. Counts may be zero when nothing\nran; missing performance is null. Version 3 probability columns use fraction units;\nlegacy probabilities are not silently relabeled. Policy and metric versions prevent\nresuming incompatible checkpoints.\n\n## Verification and limits\n\nThe follow-up sweep separates boundary exclusions from unfinished perturbation work.\nOnly the common authorized grid is planned; completion is counted from unique matc",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.3",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up? Many candidates share data and the initial measurement can be noisy. We need an independent confirmation, a fixed compute budget and a record of candidates that failed to reproduce.",
+      "provider": "openai"
+    },
+    "ms": 8108,
+    "response": {
+      "queries": {
+        "task": "criteria for follow-up after noisy screening",
+        "mechanism": "statistical validation in high-throughput experiments",
+        "alternative": "cost-benefit analysis versus reproducibility tracking"
+      },
+      "considered": [
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/stack-deployment.md",
+          "passage": "1069"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/docs/research_knowledge_graph.md",
+          "passage": "1555"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "AGI to ASI Google DeepMind.pdf",
+          "passage": "1767"
+        },
+        {
+          "project": "QC/qc",
+          "kind": "document",
+          "record": "QC/qc/specs/research-validity-v3.md",
+          "passage": "1014"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/CLAUDE.md",
+          "passage": "1435"
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "kind": "document",
+          "record": "NeuralSignalResearcher/README.md",
+          "passage": "1454"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Neo4j should remember what was learned, not everything that happened. Mongo remains the source of truth for complete audit/history records.",
+          "transfer": "Maintain a lightweight, insight-focused record of which candidates failed to reproduce, while keeping full audit trails elsewhere. This supports efficient tracking of reproducibility without overwhelming the main workflow.",
+          "limit": "The analogy breaks if the screening process requires detailed provenance for every candidate, not just a summary of outcomes.",
+          "action": "Implement a dual-record system: log failed reproductions in a lightweight, queryable format for quick reference, and store full details in a separate, comprehensive database.",
+          "review": "The excerpt establishes a system for recording failed reproductions in a lightweight, queryable format, directly supporting the brief's need for tracking reproducibility within a fixed compute budget.",
+          "citation": {
+            "project": "NeuralSignalResearcher",
+            "kind": "document",
+            "record": "NeuralSignalResearcher/docs/research_knowledge_graph.md",
+            "passage": "1555",
+            "quote": "# Research Knowledge Graph Direction\n\nThis note captures the intended direction for the Neo4j memory graph: keep it\nsmall, research-oriented, and insight-focused. Mongo remains the source of truth\nfor complete audit/history records. Neo4j should not mirror every graph node,\npipeline step, artifact, validation, job, or run detail.\n\n## Goal\n\nThe graph should remember what was learned, not everything that happened.\n\nUse Neo4j as a distilled research knowledge graph that supports questions like:\n\n-"
+          },
+          "id": "8601dda3-de1a-46d2-bf71-6c68ae2a9931"
+        },
+        {
+          "observation": "The pipeline refines ideas against available datasets, constraints, and base-class APIs before proposing concrete experiments with datasets, hyperparameters, and success criteria.",
+          "transfer": "Screening results should be filtered and refined against resource constraints and independent confirmation requirements before allocating expensive follow-up.",
+          "limit": "The analogy breaks if the screening process cannot be modularized or if constraints are not explicit or programmable.",
+          "action": "Add a refinement step after initial screening that checks each candidate against compute budget and confirmation criteria before scheduling follow-up experiments.",
+          "review": "The excerpt describes refining candidates against constraints before proposing follow-up experiments, which aligns with the brief's requirement to filter screening results based on independent confirmation and resource limits.",
+          "citation": {
+            "project": "NeuralSignalResearcher",
+            "kind": "document",
+            "record": "NeuralSignalResearcher/README.md",
+            "passage": "1454",
+            "quote": "ecialization\"`, a brainstorm handoff, or a seed from a prior run, the structured pipeline can:\n\n1. run profile-configured research tools and score returned artifacts\n2. synthesise a research summary and generate experiment ideas\n3. refine ideas against available datasets, constraints, and base-class APIs\n4. propose concrete experiments with datasets, hyperparameters, and success criteria\n5. generate implementation plans and Python subclasses from declared base classes\n6. validate generated code"
+          },
+          "id": "652c5745-36ef-485c-8e10-6d3b7467d064"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-4.1-2025-04-14"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NeuralSignalResearcher",
+      "passage": "1555"
+    },
+    "ms": 34,
+    "response": {
+      "passage": "1555",
+      "kind": "document",
+      "record": "NeuralSignalResearcher/docs/research_knowledge_graph.md",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "# Research Knowledge Graph Direction\n\nThis note captures the intended direction for the Neo4j memory graph: keep it\nsmall, research-oriented, and insight-focused. Mongo remains the source of truth\nfor complete audit/history records. Neo4j should not mirror every graph node,\npipeline step, artifact, validation, job, or run detail.\n\n## Goal\n\nThe graph should remember what was learned, not everything that happened.\n\nUse Neo4j as a distilled research knowledge graph that supports questions like:\n\n- Which hypotheses are supported, contradicted, or still untested?\n- Which methods repeatedly produce useful evidence?\n- Which limitations recur across experiments?\n- What findings suggest the next high-value hypotheses?\n\n## Minimal Node Set\n\nPrimary node types:\n\n- `Question`: durable research question or problem.\n- `Hypothesis`: testable claim.\n- `Method`: reusable research approach, feature family, model pattern, or\n  analysis technique.\n- `Evidence`: compact summary of one or more experiments, ",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "NeuralSignalResearcher",
+      "passage": "1454"
+    },
+    "ms": 23,
+    "response": {
+      "passage": "1454",
+      "kind": "document",
+      "record": "NeuralSignalResearcher/README.md",
+      "part": "1",
+      "first_char": 5000,
+      "char_count": 1000,
+      "excerpt": "ecialization\"`, a brainstorm handoff, or a seed from a prior run, the structured pipeline can:\n\n1. run profile-configured research tools and score returned artifacts\n2. synthesise a research summary and generate experiment ideas\n3. refine ideas against available datasets, constraints, and base-class APIs\n4. propose concrete experiments with datasets, hyperparameters, and success criteria\n5. generate implementation plans and Python subclasses from declared base classes\n6. validate generated code with deterministic contracts and pytest, with optional fix retries\n7. execute or submit domain experiments through the configured adapter and runner\n8. evaluate outcomes against profile thresholds and produce structured analysis\n9. persist results and artifacts to MLflow, MongoDB, ChromaDB, Neo4j-backed memory, and the run inspector\n10. propose follow-up directions for the next research loop\n\n## Current Profiles\n\nProfiles live under `configs/profiles/` and are the single source of truth for a re",
+      "current": true,
+      "provenance": null
+    }
+  }
+]

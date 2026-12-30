@@ -82,7 +82,7 @@ For example, Stage 1A should compare initial backfill with an unchanged export a
 
 ### 0A. Configure routes and qualify dispatch
 
-The [private dispatcher](../src/llm-gateway.mjs) and [qualification probe](../src/llm-probe.mjs) can run directly under Node. The no-Docker fixture covers the shipping catalog with synthetic provider responses, real PostgreSQL transactions, and a separate CLI process. Live model and GPU handoff qualification remain in Stage 0B. See the [dispatch runbook](deploy/llm-gateway.md#run-the-stage-0a-probe).
+The [private dispatcher](../src/inference/llm-gateway.mjs) and [qualification probe](../src/llm-probe.mjs) can run directly under Node. The no-Docker fixture covers the shipping catalog with synthetic provider responses, real PostgreSQL transactions, and a separate CLI process. Live model and GPU handoff qualification remain in Stage 0B. See the [dispatch runbook](deploy/llm-gateway.md#run-the-stage-0a-probe).
 
 Start from the validated [route catalog](../config.yaml), migration 0010, and [Z440 inventory and verification record](deploy/llm-phase1-inventory.md). The inventory verifies configuration and database constraints. It leaves live inference, quota reservation, allocation leasing, and operator controls to qualify. Develop the gateway and analysis worker locally with synthetic inputs before enabling real source data. Keep inference credentials on the server. See the [gateway specification](deploy/llm-gateway.md).
 
@@ -328,3 +328,14 @@ See the [investigation loop specification](investigation-loop.md) for the implem
 4. Expose the shared workflow through guidance, MCP and the UI. Replay progressively richer briefs against a real model and database, inspect the returned evidence, and report scientific or relevance failures separately from transport success.
 
 At each boundary run two sweeps: first check the normal entry point and result contract, then exercise failure, access and budget boundaries. Record actual suite and live-replay results.
+
+## Personal knowledge base delivery
+
+| Stage | Functional sweep | Boundary sweep |
+|---|---|---|
+| Account scope and optional project | Check projectless discovery and account-wide guidance ranking. | Preserve explicit access restrictions in older configurations, source visibility and cloud destination policy. |
+| Search and citation reopening | Exercise ordinary search, guidance and citation reopening through stdio MCP and PostgreSQL. | Check a same-content paper under another account, an explicit project filter and an unrelated query. |
+| Source layout | Group the browser, ingestion, search, investigation, guidance, inference and maintenance code by responsibility. Exercise server, worker and MCP entry points. | Check API binding parity, relative imports and browser assets; rerun the database and browser suites. |
+| Saved-ingest acceptance | Ask from NURESA about attention state reuse without supplying a title, paper ID or project link. Reopen the first result by passage ID alone. | Repeat with the NURESA-only filter and a furnace calibration question. Require the paper to disappear from both. |
+
+The real replay used saved ingest `ingest_20261228_195102_b230fb10`. NURESA's default search returned *Cross-Model KV Cache Transfer in LLM Families: A Closed-Form Linear Mapping for Prefill Reuse* in first place, from the unassigned Drive document's passage 12413. Both controls returned zero hits. The first implementation admitted incidental single-word matches on the unrelated query; the revised multi-term lexical search passed both controls. Run the [saved-ingest test](../test/personal-discovery.test.mjs) with `CORTEX_PERSONAL_DISCOVERY=1` and MCP credentials pointing to that snapshot. The regular regression run passed 78 tests with 26 environment-gated skips, and the saved-ingest replay passed separately.

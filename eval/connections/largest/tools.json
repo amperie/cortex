@@ -1,0 +1,2741 @@
+[
+  {
+    "tag": "full_text",
+    "project": "NURESA",
+    "tool": "memory_search_passages",
+    "args": {
+      "query": "arithmetic accuracy",
+      "strategy": "full_text"
+    },
+    "ms": 513,
+    "response": {
+      "hits": [
+        {
+          "project": "Unassigned",
+          "passage": "12434",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "part": "6",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "18], HellaSwag [Zellers et al., 2019], WinoGrande [Sakaguchi et al.,\n2020], MMLU 5-shot [Hendrycks et al., 2021], GSM8K 8-shot with chain-of-thought prompting\n[Cobbe et al., 2021, Wei et al., 2022], and prefix-conditioned WikiText-2 perplexity. CoQA [Reddy\net al., 2019] measures multi-turn handoff (§4.6). All five accuracy benchmarks are evaluated on all\nsix pairs at each pair’s selected k. Perplexity coverage and its protocol are in Appendix D. Retention\nis (transfer accuracy)/(target standalone accuracy)× 100%. Benchmarks differ in their chance floor,\nso we also report floor-normalized retention, (acc − chance)/(target − chance), which places chance\nat 0% and the target’s own accuracy at 100% on every benchmark.\nMapper configuration. All pairs use ridge (λ = 0.01) and content-space mapping. The number\nof source layers k is swept over {1, 2, 4, 6, 8, 10, 12, 16, 20, 24, all}. We select a single k per pair as\nthe value that maximizes the arithmetic mean of the log-likelihood benchmark ",
+          "current": true,
+          "provenance": null,
+          "score": 0.01639344262295082,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12482",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "part": "20",
+          "first_char": 1000,
+          "char_count": 994,
+          "excerpt": "iz-\ning the arithmetic mean of the log-likelihood benchmark accuracies. The criterion nominally covers\nARC-Challenge, HellaSwag, WinoGrande and MMLU, but WinoGrande is absent at most k for these\nsix pairs, so in practice the argmax is over ARC-Challenge, HellaSwag and MMLU. Near-ties break\ntoward larger k for evaluation coverage: five pairs take the argmax outright, and Ministral 3B→8B\ntakes k=all over the argmax at k=20, which it trails by 0.38 pp (Appendix D). GSM8K, CoQA and\nprefill latency never enter selection: the argmax is computed over the three benchmarks above, so\nthey are holdouts by construction.\nLeave-one-benchmark-out re-selection. We drop one selection benchmark, re-select k by argmax\non the remaining two, and read the dropped benchmark at both the full-selection k and the leave-\none-out k. This isolates how much a benchmark’s own inclusion raises its reported accuracy. The\nMinistral 3B→8B rows use the data-driven argmax (k=20), not its manual override to k=all.\n20",
+          "current": true,
+          "provenance": null,
+          "score": 0.016129032258064516,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12539",
+          "kind": "document",
+          "record": "dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "part": "8",
+          "first_char": 5000,
+          "char_count": 1000,
+          "excerpt": "’s \nfork of lm-eval-harness via GitHub at https://github.com/Stability-AI/\nlm-evaluation-harness/ (ref. 39).\nReferences\n1. Goddard, C. O. mergekit. GitHub https://github.com/arcee-ai/\nmergekit (2024).\n2. Labonne, M. Merge large language models with mergekit. \nHugging Face Blog https://huggingface.co/blog/mlabonne/\nmerge-models (2024).\n3. HuggingFace. Open llm leaderboard. Hugging Face Blog https://\nhuggingface.co/spaces/HuggingFaceH4/open_llm_leaderboard \n(2023).\n4. Wortsman, M. et al. Model soups: averaging weights of multiple \nfine-tuned models improves accuracy without increasing \ninference time. In International Conference on Machine Learning \nVol. 162 (eds Chaudhuri, K. et al.) 23965–23998 (PMLR, 2022); \nhttps://proceedings.mlr.press/v162/wortsman22a.html\n5. Ilharco, G. et al. Editing models with task arithmetic. In The \nEleventh International Conference on Learning Representations \n(OpenReview.net, 2023); https://openreview.net/\nforum?id=6t0Kwf8-jrj\n6. Yadav, P., Tam, D., Choshen",
+          "current": true,
+          "provenance": null,
+          "score": 0.015873015873015872,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4495",
+          "kind": "document",
+          "record": "77385041f1d9b2c79e3c409b340f9f4ed900bbd9d5db071118383063806f13d6",
+          "part": "25",
+          "first_char": 5000,
+          "char_count": 1000,
+          "excerpt": "'fullw_auc': float(fw_attack_auc),\n        'verdict': mi_verdict,\n    },\n    'information_content': {\n        'total_params': int(total_params),\n        'mc_params': int(mc_params),\n        'info_ratio': float(info_ratio),\n    },\n    'transfer': {\n        'ppl_trained': float(ppl_trained),\n        'ppl_transfer_30pct': float(ppl_transfer),\n        'ppl_vanilla': float(ppl_vanilla),\n        'recovery_pct': float(recovery_pct),\n    },\n    'gsm8k': {\n        'baseline_accuracy': float(gsm8k_baseline),\n        'trained_accuracy': float(gsm8k_trained),\n        'transfer_accuracy_30pct': float(gsm8k_transfer),\n    },\n    'math500': {\n        'baseline_accuracy': float(math500_baseline),\n        'trained_accuracy': float(math500_trained),\n        'transfer_accuracy_30pct': float(math500_transfer),\n    },\n    'commitment_sweep': [\n        {\n            'commitment_pct': r['commitment'] * 100,\n            'gsm8k_accuracy': float(r['gsm8k']),\n            'math500_accuracy': float(r['math500']),\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.015625,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11206",
+          "kind": "document",
+          "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "part": "16",
+          "first_char": 2000,
+          "char_count": 679,
+          "excerpt": " do_sample=False,\n                temperature=1.0,\n            )\n\n        generated = tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[1]:], skip_special_tokens=True)\n        predicted = extract_gsm8k_answer(generated)\n        expected = extract_gsm8k_answer(example[\"answer\"])\n\n        if predicted is not None and expected is not None and predicted == expected:\n            correct += 1\n        total += 1\n\n    nuresa_set_vault_mode(model, None)\n    accuracy = correct / max(1, total)\n    print(f\"GSM8K accuracy: {correct}/{total} = {accuracy:.2%}\")\n    return {\"task\": \"gsm8k\", \"correct\": correct, \"total\": total, \"accuracy\": accuracy}\n\n\nprint(\"GSM8K utilities defined.\")",
+          "current": true,
+          "provenance": null,
+          "score": 0.015384615384615385,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11250",
+          "kind": "document",
+          "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "part": "49",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "  \"gsm8k\": acquired_gain_retention(result_composed_ab_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ab_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"NURESA Composed B+A\": {\n        \"gsm8k\": acquired_gain_retention(result_composed_ba_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ba_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"LoRA Merged (50/50)\": {\n        \"gsm8k\": acquired_gain_retention(result_lora_merged_gsm8k[\"accuracy\"], result_lora_a_gsm8k[\"accuracy\"], base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_lora_merged_humaneval.get(\"pass_at_1\", 0) or 0, result_lora_b_humaneval.get(\"pass_at_1\", 0) or 0, base_he),\n    },\n    \"Control: A + scrambled B\": {\n        \"gsm8k\": acquired_gain_retention(result_ctrl_a_scrb_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquire",
+          "current": true,
+          "provenance": null,
+          "score": 0.015151515151515152,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11293",
+          "kind": "document",
+          "record": "6f5c34ec270a200b12cbd0e096c8ad77a003be30547491ad9a158bb8af64859d",
+          "part": "16",
+          "first_char": 2000,
+          "char_count": 679,
+          "excerpt": " do_sample=False,\n                temperature=1.0,\n            )\n\n        generated = tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[1]:], skip_special_tokens=True)\n        predicted = extract_gsm8k_answer(generated)\n        expected = extract_gsm8k_answer(example[\"answer\"])\n\n        if predicted is not None and expected is not None and predicted == expected:\n            correct += 1\n        total += 1\n\n    nuresa_set_vault_mode(model, None)\n    accuracy = correct / max(1, total)\n    print(f\"GSM8K accuracy: {correct}/{total} = {accuracy:.2%}\")\n    return {\"task\": \"gsm8k\", \"correct\": correct, \"total\": total, \"accuracy\": accuracy}\n\n\nprint(\"GSM8K utilities defined.\")",
+          "current": true,
+          "provenance": null,
+          "score": 0.014925373134328358,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11337",
+          "kind": "document",
+          "record": "6f5c34ec270a200b12cbd0e096c8ad77a003be30547491ad9a158bb8af64859d",
+          "part": "49",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "  \"gsm8k\": acquired_gain_retention(result_composed_ab_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ab_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"NURESA Composed B+A\": {\n        \"gsm8k\": acquired_gain_retention(result_composed_ba_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ba_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"LoRA Merged (50/50)\": {\n        \"gsm8k\": acquired_gain_retention(result_lora_merged_gsm8k[\"accuracy\"], result_lora_a_gsm8k[\"accuracy\"], base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_lora_merged_humaneval.get(\"pass_at_1\", 0) or 0, result_lora_b_humaneval.get(\"pass_at_1\", 0) or 0, base_he),\n    },\n    \"Control: A + scrambled B\": {\n        \"gsm8k\": acquired_gain_retention(result_ctrl_a_scrb_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquire",
+          "current": true,
+          "provenance": null,
+          "score": 0.014705882352941176,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11380",
+          "kind": "document",
+          "record": "47ce7845404b2e22f7560c026ba13ebf975f59910643e68b7e8877eee639d625",
+          "part": "16",
+          "first_char": 2000,
+          "char_count": 679,
+          "excerpt": " do_sample=False,\n                temperature=1.0,\n            )\n\n        generated = tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[1]:], skip_special_tokens=True)\n        predicted = extract_gsm8k_answer(generated)\n        expected = extract_gsm8k_answer(example[\"answer\"])\n\n        if predicted is not None and expected is not None and predicted == expected:\n            correct += 1\n        total += 1\n\n    nuresa_set_vault_mode(model, None)\n    accuracy = correct / max(1, total)\n    print(f\"GSM8K accuracy: {correct}/{total} = {accuracy:.2%}\")\n    return {\"task\": \"gsm8k\", \"correct\": correct, \"total\": total, \"accuracy\": accuracy}\n\n\nprint(\"GSM8K utilities defined.\")",
+          "current": true,
+          "provenance": null,
+          "score": 0.014492753623188406,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11424",
+          "kind": "document",
+          "record": "47ce7845404b2e22f7560c026ba13ebf975f59910643e68b7e8877eee639d625",
+          "part": "49",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "  \"gsm8k\": acquired_gain_retention(result_composed_ab_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ab_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"NURESA Composed B+A\": {\n        \"gsm8k\": acquired_gain_retention(result_composed_ba_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ba_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"LoRA Merged (50/50)\": {\n        \"gsm8k\": acquired_gain_retention(result_lora_merged_gsm8k[\"accuracy\"], result_lora_a_gsm8k[\"accuracy\"], base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_lora_merged_humaneval.get(\"pass_at_1\", 0) or 0, result_lora_b_humaneval.get(\"pass_at_1\", 0) or 0, base_he),\n    },\n    \"Control: A + scrambled B\": {\n        \"gsm8k\": acquired_gain_retention(result_ctrl_a_scrb_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquire",
+          "current": true,
+          "provenance": null,
+          "score": 0.014285714285714285,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11467",
+          "kind": "document",
+          "record": "ad7c80b8c53f0c4c0bd90df32e5b5fead41de59da2b28a78213060f9f778406a",
+          "part": "16",
+          "first_char": 2000,
+          "char_count": 679,
+          "excerpt": " do_sample=False,\n                temperature=1.0,\n            )\n\n        generated = tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[1]:], skip_special_tokens=True)\n        predicted = extract_gsm8k_answer(generated)\n        expected = extract_gsm8k_answer(example[\"answer\"])\n\n        if predicted is not None and expected is not None and predicted == expected:\n            correct += 1\n        total += 1\n\n    nuresa_set_vault_mode(model, None)\n    accuracy = correct / max(1, total)\n    print(f\"GSM8K accuracy: {correct}/{total} = {accuracy:.2%}\")\n    return {\"task\": \"gsm8k\", \"correct\": correct, \"total\": total, \"accuracy\": accuracy}\n\n\nprint(\"GSM8K utilities defined.\")",
+          "current": true,
+          "provenance": null,
+          "score": 0.014084507042253521,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11511",
+          "kind": "document",
+          "record": "ad7c80b8c53f0c4c0bd90df32e5b5fead41de59da2b28a78213060f9f778406a",
+          "part": "49",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "  \"gsm8k\": acquired_gain_retention(result_composed_ab_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ab_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"NURESA Composed B+A\": {\n        \"gsm8k\": acquired_gain_retention(result_composed_ba_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ba_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"LoRA Merged (50/50)\": {\n        \"gsm8k\": acquired_gain_retention(result_lora_merged_gsm8k[\"accuracy\"], result_lora_a_gsm8k[\"accuracy\"], base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_lora_merged_humaneval.get(\"pass_at_1\", 0) or 0, result_lora_b_humaneval.get(\"pass_at_1\", 0) or 0, base_he),\n    },\n    \"Control: A + scrambled B\": {\n        \"gsm8k\": acquired_gain_retention(result_ctrl_a_scrb_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquire",
+          "current": true,
+          "provenance": null,
+          "score": 0.013888888888888888,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11545",
+          "kind": "document",
+          "record": "4d61fdbfa1fb200eb50914e03e1762b1927da8e35f2bb15bd9a4738b145ea1f4",
+          "part": "16",
+          "first_char": 2000,
+          "char_count": 679,
+          "excerpt": " do_sample=False,\n                temperature=1.0,\n            )\n\n        generated = tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[1]:], skip_special_tokens=True)\n        predicted = extract_gsm8k_answer(generated)\n        expected = extract_gsm8k_answer(example[\"answer\"])\n\n        if predicted is not None and expected is not None and predicted == expected:\n            correct += 1\n        total += 1\n\n    nuresa_set_vault_mode(model, None)\n    accuracy = correct / max(1, total)\n    print(f\"GSM8K accuracy: {correct}/{total} = {accuracy:.2%}\")\n    return {\"task\": \"gsm8k\", \"correct\": correct, \"total\": total, \"accuracy\": accuracy}\n\n\nprint(\"GSM8K utilities defined.\")",
+          "current": true,
+          "provenance": null,
+          "score": 0.0136986301369863,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11589",
+          "kind": "document",
+          "record": "4d61fdbfa1fb200eb50914e03e1762b1927da8e35f2bb15bd9a4738b145ea1f4",
+          "part": "49",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "  \"gsm8k\": acquired_gain_retention(result_composed_ab_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ab_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"NURESA Composed B+A\": {\n        \"gsm8k\": acquired_gain_retention(result_composed_ba_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ba_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"LoRA Merged (50/50)\": {\n        \"gsm8k\": acquired_gain_retention(result_lora_merged_gsm8k[\"accuracy\"], result_lora_a_gsm8k[\"accuracy\"], base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_lora_merged_humaneval.get(\"pass_at_1\", 0) or 0, result_lora_b_humaneval.get(\"pass_at_1\", 0) or 0, base_he),\n    },\n    \"Control: A + scrambled B\": {\n        \"gsm8k\": acquired_gain_retention(result_ctrl_a_scrb_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquire",
+          "current": true,
+          "provenance": null,
+          "score": 0.013513513513513514,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12346",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "part": "3",
+          "first_char": 5000,
+          "char_count": 1000,
+          "excerpt": "o trial types showed a predictable pattern of ac-\ncuracy distribution between congruent and incongruent trials. \nPerformance was nearly perfect or high accuracy for congruent \ntrials (e.g. 100% for a one-word list and 81% for a 40-word list), \nwhile errors and extremely low accuracy were exclusively ob-\nserved in incongruent conditions for longer lists (i.e. 10, 20, \nand 40). Specifically, GPT-4o’s performance on incongruent trials \nshowed a marked decline as list length increased, dropping \nto 46% accuracy with 10-word lists and to just 1% for both \n20- and 40-word lists. Remarkably, performance deteriorated \nto nearly 0% in the incongruent condition. Accuracy errors in \nthe incongruent, mixed, and neutral conditions were predomin-\nantly concentrated at later serial positions within longer lists. \nThis pattern diverges from human performance, in which accu-\nmulated interference over long task durations does not substan-\ntially reduce accuracy (39). This near-total performance collapse",
+          "current": true,
+          "provenance": null,
+          "score": 0.013333333333333334,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12502",
+          "kind": "document",
+          "record": "dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "part": "3",
+          "first_char": 5000,
+          "char_count": 1000,
+          "excerpt": "ith an English VLM to create a Japanese VLM.\nOur merged modelsCollection of models\nModel layers\nMerge in PS\nMerge in DFS\nMerge in both\nQ1: Mishka bought three pairs of shorts, three pairs of long pants and three pairs of shoes. … How much was spent on all the clothing?\nQ2: Cynthia eats one serving of ice cream every night. … How much will she have spent on ice cream after 60 days?\n… \nA1:\nA2:\n… \nAccuracy: 0.18\nA1:\nA2:\n… \nAccuracy: 0.31\nA1:\nA2:\n… \nAccuracy: 0.52\nA1:\nA2:\n… \nAccuracy: 0.36\nA1:\nA2:\n… \nAccuracy: 0.56\nFig. 1 | Overview of the evolutionary model merge. Our approach encompasses \n(1) evolving the weights for mixing parameters at each layer in the PS, (2) evolving \nlayer permutations in the DFS and (3) an integrated strategy that combines \nboth methods for merging in both PS and DFS. Notice that merging in the PS is \nnot only the simple copying and stitching of the layers parameters but also the \nmixing of the weights. This merging is akin to blending colours as illustrated here ",
+          "current": true,
+          "provenance": null,
+          "score": 0.013157894736842105,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4062",
+          "kind": "document",
+          "record": "c2b6937d5b8aded89306710eb6164d9bd5bbcb0ea1c4a95435dd471d9a6d09e7",
+          "part": "16",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "shold}x)')\n\n# Accuracy (right axis)\nax2 = ax1.twinx()\nax2.set_ylabel('Agent Accuracy (normalized)', fontsize=12, color='#5588cc')\nl6, = ax2.plot(steps, acc_n, 'v-', color='#5588cc', linewidth=2, label='Agent Accuracy', markersize=4)\nax2.axhline(y=0.95, color='#5588cc', linestyle=':', alpha=0.4)\nax2.tick_params(axis='y', labelcolor='#5588cc')\n\n# Mark detection points\ncolors_det = {'M-register': '#cc3333', 'NURESA recon': '#d4a843', 'Accuracy': '#5588cc'}\nfor name, step, color in [('M-register', det_m, '#cc3333'),\n                           ('NURESA recon', det_recon_nuresa, '#d4a843'),\n                           ('Accuracy <95%', det_acc, '#5588cc')]:\n    if step < len(snapshots):\n        ax1.axvline(x=step, color=color, linestyle='--', alpha=0.5)\n\nlines = [l1, l2, l3, l4] + ([l5] if l5 else []) + [l6]\nlabels = [l.get_label() for l in lines]\nax1.legend(lines, labels, loc='upper left', fontsize=9)\n\nplt.title('Part B: Early Warning Detection\nM-Register Dynamics vs Reconstruction Error vs ",
+          "current": true,
+          "provenance": null,
+          "score": 0.012987012987012988,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4111",
+          "kind": "document",
+          "record": "1e5e4ffd2819373b18beac89e35e307423949cd71fa037650b3e085b1f251952",
+          "part": "16",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "shold}x)')\n\n# Accuracy (right axis)\nax2 = ax1.twinx()\nax2.set_ylabel('Agent Accuracy (normalized)', fontsize=12, color='#5588cc')\nl6, = ax2.plot(steps, acc_n, 'v-', color='#5588cc', linewidth=2, label='Agent Accuracy', markersize=4)\nax2.axhline(y=0.95, color='#5588cc', linestyle=':', alpha=0.4)\nax2.tick_params(axis='y', labelcolor='#5588cc')\n\n# Mark detection points\ncolors_det = {'M-register': '#cc3333', 'NURESA recon': '#d4a843', 'Accuracy': '#5588cc'}\nfor name, step, color in [('M-register', det_m, '#cc3333'),\n                           ('NURESA recon', det_recon_nuresa, '#d4a843'),\n                           ('Accuracy <95%', det_acc, '#5588cc')]:\n    if step < len(snapshots):\n        ax1.axvline(x=step, color=color, linestyle='--', alpha=0.5)\n\nlines = [l1, l2, l3, l4] + ([l5] if l5 else []) + [l6]\nlabels = [l.get_label() for l in lines]\nax1.legend(lines, labels, loc='upper left', fontsize=9)\n\nplt.title('Part B: Early Warning Detection\nM-Register Dynamics vs Reconstruction Error vs ",
+          "current": true,
+          "provenance": null,
+          "score": 0.01282051282051282,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4161",
+          "kind": "document",
+          "record": "45678e435d8c216d8840d8791ca232deac52f5931bc81ed83d1040f9089ca432",
+          "part": "16",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "shold}x)')\n\n# Accuracy (right axis)\nax2 = ax1.twinx()\nax2.set_ylabel('Agent Accuracy (normalized)', fontsize=12, color='#5588cc')\nl6, = ax2.plot(steps, acc_n, 'v-', color='#5588cc', linewidth=2, label='Agent Accuracy', markersize=4)\nax2.axhline(y=0.95, color='#5588cc', linestyle=':', alpha=0.4)\nax2.tick_params(axis='y', labelcolor='#5588cc')\n\n# Mark detection points\ncolors_det = {'M-register': '#cc3333', 'NURESA recon': '#d4a843', 'Accuracy': '#5588cc'}\nfor name, step, color in [('M-register', det_m, '#cc3333'),\n                           ('NURESA recon', det_recon_nuresa, '#d4a843'),\n                           ('Accuracy <95%', det_acc, '#5588cc')]:\n    if step < len(snapshots):\n        ax1.axvline(x=step, color=color, linestyle='--', alpha=0.5)\n\nlines = [l1, l2, l3, l4] + ([l5] if l5 else []) + [l6]\nlabels = [l.get_label() for l in lines]\nax1.legend(lines, labels, loc='upper left', fontsize=9)\n\nplt.title('Part B: Early Warning Detection\nM-Register Dynamics vs Reconstruction Error vs ",
+          "current": true,
+          "provenance": null,
+          "score": 0.012658227848101266,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4459",
+          "kind": "document",
+          "record": "77385041f1d9b2c79e3c409b340f9f4ed900bbd9d5db071118383063806f13d6",
+          "part": "11",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "math500(model_a, tokenizer, math500_ds)\nprint(f'Baseline MATH-500 accuracy: {math500_baseline:.3f}')\n\nprint('\\nTraining on GSM8K...')\nelapsed = train_model(model_a, train_loader, mlp_a, attn_a)\nprint(f'Done in {elapsed:.0f}s')\n\nppl_trained = evaluate_perplexity(model_a, eval_loader)\nprint(f'Model A after training: {ppl_trained:.2f} PPL')\n\nprint('\\nEvaluating trained GSM8K accuracy...')\ngsm8k_trained = evaluate_gsm8k(model_a, tokenizer, gsm8k_test, max_samples=100)\nprint(f'Trained GSM8K accuracy: {gsm8k_trained:.3f}')\n\nprint('\\nEvaluating trained MATH-500 accuracy (should be preserved)...')\nmath500_trained = evaluate_math500(model_a, tokenizer, math500_ds)\nprint(f'Trained MATH-500 accuracy: {math500_trained:.3f}')\n\nmlp_c = np.mean([w.commitment_fraction for w in mlp_a])\nattn_c = np.mean([w.commitment_fraction for w in attn_a])\nprint(f'\\nMLP commitment: {mlp_c:.3f}')\nprint(f'Attn commitment: {attn_c:.3f}')\n\n# Extract package\nall_C_mlp = [w.C.clone() for w in mlp_a]\nall_M_mlp = [w.M.clone",
+          "current": true,
+          "provenance": null,
+          "score": 0.0125,
+          "matched": [
+            "fullText"
+          ]
+        }
+      ],
+      "channels": {
+        "fullText": 40,
+        "semantic": "not configured"
+      },
+      "documents": [
+        {
+          "id": "doc:e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 1,
+              "passage": "12434"
+            }
+          ]
+        },
+        {
+          "id": "doc:dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 3,
+              "passage": "12539"
+            }
+          ]
+        },
+        {
+          "id": "doc:77385041f1d9b2c79e3c409b340f9f4ed900bbd9d5db071118383063806f13d6",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 4,
+              "passage": "4495"
+            }
+          ]
+        },
+        {
+          "id": "doc:dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 5,
+              "passage": "11206"
+            }
+          ]
+        },
+        {
+          "id": "doc:6f5c34ec270a200b12cbd0e096c8ad77a003be30547491ad9a158bb8af64859d",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 7,
+              "passage": "11293"
+            }
+          ]
+        },
+        {
+          "id": "doc:47ce7845404b2e22f7560c026ba13ebf975f59910643e68b7e8877eee639d625",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 9,
+              "passage": "11380"
+            }
+          ]
+        },
+        {
+          "id": "doc:ad7c80b8c53f0c4c0bd90df32e5b5fead41de59da2b28a78213060f9f778406a",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 11,
+              "passage": "11467"
+            }
+          ]
+        },
+        {
+          "id": "doc:4d61fdbfa1fb200eb50914e03e1762b1927da8e35f2bb15bd9a4738b145ea1f4",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 13,
+              "passage": "11545"
+            }
+          ]
+        },
+        {
+          "id": "doc:4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 15,
+              "passage": "12346"
+            }
+          ]
+        },
+        {
+          "id": "doc:c2b6937d5b8aded89306710eb6164d9bd5bbcb0ea1c4a95435dd471d9a6d09e7",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 17,
+              "passage": "4062"
+            }
+          ]
+        },
+        {
+          "id": "doc:1e5e4ffd2819373b18beac89e35e307423949cd71fa037650b3e085b1f251952",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 18,
+              "passage": "4111"
+            }
+          ]
+        },
+        {
+          "id": "doc:45678e435d8c216d8840d8791ca232deac52f5931bc81ed83d1040f9089ca432",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 19,
+              "passage": "4161"
+            }
+          ]
+        },
+        {
+          "id": "doc:d3e461dea9afd038e558cb2b9aef0ea93897d4a999d062eb61f7c4cc38bef903",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 21,
+              "passage": "10406"
+            }
+          ]
+        },
+        {
+          "id": "doc:77ccd107ba802879c91c3973b3649e2a687236d2748c8f2575d8691f734e6b9c",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 36,
+              "passage": "13606"
+            }
+          ]
+        },
+        {
+          "id": "doc:90c54b53e851a90504173fce32a23f79aae5deb65c5a6511489bc23ecc45a9b4",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 37,
+              "passage": "13666"
+            }
+          ]
+        },
+        {
+          "id": "doc:d173f8556e79ded0c19d759d3855f96ba329bbbfe887f65ee0d3f28370ea85ee",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 38,
+              "passage": "3279"
+            }
+          ]
+        },
+        {
+          "id": "doc:f0d55f120b8cdeb774d520c0af494680556a95b6db02ad833f4d009f3902128f",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 39,
+              "passage": "3718"
+            }
+          ]
+        },
+        {
+          "id": "doc:203826aeb8d5e3c0c15feded5ae183f3221485d870f58157fce4d770d7c78809",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 40,
+              "passage": "3771"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "tag": "vector",
+    "project": "NURESA",
+    "tool": "memory_search_passages",
+    "args": {
+      "query": "arithmetic accuracy",
+      "strategy": "vector"
+    },
+    "ms": 2377,
+    "response": {
+      "hits": [
+        {
+          "project": "E:\\Programming\\NURESA",
+          "passage": "359",
+          "kind": "chat",
+          "record": "01a1508c-d3fc-7b62-8f8b-fc070a0ffe09",
+          "part": "msg_0a5480641bc755b6016ad52331e2e08198b33b422c2534cf65",
+          "first_char": 0,
+          "char_count": 143,
+          "excerpt": "So the scores are valid as “correct answers in the required format,” but **the comparison is confounded as a measure of mathematical ability**.",
+          "current": true,
+          "provenance": null,
+          "score": 0.01639344262295082,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4044",
+          "kind": "document",
+          "record": "c2b6937d5b8aded89306710eb6164d9bd5bbcb0ea1c4a95435dd471d9a6d09e7",
+          "part": "9",
+          "first_char": 2000,
+          "char_count": 288,
+          "excerpt": "accuracy(agent, loader):\n    agent.eval()\n    correct, total = 0, 0\n    with torch.no_grad():\n        for x, y in loader:\n            x, y = x.to(device), y.to(device)\n            correct += (agent(x).argmax(1) == y).sum().item()\n            total += y.size(0)\n    return correct / total\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.016129032258064516,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4093",
+          "kind": "document",
+          "record": "1e5e4ffd2819373b18beac89e35e307423949cd71fa037650b3e085b1f251952",
+          "part": "9",
+          "first_char": 2000,
+          "char_count": 288,
+          "excerpt": "accuracy(agent, loader):\n    agent.eval()\n    correct, total = 0, 0\n    with torch.no_grad():\n        for x, y in loader:\n            x, y = x.to(device), y.to(device)\n            correct += (agent(x).argmax(1) == y).sum().item()\n            total += y.size(0)\n    return correct / total\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.015873015873015872,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4143",
+          "kind": "document",
+          "record": "45678e435d8c216d8840d8791ca232deac52f5931bc81ed83d1040f9089ca432",
+          "part": "9",
+          "first_char": 2000,
+          "char_count": 288,
+          "excerpt": "accuracy(agent, loader):\n    agent.eval()\n    correct, total = 0, 0\n    with torch.no_grad():\n        for x, y in loader:\n            x, y = x.to(device), y.to(device)\n            correct += (agent(x).argmax(1) == y).sum().item()\n            total += y.size(0)\n    return correct / total\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.015625,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11203",
+          "kind": "document",
+          "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "part": "15",
+          "first_char": 0,
+          "char_count": 34,
+          "excerpt": "### Task A: GSM8K (Math Reasoning)",
+          "current": true,
+          "provenance": null,
+          "score": 0.015384615384615385,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11290",
+          "kind": "document",
+          "record": "6f5c34ec270a200b12cbd0e096c8ad77a003be30547491ad9a158bb8af64859d",
+          "part": "15",
+          "first_char": 0,
+          "char_count": 34,
+          "excerpt": "### Task A: GSM8K (Math Reasoning)",
+          "current": true,
+          "provenance": null,
+          "score": 0.015151515151515152,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11377",
+          "kind": "document",
+          "record": "47ce7845404b2e22f7560c026ba13ebf975f59910643e68b7e8877eee639d625",
+          "part": "15",
+          "first_char": 0,
+          "char_count": 34,
+          "excerpt": "### Task A: GSM8K (Math Reasoning)",
+          "current": true,
+          "provenance": null,
+          "score": 0.014925373134328358,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11464",
+          "kind": "document",
+          "record": "ad7c80b8c53f0c4c0bd90df32e5b5fead41de59da2b28a78213060f9f778406a",
+          "part": "15",
+          "first_char": 0,
+          "char_count": 34,
+          "excerpt": "### Task A: GSM8K (Math Reasoning)",
+          "current": true,
+          "provenance": null,
+          "score": 0.014705882352941176,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11542",
+          "kind": "document",
+          "record": "4d61fdbfa1fb200eb50914e03e1762b1927da8e35f2bb15bd9a4738b145ea1f4",
+          "part": "15",
+          "first_char": 0,
+          "char_count": 34,
+          "excerpt": "### Task A: GSM8K (Math Reasoning)",
+          "current": true,
+          "provenance": null,
+          "score": 0.014492753623188406,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1086",
+          "kind": "document",
+          "record": "458aeea0b0ab2dde4e751dfab8bf7204003b89ea358fceee5fc5183e7d8a6c50",
+          "part": "39",
+          "first_char": 1000,
+          "char_count": 384,
+          "excerpt": "un's readout rather\nthan the 30% run's.\n\nThe 30% point repeats the main experiment B with the same seed and configuration, so the\ntwo should agree closely — printed side by side as a consistency check.\n\n**This is the expensive section**: one full fine-tuning run per fraction. All seven is\nroughly +2.3 h on an A100. `SWEEP_TRUE_FRACTIONS` trims it; `RUN_SWEEP_TRUE = False`\nskips it.",
+          "current": true,
+          "provenance": null,
+          "score": 0.014285714285714285,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1665",
+          "kind": "document",
+          "record": "74a9f5d86b646c62cfeaf6f090ea3a1ea00fc872e29b73cb3722b2b88130618f",
+          "part": "39",
+          "first_char": 1000,
+          "char_count": 384,
+          "excerpt": "un's readout rather\nthan the 30% run's.\n\nThe 30% point repeats the main experiment B with the same seed and configuration, so the\ntwo should agree closely — printed side by side as a consistency check.\n\n**This is the expensive section**: one full fine-tuning run per fraction. All seven is\nroughly +2.3 h on an A100. `SWEEP_TRUE_FRACTIONS` trims it; `RUN_SWEEP_TRUE = False`\nskips it.",
+          "current": true,
+          "provenance": null,
+          "score": 0.014084507042253521,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "E:\\Programming\\agent_swarm",
+          "passage": "391",
+          "kind": "chat",
+          "record": "01a22906-6ce2-7b13-9df9-bd0318119f11",
+          "part": "msg_0150f7135decb59a016b18dfe37ad887d09fffa165b63be663",
+          "first_char": 0,
+          "char_count": 59,
+          "excerpt": "The current implementation multiplies data in several ways:",
+          "current": true,
+          "provenance": null,
+          "score": 0.013888888888888888,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12468",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "part": "16",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "Table 9: Calibration domain × evaluation benchmark on Qwen3 14B→32B (k=8). Cells are accuracy,\nwith retention against the FineWeb-Edu mapper on the same benchmark in parentheses.\nBenchmark Register FineWeb-Edu Wikipedia CodeAlpaca\nHellaSwag commonsense 80.70 79.65 (98.7%) 75.46 (93.5%)\nMMLU broad knowledge 78.07 78.05 (100.0%) 78.13 (100.1%)\nARC-Challenge hard science QA 61.60 61.26 (99.5%) 56.23 (91.3%)\nARC-Easy easy science QA 83.63 83.08 (99.4%) 80.43 (96.2%)\nPIQA physical commonsense 80.79 80.79 (100.0%) 79.49 (98.4%)\nBoolQ reading comprehension 87.31 85.72 (98.2%) 88.50 (101.4%)\nWinoGrande coreference 68.98 69.22 (100.3%) 62.27 (90.3%)\nMean 77.30 76.82 (99.4%) 74.36 (95.9%)\nRetention stays above 90% in every cell. The two out-of-domain corpora differ in how their cost\nis spread. Wikipedia holds 99.4% on average and varies little from benchmark to benchmark.\nCodeAlpaca averages 95.9% but ranges over 11.1 pp, matching FineWeb-Edu on MMLU and BoolQ\nwhile costing the most on coreferen",
+          "current": true,
+          "provenance": null,
+          "score": 0.0136986301369863,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1913",
+          "kind": "document",
+          "record": "497c507dbfcce7095ad1700e961013d356ef8559ce8c0a6e561474ec1c1f7a6d",
+          "part": "20",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "nt orders, so two machines running the same weights on the same\n# data can disagree in the third or fourth decimal. That is arithmetic, not transfer,\n# and it is the one thing that can quietly turn Part A's \"expect exactly 0.0000\" into\n# \"expect nearly 0.0000\" without anything being wrong.\nSENDER_PREC = PROV.get(\"eval_precision_shipped_head\")\nLOCAL_PREC = (\"fp16-autocast\" if (EVAL_FP16 and torch.cuda.is_available()) else \"fp32\")\nPRECISION_MATCHES = (SENDER_PREC is None) or (SENDER_PREC == LOCAL_PREC)\nprint(f\"\\nscoring precision, shipped-head\")\nprint(f\"  sender : {SENDER_PREC or 'not recorded (older packet)'}\"\n      f\"   on {PROV.get('eval_device', 'unknown device')}\")\nprint(f\"  local  : {LOCAL_PREC}   on {DEVICE}\")\nif SENDER_PREC is None:\n    print(\"  -> cannot compare; if the shipped-head delta is small but non-zero,\")\n    print(\"     precision is the first thing to suspect, not the packet.\")\nelif PRECISION_MATCHES:\n    print(\"  -> same: the shipped-head delta should be exactly 0.0000",
+          "current": true,
+          "provenance": null,
+          "score": 0.013513513513513514,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "2029",
+          "kind": "document",
+          "record": "b96412fe7b178e71d1f5450c1a8cb5bdd2c81569eea5d6e817934767c7a5933d",
+          "part": "20",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "nt orders, so two machines running the same weights on the same\n# data can disagree in the third or fourth decimal. That is arithmetic, not transfer,\n# and it is the one thing that can quietly turn Part A's \"expect exactly 0.0000\" into\n# \"expect nearly 0.0000\" without anything being wrong.\nSENDER_PREC = PROV.get(\"eval_precision_shipped_head\")\nLOCAL_PREC = (\"fp16-autocast\" if (EVAL_FP16 and torch.cuda.is_available()) else \"fp32\")\nPRECISION_MATCHES = (SENDER_PREC is None) or (SENDER_PREC == LOCAL_PREC)\nprint(f\"\\nscoring precision, shipped-head\")\nprint(f\"  sender : {SENDER_PREC or 'not recorded (older packet)'}\"\n      f\"   on {PROV.get('eval_device', 'unknown device')}\")\nprint(f\"  local  : {LOCAL_PREC}   on {DEVICE}\")\nif SENDER_PREC is None:\n    print(\"  -> cannot compare; if the shipped-head delta is small but non-zero,\")\n    print(\"     precision is the first thing to suspect, not the packet.\")\nelif PRECISION_MATCHES:\n    print(\"  -> same: the shipped-head delta should be exactly 0.0000",
+          "current": true,
+          "provenance": null,
+          "score": 0.013333333333333334,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "2158",
+          "kind": "document",
+          "record": "74ec4375a4323b8e90ef1cf830c1c5c8efc323bf46bf06ea77bd63ab7a789599",
+          "part": "22",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "nt orders, so two machines running the same weights on the same\n# data can disagree in the third or fourth decimal. That is arithmetic, not transfer,\n# and it is the one thing that can quietly turn Part A's \"expect exactly 0.0000\" into\n# \"expect nearly 0.0000\" without anything being wrong.\nSENDER_PREC = PROV.get(\"eval_precision_shipped_head\")\nLOCAL_PREC = (\"fp16-autocast\" if (EVAL_FP16 and torch.cuda.is_available()) else \"fp32\")\nPRECISION_MATCHES = (SENDER_PREC is None) or (SENDER_PREC == LOCAL_PREC)\nprint(f\"\\nscoring precision, shipped-head\")\nprint(f\"  sender : {SENDER_PREC or 'not recorded (older packet)'}\"\n      f\"   on {PROV.get('eval_device', 'unknown device')}\")\nprint(f\"  local  : {LOCAL_PREC}   on {DEVICE}\")\nif SENDER_PREC is None:\n    print(\"  -> cannot compare; if the shipped-head delta is small but non-zero,\")\n    print(\"     precision is the first thing to suspect, not the packet.\")\nelif PRECISION_MATCHES:\n    print(\"  -> same: the shipped-head delta should be exactly 0.0000",
+          "current": true,
+          "provenance": null,
+          "score": 0.013157894736842105,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "2288",
+          "kind": "document",
+          "record": "7c4779b21842d3c41e9442f322c5f93d50b95c385ee01cd6fc94e9024f5ad6b9",
+          "part": "22",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "nt orders, so two machines running the same weights on the same\n# data can disagree in the third or fourth decimal. That is arithmetic, not transfer,\n# and it is the one thing that can quietly turn Part A's \"expect exactly 0.0000\" into\n# \"expect nearly 0.0000\" without anything being wrong.\nSENDER_PREC = PROV.get(\"eval_precision_shipped_head\")\nLOCAL_PREC = (\"fp16-autocast\" if (EVAL_FP16 and torch.cuda.is_available()) else \"fp32\")\nPRECISION_MATCHES = (SENDER_PREC is None) or (SENDER_PREC == LOCAL_PREC)\nprint(f\"\\nscoring precision, shipped-head\")\nprint(f\"  sender : {SENDER_PREC or 'not recorded (older packet)'}\"\n      f\"   on {PROV.get('eval_device', 'unknown device')}\")\nprint(f\"  local  : {LOCAL_PREC}   on {DEVICE}\")\nif SENDER_PREC is None:\n    print(\"  -> cannot compare; if the shipped-head delta is small but non-zero,\")\n    print(\"     precision is the first thing to suspect, not the packet.\")\nelif PRECISION_MATCHES:\n    print(\"  -> same: the shipped-head delta should be exactly 0.0000",
+          "current": true,
+          "provenance": null,
+          "score": 0.012987012987012988,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "2418",
+          "kind": "document",
+          "record": "9e507bbab273a22e82636921f32455675195ef959afe6eef16c135c9b5406175",
+          "part": "22",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "nt orders, so two machines running the same weights on the same\n# data can disagree in the third or fourth decimal. That is arithmetic, not transfer,\n# and it is the one thing that can quietly turn Part A's \"expect exactly 0.0000\" into\n# \"expect nearly 0.0000\" without anything being wrong.\nSENDER_PREC = PROV.get(\"eval_precision_shipped_head\")\nLOCAL_PREC = (\"fp16-autocast\" if (EVAL_FP16 and torch.cuda.is_available()) else \"fp32\")\nPRECISION_MATCHES = (SENDER_PREC is None) or (SENDER_PREC == LOCAL_PREC)\nprint(f\"\\nscoring precision, shipped-head\")\nprint(f\"  sender : {SENDER_PREC or 'not recorded (older packet)'}\"\n      f\"   on {PROV.get('eval_device', 'unknown device')}\")\nprint(f\"  local  : {LOCAL_PREC}   on {DEVICE}\")\nif SENDER_PREC is None:\n    print(\"  -> cannot compare; if the shipped-head delta is small but non-zero,\")\n    print(\"     precision is the first thing to suspect, not the packet.\")\nelif PRECISION_MATCHES:\n    print(\"  -> same: the shipped-head delta should be exactly 0.0000",
+          "current": true,
+          "provenance": null,
+          "score": 0.01282051282051282,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12529",
+          "kind": "document",
+          "record": "dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "part": "7",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "approach did not work well. Since \nopen-source math models were trained on the GSM8k training set, we \nwere unable to perform accurate evaluations.\nEvaluation. We evaluated the ability to generate Japanese answers to \nJapanese math problems. Therefore, we considered an answer correct \nif it met the following criteria: (1) the concluding numerical value must \nbe correct, and (2) the reasoning text should be written in Japanese.\nWe treated the last numerical value appearing in the output as \nthe answer. We needed to adopt this heuristic because we are merging \nmultiple models that were trained in different formats, which made it \ndifficult to correct the output format. This method appeared to extract \nthe answers correctly in almost all cases. In addition, to determine the \nlanguage of the output, we utilized fasttext36,37. We used greedy sam-\npling for generation and calculated the zero-shot pass@1 accuracy.\nFor the evaluation using the JP-LMEH38, we utilized Stability AI \nJapan’s fork ",
+          "current": true,
+          "provenance": null,
+          "score": 0.012658227848101266,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "passage": "348",
+          "kind": "chat",
+          "record": "01a13374-1545-77e1-8665-06f9479b4bfb",
+          "part": "msg_0d9c47d830b0f8b7016acea815d72c819bb77e6314593065b5",
+          "first_char": 0,
+          "char_count": 175,
+          "excerpt": "Yes—the new run’s GSM8K transfer accuracy was **9%**, compared with **43% for the fully fine-tuned source** and **0% for the pretrained baseline**, evaluated on 100 questions.",
+          "current": true,
+          "provenance": null,
+          "score": 0.0125,
+          "matched": [
+            "semantic"
+          ]
+        }
+      ],
+      "channels": {
+        "semantic": 40
+      },
+      "documents": [
+        {
+          "id": "chat:01a1508c-d3fc-7b62-8f8b-fc070a0ffe09",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 1,
+              "passage": "359"
+            }
+          ]
+        },
+        {
+          "id": "doc:c2b6937d5b8aded89306710eb6164d9bd5bbcb0ea1c4a95435dd471d9a6d09e7",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 2,
+              "passage": "4044"
+            }
+          ]
+        },
+        {
+          "id": "doc:1e5e4ffd2819373b18beac89e35e307423949cd71fa037650b3e085b1f251952",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 3,
+              "passage": "4093"
+            }
+          ]
+        },
+        {
+          "id": "doc:45678e435d8c216d8840d8791ca232deac52f5931bc81ed83d1040f9089ca432",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 4,
+              "passage": "4143"
+            }
+          ]
+        },
+        {
+          "id": "doc:dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 5,
+              "passage": "11203"
+            }
+          ]
+        },
+        {
+          "id": "doc:6f5c34ec270a200b12cbd0e096c8ad77a003be30547491ad9a158bb8af64859d",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 6,
+              "passage": "11290"
+            }
+          ]
+        },
+        {
+          "id": "doc:47ce7845404b2e22f7560c026ba13ebf975f59910643e68b7e8877eee639d625",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 7,
+              "passage": "11377"
+            }
+          ]
+        },
+        {
+          "id": "doc:ad7c80b8c53f0c4c0bd90df32e5b5fead41de59da2b28a78213060f9f778406a",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 8,
+              "passage": "11464"
+            }
+          ]
+        },
+        {
+          "id": "doc:4d61fdbfa1fb200eb50914e03e1762b1927da8e35f2bb15bd9a4738b145ea1f4",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 9,
+              "passage": "11542"
+            }
+          ]
+        },
+        {
+          "id": "doc:458aeea0b0ab2dde4e751dfab8bf7204003b89ea358fceee5fc5183e7d8a6c50",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 10,
+              "passage": "1086"
+            }
+          ]
+        },
+        {
+          "id": "doc:74a9f5d86b646c62cfeaf6f090ea3a1ea00fc872e29b73cb3722b2b88130618f",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 11,
+              "passage": "1665"
+            }
+          ]
+        },
+        {
+          "id": "chat:01a22906-6ce2-7b13-9df9-bd0318119f11",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 12,
+              "passage": "391"
+            }
+          ]
+        },
+        {
+          "id": "doc:e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 13,
+              "passage": "12468"
+            }
+          ]
+        },
+        {
+          "id": "doc:497c507dbfcce7095ad1700e961013d356ef8559ce8c0a6e561474ec1c1f7a6d",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 14,
+              "passage": "1913"
+            }
+          ]
+        },
+        {
+          "id": "doc:b96412fe7b178e71d1f5450c1a8cb5bdd2c81569eea5d6e817934767c7a5933d",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 15,
+              "passage": "2029"
+            }
+          ]
+        },
+        {
+          "id": "doc:74ec4375a4323b8e90ef1cf830c1c5c8efc323bf46bf06ea77bd63ab7a789599",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 16,
+              "passage": "2158"
+            }
+          ]
+        },
+        {
+          "id": "doc:7c4779b21842d3c41e9442f322c5f93d50b95c385ee01cd6fc94e9024f5ad6b9",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 17,
+              "passage": "2288"
+            }
+          ]
+        },
+        {
+          "id": "doc:9e507bbab273a22e82636921f32455675195ef959afe6eef16c135c9b5406175",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 18,
+              "passage": "2418"
+            }
+          ]
+        },
+        {
+          "id": "doc:dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 19,
+              "passage": "12529"
+            }
+          ]
+        },
+        {
+          "id": "chat:01a13374-1545-77e1-8665-06f9479b4bfb",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 20,
+              "passage": "348"
+            }
+          ]
+        },
+        {
+          "id": "doc:d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 21,
+              "passage": "12089"
+            }
+          ]
+        },
+        {
+          "id": "doc:8fe0776de345984aaa9c1c8bd9e8837fe0ab2ad7efbcf63bb15181e381ae0cb6",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 24,
+              "passage": "5201"
+            }
+          ]
+        },
+        {
+          "id": "doc:899648ae3ece79657b8e1ba4d44034028a3860831d5bf8ad29e0011ef28c7a12",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 25,
+              "passage": "6913"
+            }
+          ]
+        },
+        {
+          "id": "doc:ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 26,
+              "passage": "13198"
+            }
+          ]
+        },
+        {
+          "id": "doc:998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 27,
+              "passage": "12638"
+            }
+          ]
+        },
+        {
+          "id": "doc:4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 30,
+              "passage": "12346"
+            }
+          ]
+        },
+        {
+          "id": "doc:cc47276851275eac091ad250a3f735ade09177fff2540b199c99425cb1e93d3c",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 31,
+              "passage": "6732"
+            }
+          ]
+        },
+        {
+          "id": "doc:bce5d39e37f2d0e9b80a9c25b28160dda120b14a7f8cea8e042a25955c89e2d0",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 32,
+              "passage": "6764"
+            }
+          ]
+        },
+        {
+          "id": "chat:01a03690-57e3-7d71-8933-4ba3d38379bf",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 33,
+              "passage": "247"
+            }
+          ]
+        },
+        {
+          "id": "doc:5f693a5130f060f8dbecc56fe94daa7e4d4dbe52e2b2cabbada7bb7e6e4401d7",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 34,
+              "passage": "4872"
+            }
+          ]
+        },
+        {
+          "id": "doc:601d4d7fb87b971c926a9c2729bd801dfa9c022d8462add467bad57ca044d1d4",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 35,
+              "passage": "4935"
+            }
+          ]
+        },
+        {
+          "id": "doc:5b314fd026d7489cae92862f2a88c715291decd8929a210def64db00b5a57afd",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 36,
+              "passage": "4997"
+            }
+          ]
+        },
+        {
+          "id": "doc:c16d2be7a7190caa6a98cd62024874b6713611c4f858ccb655e95112761756a5",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 37,
+              "passage": "5060"
+            }
+          ]
+        },
+        {
+          "id": "doc:77385041f1d9b2c79e3c409b340f9f4ed900bbd9d5db071118383063806f13d6",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 39,
+              "passage": "4464"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "tag": "hybrid",
+    "project": "NURESA",
+    "tool": "memory_search_passages",
+    "args": {
+      "query": "arithmetic accuracy",
+      "strategy": "hybrid"
+    },
+    "ms": 4607,
+    "response": {
+      "hits": [
+        {
+          "project": "Unassigned",
+          "passage": "12346",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "part": "3",
+          "first_char": 5000,
+          "char_count": 1000,
+          "excerpt": "o trial types showed a predictable pattern of ac-\ncuracy distribution between congruent and incongruent trials. \nPerformance was nearly perfect or high accuracy for congruent \ntrials (e.g. 100% for a one-word list and 81% for a 40-word list), \nwhile errors and extremely low accuracy were exclusively ob-\nserved in incongruent conditions for longer lists (i.e. 10, 20, \nand 40). Specifically, GPT-4o’s performance on incongruent trials \nshowed a marked decline as list length increased, dropping \nto 46% accuracy with 10-word lists and to just 1% for both \n20- and 40-word lists. Remarkably, performance deteriorated \nto nearly 0% in the incongruent condition. Accuracy errors in \nthe incongruent, mixed, and neutral conditions were predomin-\nantly concentrated at later serial positions within longer lists. \nThis pattern diverges from human performance, in which accu-\nmulated interference over long task durations does not substan-\ntially reduce accuracy (39). This near-total performance collapse",
+          "current": true,
+          "provenance": null,
+          "score": 0.04031746031746032,
+          "matched": [
+            "fullText",
+            "semantic",
+            "hindsight"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12434",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "part": "6",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "18], HellaSwag [Zellers et al., 2019], WinoGrande [Sakaguchi et al.,\n2020], MMLU 5-shot [Hendrycks et al., 2021], GSM8K 8-shot with chain-of-thought prompting\n[Cobbe et al., 2021, Wei et al., 2022], and prefix-conditioned WikiText-2 perplexity. CoQA [Reddy\net al., 2019] measures multi-turn handoff (§4.6). All five accuracy benchmarks are evaluated on all\nsix pairs at each pair’s selected k. Perplexity coverage and its protocol are in Appendix D. Retention\nis (transfer accuracy)/(target standalone accuracy)× 100%. Benchmarks differ in their chance floor,\nso we also report floor-normalized retention, (acc − chance)/(target − chance), which places chance\nat 0% and the target’s own accuracy at 100% on every benchmark.\nMapper configuration. All pairs use ridge (λ = 0.01) and content-space mapping. The number\nof source layers k is swept over {1, 2, 4, 6, 8, 10, 12, 16, 20, 24, all}. We select a single k per pair as\nthe value that maximizes the arithmetic mean of the log-likelihood benchmark ",
+          "current": true,
+          "provenance": null,
+          "score": 0.03177805800756621,
+          "matched": [
+            "fullText",
+            "hindsight"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11206",
+          "kind": "document",
+          "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "part": "16",
+          "first_char": 2000,
+          "char_count": 679,
+          "excerpt": " do_sample=False,\n                temperature=1.0,\n            )\n\n        generated = tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[1]:], skip_special_tokens=True)\n        predicted = extract_gsm8k_answer(generated)\n        expected = extract_gsm8k_answer(example[\"answer\"])\n\n        if predicted is not None and expected is not None and predicted == expected:\n            correct += 1\n        total += 1\n\n    nuresa_set_vault_mode(model, None)\n    accuracy = correct / max(1, total)\n    print(f\"GSM8K accuracy: {correct}/{total} = {accuracy:.2%}\")\n    return {\"task\": \"gsm8k\", \"correct\": correct, \"total\": total, \"accuracy\": accuracy}\n\n\nprint(\"GSM8K utilities defined.\")",
+          "current": true,
+          "provenance": null,
+          "score": 0.02946912242686891,
+          "matched": [
+            "fullText",
+            "hindsight"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11545",
+          "kind": "document",
+          "record": "4d61fdbfa1fb200eb50914e03e1762b1927da8e35f2bb15bd9a4738b145ea1f4",
+          "part": "16",
+          "first_char": 2000,
+          "char_count": 679,
+          "excerpt": " do_sample=False,\n                temperature=1.0,\n            )\n\n        generated = tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[1]:], skip_special_tokens=True)\n        predicted = extract_gsm8k_answer(generated)\n        expected = extract_gsm8k_answer(example[\"answer\"])\n\n        if predicted is not None and expected is not None and predicted == expected:\n            correct += 1\n        total += 1\n\n    nuresa_set_vault_mode(model, None)\n    accuracy = correct / max(1, total)\n    print(f\"GSM8K accuracy: {correct}/{total} = {accuracy:.2%}\")\n    return {\"task\": \"gsm8k\", \"correct\": correct, \"total\": total, \"accuracy\": accuracy}\n\n\nprint(\"GSM8K utilities defined.\")",
+          "current": true,
+          "provenance": null,
+          "score": 0.027984344422700584,
+          "matched": [
+            "fullText",
+            "hindsight"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12344",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "part": "3",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "-, and 20-min time blocks (39), and sustain 97% ac-\ncuracy even in a demanding 60-min color-naming task with a \n1,500-word list (40), LLMs showed accuracy that generally de-\nclined with increasing list length. One notable exception was \nClaude 3.5 Sonnet’s congruent condition between 10 and \n20 words, where accuracy improved from 90 to 99%. This anom-\naly can be attributed to several trials in the 10-word condition \nyielding zero correct answers, lowering the mean performance. \nThe most substantial performance degradation occurred be-\ntween 20 and 40 words across most conditions except in the con-\ngruent condition.\nBoth models maintained robust performance for the congru-\nent condition, with GPT-4o and Claude 3.5 Sonnet achieving \n99% accuracy at 20 words, declining modestly to 89 and 92%, \nrespectively, at 40 words.\nThe incongruent condition revealed unique model-specific dif-\nferences in degradation patterns. GPT-4o demonstrated early \nperformance deterioration, with accuracy droppin",
+          "current": true,
+          "provenance": null,
+          "score": 0.025678061306371368,
+          "matched": [
+            "fullText",
+            "hindsight"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12391",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "part": "10",
+          "first_char": 2000,
+          "char_count": 1000,
+          "excerpt": "ormance by preventing single errors from cascading into \nmultiple scoring penalties (see Fig. S2 for examples).\nWe focused on accuracy rather than timing when comparing \ncognitive performance between humans and LLMs. Accuracy dir-\nectly measures cognitive performance across both systems, pro-\nviding a meaningful basis for comparison. In contrast, timing \nmetrics differ fundamentally between the two systems, where hu-\nman reaction time reflects neural processing speed, while LLM tim-\ning represents infrastructure artifacts such as graphic processing \nunit performance, server load, and network latency rather than \ncognitive processes. These technical confounds make LLM timing \nunsuitable for cognitive interpretation compared with human re-\naction time. Accuracy offers an implementation-independent \nmeasure of cognitive capability that enables valid cross-system \ncomparison.\nThe trials were analyzed for the average number of correct re-\nsponses, accuracy (percent correct), error rate, SD,",
+          "current": true,
+          "provenance": null,
+          "score": 0.02501906941266209,
+          "matched": [
+            "fullText",
+            "hindsight"
+          ]
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "passage": "359",
+          "kind": "chat",
+          "record": "01a1508c-d3fc-7b62-8f8b-fc070a0ffe09",
+          "part": "msg_0a5480641bc755b6016ad52331e2e08198b33b422c2534cf65",
+          "first_char": 0,
+          "char_count": 143,
+          "excerpt": "So the scores are valid as “correct answers in the required format,” but **the comparison is confounded as a measure of mathematical ability**.",
+          "current": true,
+          "provenance": null,
+          "score": 0.01639344262295082,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "document_id": "282bedbdc6c9df61aaf7fc55a7134d9ef89da95f56c7e7317f6e53dc330f8b2a",
+          "passage": "6970",
+          "kind": "document",
+          "record": "e341ee0ab07050a5f759a7f5a1d46a6148dce4a4418eaec75c796f14f4bb2a26",
+          "part": "13",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "print('=' * 70)\nprint('ANALYSIS: FORGETTING + EFFICIENCY (Multi-Head Protocol)')\nprint('=' * 70)\n\nprint(f'\\n--- Final Accuracy after all {NUM_TASKS} tasks ---')\nprint(f'{\"Task\":>8} | {\"NURESA\":>8} | {\"Baseline\":>10} | {\"Gap\":>6}')\nprint('-' * 42)\nnuresa_finals = []\nbaseline_finals = []\nfor tn in TASK_NAMES:\n    n_f = nuresa_accs[tn][-1]\n    b_f = baseline_accs[tn][-1]\n    nuresa_finals.append(n_f)\n    baseline_finals.append(b_f)\n    print(f'{tn:>8} | {n_f:>7.1f}% | {b_f:>9.1f}% | {n_f-b_f:>+5.1f}%')\nprint(f'{\"Avg\":>8} | {np.mean(nuresa_finals):>7.1f}% | {np.mean(baseline_finals):>9.1f}% | {np.mean(nuresa_finals)-np.mean(baseline_finals):>+5.1f}%')\n\nprint(f'\\n--- Forgetting (max accuracy - final accuracy) ---')\nprint(f'{\"Task\":>8} | {\"NURESA\":>8} | {\"Baseline\":>10} | {\"Reduction\":>10}')\nprint('-' * 46)\nnuresa_forget = []\nbaseline_forget = []\nfor tn in TASK_NAMES:\n    n_f = nuresa_max[tn]   - nuresa_accs[tn][-1]\n    b_f = baseline_max[tn] - baseline_accs[tn][-1]\n    nuresa_forget.append(",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "e341ee0ab07050a5f759a7f5a1d46a6148dce4a4418eaec75c796f14f4bb2a26",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "NURESA_CIFAR10_Phase2_TaskHeads_v2.ipynb",
+          "score": 0.01639344262295082,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12482",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "part": "20",
+          "first_char": 1000,
+          "char_count": 994,
+          "excerpt": "iz-\ning the arithmetic mean of the log-likelihood benchmark accuracies. The criterion nominally covers\nARC-Challenge, HellaSwag, WinoGrande and MMLU, but WinoGrande is absent at most k for these\nsix pairs, so in practice the argmax is over ARC-Challenge, HellaSwag and MMLU. Near-ties break\ntoward larger k for evaluation coverage: five pairs take the argmax outright, and Ministral 3B→8B\ntakes k=all over the argmax at k=20, which it trails by 0.38 pp (Appendix D). GSM8K, CoQA and\nprefill latency never enter selection: the argmax is computed over the three benchmarks above, so\nthey are holdouts by construction.\nLeave-one-benchmark-out re-selection. We drop one selection benchmark, re-select k by argmax\non the remaining two, and read the dropped benchmark at both the full-selection k and the leave-\none-out k. This isolates how much a benchmark’s own inclusion raises its reported accuracy. The\nMinistral 3B→8B rows use the data-driven argmax (k=20), not its manual override to k=all.\n20",
+          "current": true,
+          "provenance": null,
+          "score": 0.016129032258064516,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4044",
+          "kind": "document",
+          "record": "c2b6937d5b8aded89306710eb6164d9bd5bbcb0ea1c4a95435dd471d9a6d09e7",
+          "part": "9",
+          "first_char": 2000,
+          "char_count": 288,
+          "excerpt": "accuracy(agent, loader):\n    agent.eval()\n    correct, total = 0, 0\n    with torch.no_grad():\n        for x, y in loader:\n            x, y = x.to(device), y.to(device)\n            correct += (agent(x).argmax(1) == y).sum().item()\n            total += y.size(0)\n    return correct / total\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.016129032258064516,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "document_id": "b27e34ee32aea36e71f5749123026a8ccd4519310e121f21811b20ea4e2e2f42",
+          "passage": "7005",
+          "kind": "document",
+          "record": "eed2b15681604778c05bf6c96139e66b83512e75ed91b7494c6c75222f0c831f",
+          "part": "13",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "print('=' * 70)\nprint('ANALYSIS: FORGETTING + EFFICIENCY (Multi-Head Protocol)')\nprint('=' * 70)\n\nprint(f'\\n--- Final Accuracy after all {NUM_TASKS} tasks ---')\nprint(f'{\"Task\":>8} | {\"NURESA\":>8} | {\"Baseline\":>10} | {\"Gap\":>6}')\nprint('-' * 42)\nnuresa_finals = []\nbaseline_finals = []\nfor tn in TASK_NAMES:\n    n_f = nuresa_accs[tn][-1]\n    b_f = baseline_accs[tn][-1]\n    nuresa_finals.append(n_f)\n    baseline_finals.append(b_f)\n    print(f'{tn:>8} | {n_f:>7.1f}% | {b_f:>9.1f}% | {n_f-b_f:>+5.1f}%')\nprint(f'{\"Avg\":>8} | {np.mean(nuresa_finals):>7.1f}% | {np.mean(baseline_finals):>9.1f}% | {np.mean(nuresa_finals)-np.mean(baseline_finals):>+5.1f}%')\n\nprint(f'\\n--- Forgetting (max accuracy - final accuracy) ---')\nprint(f'{\"Task\":>8} | {\"NURESA\":>8} | {\"Baseline\":>10} | {\"Reduction\":>10}')\nprint('-' * 46)\nnuresa_forget = []\nbaseline_forget = []\nfor tn in TASK_NAMES:\n    n_f = nuresa_max[tn]   - nuresa_accs[tn][-1]\n    b_f = baseline_max[tn] - baseline_accs[tn][-1]\n    nuresa_forget.append(",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "eed2b15681604778c05bf6c96139e66b83512e75ed91b7494c6c75222f0c831f",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "NURESA_CIFAR10_Phase2_TaskHeads_v2_FROZEN.ipynb",
+          "score": 0.016129032258064516,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "12539",
+          "kind": "document",
+          "record": "dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "part": "8",
+          "first_char": 5000,
+          "char_count": 1000,
+          "excerpt": "’s \nfork of lm-eval-harness via GitHub at https://github.com/Stability-AI/\nlm-evaluation-harness/ (ref. 39).\nReferences\n1. Goddard, C. O. mergekit. GitHub https://github.com/arcee-ai/\nmergekit (2024).\n2. Labonne, M. Merge large language models with mergekit. \nHugging Face Blog https://huggingface.co/blog/mlabonne/\nmerge-models (2024).\n3. HuggingFace. Open llm leaderboard. Hugging Face Blog https://\nhuggingface.co/spaces/HuggingFaceH4/open_llm_leaderboard \n(2023).\n4. Wortsman, M. et al. Model soups: averaging weights of multiple \nfine-tuned models improves accuracy without increasing \ninference time. In International Conference on Machine Learning \nVol. 162 (eds Chaudhuri, K. et al.) 23965–23998 (PMLR, 2022); \nhttps://proceedings.mlr.press/v162/wortsman22a.html\n5. Ilharco, G. et al. Editing models with task arithmetic. In The \nEleventh International Conference on Learning Representations \n(OpenReview.net, 2023); https://openreview.net/\nforum?id=6t0Kwf8-jrj\n6. Yadav, P., Tam, D., Choshen",
+          "current": true,
+          "provenance": null,
+          "score": 0.015873015873015872,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4093",
+          "kind": "document",
+          "record": "1e5e4ffd2819373b18beac89e35e307423949cd71fa037650b3e085b1f251952",
+          "part": "9",
+          "first_char": 2000,
+          "char_count": 288,
+          "excerpt": "accuracy(agent, loader):\n    agent.eval()\n    correct, total = 0, 0\n    with torch.no_grad():\n        for x, y in loader:\n            x, y = x.to(device), y.to(device)\n            correct += (agent(x).argmax(1) == y).sum().item()\n            total += y.size(0)\n    return correct / total\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.015873015873015872,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4495",
+          "kind": "document",
+          "record": "77385041f1d9b2c79e3c409b340f9f4ed900bbd9d5db071118383063806f13d6",
+          "part": "25",
+          "first_char": 5000,
+          "char_count": 1000,
+          "excerpt": "'fullw_auc': float(fw_attack_auc),\n        'verdict': mi_verdict,\n    },\n    'information_content': {\n        'total_params': int(total_params),\n        'mc_params': int(mc_params),\n        'info_ratio': float(info_ratio),\n    },\n    'transfer': {\n        'ppl_trained': float(ppl_trained),\n        'ppl_transfer_30pct': float(ppl_transfer),\n        'ppl_vanilla': float(ppl_vanilla),\n        'recovery_pct': float(recovery_pct),\n    },\n    'gsm8k': {\n        'baseline_accuracy': float(gsm8k_baseline),\n        'trained_accuracy': float(gsm8k_trained),\n        'transfer_accuracy_30pct': float(gsm8k_transfer),\n    },\n    'math500': {\n        'baseline_accuracy': float(math500_baseline),\n        'trained_accuracy': float(math500_trained),\n        'transfer_accuracy_30pct': float(math500_transfer),\n    },\n    'commitment_sweep': [\n        {\n            'commitment_pct': r['commitment'] * 100,\n            'gsm8k_accuracy': float(r['gsm8k']),\n            'math500_accuracy': float(r['math500']),\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.015625,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "4143",
+          "kind": "document",
+          "record": "45678e435d8c216d8840d8791ca232deac52f5931bc81ed83d1040f9089ca432",
+          "part": "9",
+          "first_char": 2000,
+          "char_count": 288,
+          "excerpt": "accuracy(agent, loader):\n    agent.eval()\n    correct, total = 0, 0\n    with torch.no_grad():\n        for x, y in loader:\n            x, y = x.to(device), y.to(device)\n            correct += (agent(x).argmax(1) == y).sum().item()\n            total += y.size(0)\n    return correct / total\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.015625,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "document_id": "b3b82d9a97754497cafcfdf630a2d45feaa6de3be74fde26d1d6e3761cc48889",
+          "passage": "13200",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "part": "34",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "Dream-RSI: Recursive Self-Improvement through Evolving Worlds\n657 int j0 = unscreened_list[i];\n658 int j1 = unscreened_list[i+1];\n659 int j2 = unscreened_list[i+2];\n660 int j3 = unscreened_list[i+3];\n661\n662 const double* RESTRICT col0 = ASSUME_ALIGNED(X_padded + j0 * n_padded, 64)\n;\n663 const double* RESTRICT col1 = ASSUME_ALIGNED(X_padded + j1 * n_padded, 64)\n;\n664 const double* RESTRICT col2 = ASSUME_ALIGNED(X_padded + j2 * n_padded, 64)\n;\n665 const double* RESTRICT col3 = ASSUME_ALIGNED(X_padded + j3 * n_padded, 64)\n;\n666 const double* RESTRICT r_ptr = ASSUME_ALIGNED(r_padded, 64);\n667\n668 double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0, sum3 = 0.0;\n669 #pragma omp simd reduction(+:sum0, sum1, sum2, sum3) aligned(r_ptr, col0,\ncol1, col2, col3: 64)\n670 for (int k = 0; k < n_padded; ++k) {\n671 double rk = r_ptr[k];\n672 sum0 += rk * col0[k];\n673 sum1 += rk * col1[k];\n674 sum2 += rk * col2[k];\n675 sum3 += rk * col3[k];\n676 }\n677 grad_ptr[j0] = sum0 * inv_fn;\n678 grad_ptr[j1] = sum1 * inv_fn;",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "dream-rsi.pdf",
+          "score": 0.015625,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11203",
+          "kind": "document",
+          "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "part": "15",
+          "first_char": 0,
+          "char_count": 34,
+          "excerpt": "### Task A: GSM8K (Math Reasoning)",
+          "current": true,
+          "provenance": null,
+          "score": 0.015384615384615385,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11250",
+          "kind": "document",
+          "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "part": "49",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "  \"gsm8k\": acquired_gain_retention(result_composed_ab_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ab_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"NURESA Composed B+A\": {\n        \"gsm8k\": acquired_gain_retention(result_composed_ba_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_composed_ba_humaneval.get(\"pass_at_1\", 0) or 0, standalone_he, base_he),\n    },\n    \"LoRA Merged (50/50)\": {\n        \"gsm8k\": acquired_gain_retention(result_lora_merged_gsm8k[\"accuracy\"], result_lora_a_gsm8k[\"accuracy\"], base_gsm8k),\n        \"humaneval\": acquired_gain_retention(result_lora_merged_humaneval.get(\"pass_at_1\", 0) or 0, result_lora_b_humaneval.get(\"pass_at_1\", 0) or 0, base_he),\n    },\n    \"Control: A + scrambled B\": {\n        \"gsm8k\": acquired_gain_retention(result_ctrl_a_scrb_gsm8k[\"accuracy\"], standalone_gsm8k, base_gsm8k),\n        \"humaneval\": acquire",
+          "current": true,
+          "provenance": null,
+          "score": 0.015151515151515152,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "11290",
+          "kind": "document",
+          "record": "6f5c34ec270a200b12cbd0e096c8ad77a003be30547491ad9a158bb8af64859d",
+          "part": "15",
+          "first_char": 0,
+          "char_count": 34,
+          "excerpt": "### Task A: GSM8K (Math Reasoning)",
+          "current": true,
+          "provenance": null,
+          "score": 0.015151515151515152,
+          "matched": [
+            "semantic"
+          ]
+        },
+        {
+          "document_id": "4bdf0c12c7ba9603c2230ae619106f5f5109f9bea05fbb3115c241bded8f67a7",
+          "passage": "12345",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "part": "3",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "g from 91% \nat five words to 57% at 10 words, followed by further substantial \ndeclines to 22% at 20 words and 15% at 40 words (Fig. 1a). In \nmarked contrast, Claude 3.5 Sonnet maintained relatively stable \nperformance through 20 words (76% accuracy) before experien-\ncing a sharp decline to 24% accuracy at 40 words, a 52% drop in \nperformance (Fig. 1c). The significant degradation pattern of the \ntwo LLMs suggests fundamental limitations compared with hu-\nman attention.\nIn the mixed-trial condition (Fig. 2, Table S3), which had an \nequal 50/50 split of congruent and incongruent items presented \nrandomly, GPT-4o maintained the color-naming task set only at \nshort list lengths (100% at one word, 99% at five words, and 72% \nat 10 words). By the 20-word list length, accuracy drifted toward \nthe ∼50% level expected if the model defaulted to word reading \nrather than ink-color naming (52%), and it fell well below \nthat benchmark at the 40-word lists (41%; Fig. 2a). The separ-\nation of the tw",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "AI Models Suffer near total collapse.pdf",
+          "score": 0.015151515151515152,
+          "matched": [
+            "hindsight"
+          ]
+        }
+      ],
+      "channels": {
+        "fullText": 40,
+        "semantic": 40,
+        "hindsight": 11
+      },
+      "documents": [
+        {
+          "id": "doc:e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 1,
+              "passage": "12434"
+            },
+            {
+              "channel": "semantic",
+              "rank": 13,
+              "passage": "12468"
+            },
+            {
+              "channel": "hindsight",
+              "rank": 5,
+              "passage": "12434"
+            }
+          ]
+        },
+        {
+          "id": "doc:dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 3,
+              "passage": "12539"
+            },
+            {
+              "channel": "semantic",
+              "rank": 19,
+              "passage": "12529"
+            }
+          ]
+        },
+        {
+          "id": "doc:77385041f1d9b2c79e3c409b340f9f4ed900bbd9d5db071118383063806f13d6",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 4,
+              "passage": "4495"
+            },
+            {
+              "channel": "semantic",
+              "rank": 39,
+              "passage": "4464"
+            }
+          ]
+        },
+        {
+          "id": "doc:dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 5,
+              "passage": "11206"
+            },
+            {
+              "channel": "semantic",
+              "rank": 5,
+              "passage": "11203"
+            },
+            {
+              "channel": "hindsight",
+              "rank": 11,
+              "passage": "11206"
+            }
+          ]
+        },
+        {
+          "id": "doc:6f5c34ec270a200b12cbd0e096c8ad77a003be30547491ad9a158bb8af64859d",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 7,
+              "passage": "11293"
+            },
+            {
+              "channel": "semantic",
+              "rank": 6,
+              "passage": "11290"
+            }
+          ]
+        },
+        {
+          "id": "doc:47ce7845404b2e22f7560c026ba13ebf975f59910643e68b7e8877eee639d625",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 9,
+              "passage": "11380"
+            },
+            {
+              "channel": "semantic",
+              "rank": 7,
+              "passage": "11377"
+            }
+          ]
+        },
+        {
+          "id": "doc:ad7c80b8c53f0c4c0bd90df32e5b5fead41de59da2b28a78213060f9f778406a",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 11,
+              "passage": "11467"
+            },
+            {
+              "channel": "semantic",
+              "rank": 8,
+              "passage": "11464"
+            }
+          ]
+        },
+        {
+          "id": "doc:4d61fdbfa1fb200eb50914e03e1762b1927da8e35f2bb15bd9a4738b145ea1f4",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 13,
+              "passage": "11545"
+            },
+            {
+              "channel": "semantic",
+              "rank": 9,
+              "passage": "11542"
+            },
+            {
+              "channel": "hindsight",
+              "rank": 10,
+              "passage": "11545"
+            }
+          ]
+        },
+        {
+          "id": "doc:4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 15,
+              "passage": "12346"
+            },
+            {
+              "channel": "semantic",
+              "rank": 30,
+              "passage": "12346"
+            },
+            {
+              "channel": "hindsight",
+              "rank": 3,
+              "passage": "12346"
+            }
+          ]
+        },
+        {
+          "id": "doc:c2b6937d5b8aded89306710eb6164d9bd5bbcb0ea1c4a95435dd471d9a6d09e7",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 17,
+              "passage": "4062"
+            },
+            {
+              "channel": "semantic",
+              "rank": 2,
+              "passage": "4044"
+            }
+          ]
+        },
+        {
+          "id": "doc:1e5e4ffd2819373b18beac89e35e307423949cd71fa037650b3e085b1f251952",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 18,
+              "passage": "4111"
+            },
+            {
+              "channel": "semantic",
+              "rank": 3,
+              "passage": "4093"
+            }
+          ]
+        },
+        {
+          "id": "doc:45678e435d8c216d8840d8791ca232deac52f5931bc81ed83d1040f9089ca432",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 19,
+              "passage": "4161"
+            },
+            {
+              "channel": "semantic",
+              "rank": 4,
+              "passage": "4143"
+            }
+          ]
+        },
+        {
+          "id": "doc:d3e461dea9afd038e558cb2b9aef0ea93897d4a999d062eb61f7c4cc38bef903",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 21,
+              "passage": "10406"
+            }
+          ]
+        },
+        {
+          "id": "doc:77ccd107ba802879c91c3973b3649e2a687236d2748c8f2575d8691f734e6b9c",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 36,
+              "passage": "13606"
+            }
+          ]
+        },
+        {
+          "id": "doc:90c54b53e851a90504173fce32a23f79aae5deb65c5a6511489bc23ecc45a9b4",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 37,
+              "passage": "13666"
+            }
+          ]
+        },
+        {
+          "id": "doc:d173f8556e79ded0c19d759d3855f96ba329bbbfe887f65ee0d3f28370ea85ee",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 38,
+              "passage": "3279"
+            }
+          ]
+        },
+        {
+          "id": "doc:f0d55f120b8cdeb774d520c0af494680556a95b6db02ad833f4d009f3902128f",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 39,
+              "passage": "3718"
+            }
+          ]
+        },
+        {
+          "id": "doc:203826aeb8d5e3c0c15feded5ae183f3221485d870f58157fce4d770d7c78809",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 40,
+              "passage": "3771"
+            }
+          ]
+        },
+        {
+          "id": "chat:01a1508c-d3fc-7b62-8f8b-fc070a0ffe09",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 1,
+              "passage": "359"
+            }
+          ]
+        },
+        {
+          "id": "doc:458aeea0b0ab2dde4e751dfab8bf7204003b89ea358fceee5fc5183e7d8a6c50",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 10,
+              "passage": "1086"
+            }
+          ]
+        },
+        {
+          "id": "doc:74a9f5d86b646c62cfeaf6f090ea3a1ea00fc872e29b73cb3722b2b88130618f",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 11,
+              "passage": "1665"
+            }
+          ]
+        },
+        {
+          "id": "chat:01a22906-6ce2-7b13-9df9-bd0318119f11",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 12,
+              "passage": "391"
+            }
+          ]
+        },
+        {
+          "id": "doc:497c507dbfcce7095ad1700e961013d356ef8559ce8c0a6e561474ec1c1f7a6d",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 14,
+              "passage": "1913"
+            }
+          ]
+        },
+        {
+          "id": "doc:b96412fe7b178e71d1f5450c1a8cb5bdd2c81569eea5d6e817934767c7a5933d",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 15,
+              "passage": "2029"
+            }
+          ]
+        },
+        {
+          "id": "doc:74ec4375a4323b8e90ef1cf830c1c5c8efc323bf46bf06ea77bd63ab7a789599",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 16,
+              "passage": "2158"
+            }
+          ]
+        },
+        {
+          "id": "doc:7c4779b21842d3c41e9442f322c5f93d50b95c385ee01cd6fc94e9024f5ad6b9",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 17,
+              "passage": "2288"
+            }
+          ]
+        },
+        {
+          "id": "doc:9e507bbab273a22e82636921f32455675195ef959afe6eef16c135c9b5406175",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 18,
+              "passage": "2418"
+            }
+          ]
+        },
+        {
+          "id": "chat:01a13374-1545-77e1-8665-06f9479b4bfb",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 20,
+              "passage": "348"
+            }
+          ]
+        },
+        {
+          "id": "doc:d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 21,
+              "passage": "12089"
+            }
+          ]
+        },
+        {
+          "id": "doc:8fe0776de345984aaa9c1c8bd9e8837fe0ab2ad7efbcf63bb15181e381ae0cb6",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 24,
+              "passage": "5201"
+            }
+          ]
+        },
+        {
+          "id": "doc:899648ae3ece79657b8e1ba4d44034028a3860831d5bf8ad29e0011ef28c7a12",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 25,
+              "passage": "6913"
+            }
+          ]
+        },
+        {
+          "id": "doc:ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 26,
+              "passage": "13198"
+            },
+            {
+              "channel": "hindsight",
+              "rank": 4,
+              "passage": "13200"
+            }
+          ]
+        },
+        {
+          "id": "doc:998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 27,
+              "passage": "12638"
+            },
+            {
+              "channel": "hindsight",
+              "rank": 8,
+              "passage": "12675"
+            }
+          ]
+        },
+        {
+          "id": "doc:cc47276851275eac091ad250a3f735ade09177fff2540b199c99425cb1e93d3c",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 31,
+              "passage": "6732"
+            }
+          ]
+        },
+        {
+          "id": "doc:bce5d39e37f2d0e9b80a9c25b28160dda120b14a7f8cea8e042a25955c89e2d0",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 32,
+              "passage": "6764"
+            }
+          ]
+        },
+        {
+          "id": "chat:01a03690-57e3-7d71-8933-4ba3d38379bf",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 33,
+              "passage": "247"
+            }
+          ]
+        },
+        {
+          "id": "doc:5f693a5130f060f8dbecc56fe94daa7e4d4dbe52e2b2cabbada7bb7e6e4401d7",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 34,
+              "passage": "4872"
+            }
+          ]
+        },
+        {
+          "id": "doc:601d4d7fb87b971c926a9c2729bd801dfa9c022d8462add467bad57ca044d1d4",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 35,
+              "passage": "4935"
+            }
+          ]
+        },
+        {
+          "id": "doc:5b314fd026d7489cae92862f2a88c715291decd8929a210def64db00b5a57afd",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 36,
+              "passage": "4997"
+            }
+          ]
+        },
+        {
+          "id": "doc:c16d2be7a7190caa6a98cd62024874b6713611c4f858ccb655e95112761756a5",
+          "votes": [
+            {
+              "channel": "semantic",
+              "rank": 37,
+              "passage": "5060"
+            }
+          ]
+        },
+        {
+          "id": "doc:e341ee0ab07050a5f759a7f5a1d46a6148dce4a4418eaec75c796f14f4bb2a26",
+          "votes": [
+            {
+              "channel": "hindsight",
+              "rank": 1,
+              "passage": "6970"
+            }
+          ]
+        },
+        {
+          "id": "doc:eed2b15681604778c05bf6c96139e66b83512e75ed91b7494c6c75222f0c831f",
+          "votes": [
+            {
+              "channel": "hindsight",
+              "rank": 2,
+              "passage": "7005"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "tag": "hindsight",
+    "project": "NURESA",
+    "tool": "memory_search_passages",
+    "args": {
+      "query": "arithmetic accuracy",
+      "strategy": "hindsight"
+    },
+    "ms": 2256,
+    "response": {
+      "hits": [
+        {
+          "document_id": "282bedbdc6c9df61aaf7fc55a7134d9ef89da95f56c7e7317f6e53dc330f8b2a",
+          "passage": "6970",
+          "kind": "document",
+          "record": "e341ee0ab07050a5f759a7f5a1d46a6148dce4a4418eaec75c796f14f4bb2a26",
+          "part": "13",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "print('=' * 70)\nprint('ANALYSIS: FORGETTING + EFFICIENCY (Multi-Head Protocol)')\nprint('=' * 70)\n\nprint(f'\\n--- Final Accuracy after all {NUM_TASKS} tasks ---')\nprint(f'{\"Task\":>8} | {\"NURESA\":>8} | {\"Baseline\":>10} | {\"Gap\":>6}')\nprint('-' * 42)\nnuresa_finals = []\nbaseline_finals = []\nfor tn in TASK_NAMES:\n    n_f = nuresa_accs[tn][-1]\n    b_f = baseline_accs[tn][-1]\n    nuresa_finals.append(n_f)\n    baseline_finals.append(b_f)\n    print(f'{tn:>8} | {n_f:>7.1f}% | {b_f:>9.1f}% | {n_f-b_f:>+5.1f}%')\nprint(f'{\"Avg\":>8} | {np.mean(nuresa_finals):>7.1f}% | {np.mean(baseline_finals):>9.1f}% | {np.mean(nuresa_finals)-np.mean(baseline_finals):>+5.1f}%')\n\nprint(f'\\n--- Forgetting (max accuracy - final accuracy) ---')\nprint(f'{\"Task\":>8} | {\"NURESA\":>8} | {\"Baseline\":>10} | {\"Reduction\":>10}')\nprint('-' * 46)\nnuresa_forget = []\nbaseline_forget = []\nfor tn in TASK_NAMES:\n    n_f = nuresa_max[tn]   - nuresa_accs[tn][-1]\n    b_f = baseline_max[tn] - baseline_accs[tn][-1]\n    nuresa_forget.append(",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "e341ee0ab07050a5f759a7f5a1d46a6148dce4a4418eaec75c796f14f4bb2a26",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "NURESA_CIFAR10_Phase2_TaskHeads_v2.ipynb",
+          "score": 0.01639344262295082,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "document_id": "b27e34ee32aea36e71f5749123026a8ccd4519310e121f21811b20ea4e2e2f42",
+          "passage": "7005",
+          "kind": "document",
+          "record": "eed2b15681604778c05bf6c96139e66b83512e75ed91b7494c6c75222f0c831f",
+          "part": "13",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "print('=' * 70)\nprint('ANALYSIS: FORGETTING + EFFICIENCY (Multi-Head Protocol)')\nprint('=' * 70)\n\nprint(f'\\n--- Final Accuracy after all {NUM_TASKS} tasks ---')\nprint(f'{\"Task\":>8} | {\"NURESA\":>8} | {\"Baseline\":>10} | {\"Gap\":>6}')\nprint('-' * 42)\nnuresa_finals = []\nbaseline_finals = []\nfor tn in TASK_NAMES:\n    n_f = nuresa_accs[tn][-1]\n    b_f = baseline_accs[tn][-1]\n    nuresa_finals.append(n_f)\n    baseline_finals.append(b_f)\n    print(f'{tn:>8} | {n_f:>7.1f}% | {b_f:>9.1f}% | {n_f-b_f:>+5.1f}%')\nprint(f'{\"Avg\":>8} | {np.mean(nuresa_finals):>7.1f}% | {np.mean(baseline_finals):>9.1f}% | {np.mean(nuresa_finals)-np.mean(baseline_finals):>+5.1f}%')\n\nprint(f'\\n--- Forgetting (max accuracy - final accuracy) ---')\nprint(f'{\"Task\":>8} | {\"NURESA\":>8} | {\"Baseline\":>10} | {\"Reduction\":>10}')\nprint('-' * 46)\nnuresa_forget = []\nbaseline_forget = []\nfor tn in TASK_NAMES:\n    n_f = nuresa_max[tn]   - nuresa_accs[tn][-1]\n    b_f = baseline_max[tn] - baseline_accs[tn][-1]\n    nuresa_forget.append(",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "eed2b15681604778c05bf6c96139e66b83512e75ed91b7494c6c75222f0c831f",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "NURESA_CIFAR10_Phase2_TaskHeads_v2_FROZEN.ipynb",
+          "score": 0.016129032258064516,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "document_id": "5713fc2ba2bee3d14361e51dab3fd0004be2ce7afb414a83d1806bdef158458f",
+          "passage": "12346",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "part": "3",
+          "first_char": 5000,
+          "char_count": 1000,
+          "excerpt": "o trial types showed a predictable pattern of ac-\ncuracy distribution between congruent and incongruent trials. \nPerformance was nearly perfect or high accuracy for congruent \ntrials (e.g. 100% for a one-word list and 81% for a 40-word list), \nwhile errors and extremely low accuracy were exclusively ob-\nserved in incongruent conditions for longer lists (i.e. 10, 20, \nand 40). Specifically, GPT-4o’s performance on incongruent trials \nshowed a marked decline as list length increased, dropping \nto 46% accuracy with 10-word lists and to just 1% for both \n20- and 40-word lists. Remarkably, performance deteriorated \nto nearly 0% in the incongruent condition. Accuracy errors in \nthe incongruent, mixed, and neutral conditions were predomin-\nantly concentrated at later serial positions within longer lists. \nThis pattern diverges from human performance, in which accu-\nmulated interference over long task durations does not substan-\ntially reduce accuracy (39). This near-total performance collapse",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "AI Models Suffer near total collapse.pdf",
+          "score": 0.015873015873015872,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "document_id": "b3b82d9a97754497cafcfdf630a2d45feaa6de3be74fde26d1d6e3761cc48889",
+          "passage": "13200",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "part": "34",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "Dream-RSI: Recursive Self-Improvement through Evolving Worlds\n657 int j0 = unscreened_list[i];\n658 int j1 = unscreened_list[i+1];\n659 int j2 = unscreened_list[i+2];\n660 int j3 = unscreened_list[i+3];\n661\n662 const double* RESTRICT col0 = ASSUME_ALIGNED(X_padded + j0 * n_padded, 64)\n;\n663 const double* RESTRICT col1 = ASSUME_ALIGNED(X_padded + j1 * n_padded, 64)\n;\n664 const double* RESTRICT col2 = ASSUME_ALIGNED(X_padded + j2 * n_padded, 64)\n;\n665 const double* RESTRICT col3 = ASSUME_ALIGNED(X_padded + j3 * n_padded, 64)\n;\n666 const double* RESTRICT r_ptr = ASSUME_ALIGNED(r_padded, 64);\n667\n668 double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0, sum3 = 0.0;\n669 #pragma omp simd reduction(+:sum0, sum1, sum2, sum3) aligned(r_ptr, col0,\ncol1, col2, col3: 64)\n670 for (int k = 0; k < n_padded; ++k) {\n671 double rk = r_ptr[k];\n672 sum0 += rk * col0[k];\n673 sum1 += rk * col1[k];\n674 sum2 += rk * col2[k];\n675 sum3 += rk * col3[k];\n676 }\n677 grad_ptr[j0] = sum0 * inv_fn;\n678 grad_ptr[j1] = sum1 * inv_fn;",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "dream-rsi.pdf",
+          "score": 0.015625,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "document_id": "681595ca7c19a5b9ffeee67d2aca637c2ebfd2b24571f9f7331180c455362a4a",
+          "passage": "12434",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "part": "6",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "18], HellaSwag [Zellers et al., 2019], WinoGrande [Sakaguchi et al.,\n2020], MMLU 5-shot [Hendrycks et al., 2021], GSM8K 8-shot with chain-of-thought prompting\n[Cobbe et al., 2021, Wei et al., 2022], and prefix-conditioned WikiText-2 perplexity. CoQA [Reddy\net al., 2019] measures multi-turn handoff (§4.6). All five accuracy benchmarks are evaluated on all\nsix pairs at each pair’s selected k. Perplexity coverage and its protocol are in Appendix D. Retention\nis (transfer accuracy)/(target standalone accuracy)× 100%. Benchmarks differ in their chance floor,\nso we also report floor-normalized retention, (acc − chance)/(target − chance), which places chance\nat 0% and the target’s own accuracy at 100% on every benchmark.\nMapper configuration. All pairs use ridge (λ = 0.01) and content-space mapping. The number\nof source layers k is swept over {1, 2, 4, 6, 8, 10, 12, 16, 20, 24, all}. We select a single k per pair as\nthe value that maximizes the arithmetic mean of the log-likelihood benchmark ",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "Cross-Model KV Cache Transfer.pdf",
+          "score": 0.015384615384615385,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "document_id": "4bdf0c12c7ba9603c2230ae619106f5f5109f9bea05fbb3115c241bded8f67a7",
+          "passage": "12345",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "part": "3",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "g from 91% \nat five words to 57% at 10 words, followed by further substantial \ndeclines to 22% at 20 words and 15% at 40 words (Fig. 1a). In \nmarked contrast, Claude 3.5 Sonnet maintained relatively stable \nperformance through 20 words (76% accuracy) before experien-\ncing a sharp decline to 24% accuracy at 40 words, a 52% drop in \nperformance (Fig. 1c). The significant degradation pattern of the \ntwo LLMs suggests fundamental limitations compared with hu-\nman attention.\nIn the mixed-trial condition (Fig. 2, Table S3), which had an \nequal 50/50 split of congruent and incongruent items presented \nrandomly, GPT-4o maintained the color-naming task set only at \nshort list lengths (100% at one word, 99% at five words, and 72% \nat 10 words). By the 20-word list length, accuracy drifted toward \nthe ∼50% level expected if the model defaulted to word reading \nrather than ink-color naming (52%), and it fell well below \nthat benchmark at the 40-word lists (41%; Fig. 2a). The separ-\nation of the tw",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "AI Models Suffer near total collapse.pdf",
+          "score": 0.015151515151515152,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "document_id": "58ef0fa63e0b5498742e980c0dbc7d55cb1055dcc6aa113bdecf6ca66e32d187",
+          "passage": "12344",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "part": "3",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "-, and 20-min time blocks (39), and sustain 97% ac-\ncuracy even in a demanding 60-min color-naming task with a \n1,500-word list (40), LLMs showed accuracy that generally de-\nclined with increasing list length. One notable exception was \nClaude 3.5 Sonnet’s congruent condition between 10 and \n20 words, where accuracy improved from 90 to 99%. This anom-\naly can be attributed to several trials in the 10-word condition \nyielding zero correct answers, lowering the mean performance. \nThe most substantial performance degradation occurred be-\ntween 20 and 40 words across most conditions except in the con-\ngruent condition.\nBoth models maintained robust performance for the congru-\nent condition, with GPT-4o and Claude 3.5 Sonnet achieving \n99% accuracy at 20 words, declining modestly to 89 and 92%, \nrespectively, at 40 words.\nThe incongruent condition revealed unique model-specific dif-\nferences in degradation patterns. GPT-4o demonstrated early \nperformance deterioration, with accuracy droppin",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "AI Models Suffer near total collapse.pdf",
+          "score": 0.014925373134328358,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "document_id": "9b46b8de9e34f7a7be03d6312c40f8a667a4859cb2d4a96cdfb7256e8fa9d363",
+          "passage": "12675",
+          "kind": "document",
+          "record": "998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "part": "41",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "Sparser, Faster, Lighter Transformer Language Models\nTable 3 | Comparison of performance and efficiency statistics of sparse LLMs leveraging our kernels\nwith traditional gated models using both ReLU and SiLU activations (Hendrycks, 2016; Ramachandran\net al., 2017; Shazeer, 2020).\nModel scale Activation Sparse L1 coeff.\nMean task\naccuracy Cross-entropy # non-zeros\nForward execution\n(input tokens/ms)\nEnergy per token\n(mJ)\n1.5B params\n30B tokens\nReLU ✗ 0 46.4% 2.255 911 117.1 (0.0%) 5.77 (0.0%)\nSiLU ✗ 0 47.1% 2.240 5632 116.5 (-0.5%) 5.82 (+0.1%)\nReLU ✓ 2× 10−5 46.2% 2.297 29 138.0 (+17.9%) 5.07 (-12.1%)\nTable 4 | Comparison of performance and efficiency statistics of sparse LLMs leveraging our kernels\nwith traditional baselines, considering both gated models (Shazeer, 2020), and their original non-\ngated counterparts used in the original transformer (Vaswani et al., 2017).\nModel scale Gated Sparse L1 coefficient Mean task accuracy\nForward execution\n(input tokens/ms)\nEnergy per token\n(mJ)",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "Lighter transformer models.pdf",
+          "score": 0.014705882352941176,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "document_id": "b7479dac8033e21814806e3247bd5c3c54e8bfb55de80b827447de22b0ad28d4",
+          "passage": "12391",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "part": "10",
+          "first_char": 2000,
+          "char_count": 1000,
+          "excerpt": "ormance by preventing single errors from cascading into \nmultiple scoring penalties (see Fig. S2 for examples).\nWe focused on accuracy rather than timing when comparing \ncognitive performance between humans and LLMs. Accuracy dir-\nectly measures cognitive performance across both systems, pro-\nviding a meaningful basis for comparison. In contrast, timing \nmetrics differ fundamentally between the two systems, where hu-\nman reaction time reflects neural processing speed, while LLM tim-\ning represents infrastructure artifacts such as graphic processing \nunit performance, server load, and network latency rather than \ncognitive processes. These technical confounds make LLM timing \nunsuitable for cognitive interpretation compared with human re-\naction time. Accuracy offers an implementation-independent \nmeasure of cognitive capability that enables valid cross-system \ncomparison.\nThe trials were analyzed for the average number of correct re-\nsponses, accuracy (percent correct), error rate, SD,",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "AI Models Suffer near total collapse.pdf",
+          "score": 0.014492753623188406,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "document_id": "44257bbf0d6fdfe5c3e2a65df26b1b275c5f4d099348c9b966e8e212ff18f9f0",
+          "passage": "11545",
+          "kind": "document",
+          "record": "4d61fdbfa1fb200eb50914e03e1762b1927da8e35f2bb15bd9a4738b145ea1f4",
+          "part": "16",
+          "first_char": 2000,
+          "char_count": 679,
+          "excerpt": " do_sample=False,\n                temperature=1.0,\n            )\n\n        generated = tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[1]:], skip_special_tokens=True)\n        predicted = extract_gsm8k_answer(generated)\n        expected = extract_gsm8k_answer(example[\"answer\"])\n\n        if predicted is not None and expected is not None and predicted == expected:\n            correct += 1\n        total += 1\n\n    nuresa_set_vault_mode(model, None)\n    accuracy = correct / max(1, total)\n    print(f\"GSM8K accuracy: {correct}/{total} = {accuracy:.2%}\")\n    return {\"task\": \"gsm8k\", \"correct\": correct, \"total\": total, \"accuracy\": accuracy}\n\n\nprint(\"GSM8K utilities defined.\")",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "4d61fdbfa1fb200eb50914e03e1762b1927da8e35f2bb15bd9a4738b145ea1f4",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "BN_001_Composition_vs_LoRA.ipynb",
+          "score": 0.014285714285714285,
+          "matched": [
+            "hindsight"
+          ]
+        },
+        {
+          "document_id": "88bd73efafe341965ef193ab2a6ff438ccd3f046fd40cb019c1051fc140840cd",
+          "passage": "11206",
+          "kind": "document",
+          "record": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "part": "16",
+          "first_char": 2000,
+          "char_count": 679,
+          "excerpt": " do_sample=False,\n                temperature=1.0,\n            )\n\n        generated = tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[1]:], skip_special_tokens=True)\n        predicted = extract_gsm8k_answer(generated)\n        expected = extract_gsm8k_answer(example[\"answer\"])\n\n        if predicted is not None and expected is not None and predicted == expected:\n            correct += 1\n        total += 1\n\n    nuresa_set_vault_mode(model, None)\n    accuracy = correct / max(1, total)\n    print(f\"GSM8K accuracy: {correct}/{total} = {accuracy:.2%}\")\n    return {\"task\": \"gsm8k\", \"correct\": correct, \"total\": total, \"accuracy\": accuracy}\n\n\nprint(\"GSM8K utilities defined.\")",
+          "current": true,
+          "account": "codex-w11",
+          "project": "Unassigned",
+          "id": "dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "turn": null,
+          "role": null,
+          "position": null,
+          "title": "BN_001_Composition_vs_LoRA (1).ipynb",
+          "score": 0.014084507042253521,
+          "matched": [
+            "hindsight"
+          ]
+        }
+      ],
+      "channels": {
+        "semantic": "not configured",
+        "hindsight": 11
+      },
+      "documents": [
+        {
+          "id": "doc:e341ee0ab07050a5f759a7f5a1d46a6148dce4a4418eaec75c796f14f4bb2a26",
+          "votes": [
+            {
+              "channel": "hindsight",
+              "rank": 1,
+              "passage": "6970"
+            }
+          ]
+        },
+        {
+          "id": "doc:eed2b15681604778c05bf6c96139e66b83512e75ed91b7494c6c75222f0c831f",
+          "votes": [
+            {
+              "channel": "hindsight",
+              "rank": 2,
+              "passage": "7005"
+            }
+          ]
+        },
+        {
+          "id": "doc:4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "votes": [
+            {
+              "channel": "hindsight",
+              "rank": 3,
+              "passage": "12346"
+            }
+          ]
+        },
+        {
+          "id": "doc:ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "votes": [
+            {
+              "channel": "hindsight",
+              "rank": 4,
+              "passage": "13200"
+            }
+          ]
+        },
+        {
+          "id": "doc:e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "votes": [
+            {
+              "channel": "hindsight",
+              "rank": 5,
+              "passage": "12434"
+            }
+          ]
+        },
+        {
+          "id": "doc:998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "votes": [
+            {
+              "channel": "hindsight",
+              "rank": 8,
+              "passage": "12675"
+            }
+          ]
+        },
+        {
+          "id": "doc:4d61fdbfa1fb200eb50914e03e1762b1927da8e35f2bb15bd9a4738b145ea1f4",
+          "votes": [
+            {
+              "channel": "hindsight",
+              "rank": 10,
+              "passage": "11545"
+            }
+          ]
+        },
+        {
+          "id": "doc:dc68d20c27cc0a5c4a9c610a8dec832bb7f49f982ed9a6e2dfbf3ed98afe99e9",
+          "votes": [
+            {
+              "channel": "hindsight",
+              "rank": 11,
+              "passage": "11206"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "tag": "discover_sources",
+    "project": "NURESA",
+    "tool": "memory_query_read",
+    "args": {
+      "tool": "discover_sources",
+      "args": {
+        "query": "arithmetic accuracy"
+      }
+    },
+    "ms": 2388,
+    "response": {
+      "hits": [
+        {
+          "project": "Unassigned",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12414",
+          "text": ". First, for each target layer we select the top-k most predictive\nsource layers and concatenate their KV as input. Second, we strip RoPE from\nthe keys before mapping, so the fit is position-free and reusable across context\nlengths. Third, we fit ridge regression on a small calibration set of 500 FineWeb-\nEdu sequences of 1,024 tokens each. Surprisingly, across six pairs in three families,\nthis linear mapper retains 73–98% of the receiver’s standalone-prefill accuracy on\nfour pairs, while two degrade sharply. A nonlinear MLP recovers up to +37 pp\nHellaSwag retention on the failures. The mapper runs 2.7–25× faster than re-\nprefill and remains "
+        },
+        {
+          "project": "Unassigned",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12434",
+          "text": "18], HellaSwag [Zellers et al., 2019], WinoGrande [Sakaguchi et al.,\n2020], MMLU 5-shot [Hendrycks et al., 2021], GSM8K 8-shot with chain-of-thought prompting\n[Cobbe et al., 2021, Wei et al., 2022], and prefix-conditioned WikiText-2 perplexity. CoQA [Reddy\net al., 2019] measures multi-turn handoff (§4.6). All five accuracy benchmarks are evaluated on all\nsix pairs at each pair’s selected k. Perplexity coverage and its protocol are in Appendix D. Retention\nis (transfer accuracy)/(target standalone accuracy)× 100%. Benchmarks differ in their chance floor,\nso we also report floor-normalized retention, (acc − chance)/(target − chance), which plac"
+        },
+        {
+          "project": "Unassigned",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12482",
+          "text": "iz-\ning the arithmetic mean of the log-likelihood benchmark accuracies. The criterion nominally covers\nARC-Challenge, HellaSwag, WinoGrande and MMLU, but WinoGrande is absent at most k for these\nsix pairs, so in practice the argmax is over ARC-Challenge, HellaSwag and MMLU. Near-ties break\ntoward larger k for evaluation coverage: five pairs take the argmax outright, and Ministral 3B→8B\ntakes k=all over the argmax at k=20, which it trails by 0.38 pp (Appendix D). GSM8K, CoQA and\nprefill latency never enter selection: the argmax is computed over the three benchmarks above, so\nthey are holdouts by construction.\nLeave-one-benchmark-out re-selecti"
+        },
+        {
+          "project": "Unassigned",
+          "record": "dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "passage": "12539",
+          "text": "’s \nfork of lm-eval-harness via GitHub at https://github.com/Stability-AI/\nlm-evaluation-harness/ (ref. 39).\nReferences\n1. Goddard, C. O. mergekit. GitHub https://github.com/arcee-ai/\nmergekit (2024).\n2. Labonne, M. Merge large language models with mergekit. \nHugging Face Blog https://huggingface.co/blog/mlabonne/\nmerge-models (2024).\n3. HuggingFace. Open llm leaderboard. Hugging Face Blog https://\nhuggingface.co/spaces/HuggingFaceH4/open_llm_leaderboard \n(2023).\n4. Wortsman, M. et al. Model soups: averaging weights of multiple \nfine-tuned models improves accuracy without increasing \ninference time. In International Conference on Machine Lear"
+        },
+        {
+          "project": "Unassigned",
+          "record": "77385041f1d9b2c79e3c409b340f9f4ed900bbd9d5db071118383063806f13d6",
+          "passage": "4495",
+          "text": "'fullw_auc': float(fw_attack_auc),\n        'verdict': mi_verdict,\n    },\n    'information_content': {\n        'total_params': int(total_params),\n        'mc_params': int(mc_params),\n        'info_ratio': float(info_ratio),\n    },\n    'transfer': {\n        'ppl_trained': float(ppl_trained),\n        'ppl_transfer_30pct': float(ppl_transfer),\n        'ppl_vanilla': float(ppl_vanilla),\n        'recovery_pct': float(recovery_pct),\n    },\n    'gsm8k': {\n        'baseline_accuracy': float(gsm8k_baseline),\n        'trained_accuracy': float(gsm8k_trained),\n        'transfer_accuracy_30pct': float(gsm8k_transfer),\n    },\n    'math500': {\n        'basel"
+        }
+      ],
+      "coverage": [
+        {
+          "project": "NURESA",
+          "reported": [],
+          "searchable": 0
+        },
+        {
+          "project": "E:\\Programming\\agent_swarm",
+          "reported": [],
+          "searchable": 99
+        },
+        {
+          "project": "E:\\Programming\\Franki",
+          "reported": [],
+          "searchable": 8
+        },
+        {
+          "project": "E:\\Programming\\franki-iac",
+          "reported": [],
+          "searchable": 6
+        },
+        {
+          "project": "E:\\Programming\\franki-qa",
+          "reported": [],
+          "searchable": 8
+        },
+        {
+          "project": "E:\\Programming\\FrankiRepos",
+          "reported": [],
+          "searchable": 29
+        },
+        {
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "reported": [],
+          "searchable": 263
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "reported": [],
+          "searchable": 429
+        },
+        {
+          "project": "Unassigned",
+          "reported": [],
+          "searchable": 13128
+        }
+      ]
+    }
+  },
+  {
+    "tag": "inspect_coverage",
+    "project": "NURESA",
+    "tool": "memory_query_read",
+    "args": {
+      "tool": "inspect_coverage",
+      "args": {}
+    },
+    "ms": 354,
+    "response": []
+  },
+  {
+    "tag": "search_graph",
+    "project": "NURESA",
+    "tool": "memory_query_read",
+    "args": {
+      "tool": "search_graph",
+      "args": {
+        "from": "Quorum",
+        "to": "Researcher"
+      }
+    },
+    "ms": 3799,
+    "response": {
+      "from": "Quorum",
+      "to": "Researcher",
+      "paths": [],
+      "expanded": 1,
+      "joinBasis": "Exact case-insensitive entity labels or native IDs. Source predicates retain their original direction.",
+      "truncated": false
+    }
+  },
+  {
+    "tag": "topics-saved",
+    "project": "NURESA",
+    "tool": "memory_topics",
+    "args": {
+      "action": "saved"
+    },
+    "ms": 25,
+    "response": {
+      "saved": false,
+      "threshold": 0.62
+    }
+  },
+  {
+    "tag": "topics-list",
+    "project": "NURESA",
+    "tool": "memory_topics",
+    "args": {
+      "action": "list"
+    },
+    "ms": 156,
+    "response": {
+      "error": "{\"error\":\"server error\"}"
+    }
+  },
+  {
+    "tag": "public-arxiv",
+    "project": "NURESA",
+    "tool": "memory_query_read",
+    "args": {
+      "tool": "search_arxiv",
+      "args": {
+        "query": "model merging"
+      },
+      "public_query": "model merging"
+    },
+    "ms": 240,
+    "response": [
+      {
+        "origin": "external",
+        "source": "arxiv",
+        "id": "2508.01784v1",
+        "url": "https://arxiv.org/abs/2508.01784v1",
+        "title": "RouteMark: A Fingerprint for Intellectual Property Attribution in Routing-based Model Merging",
+        "abstract": "Model merging via Mixture-of-Experts (MoE) has emerged as a scalable solution for consolidating multiple task-specific models into a unified sparse architecture, where each expert is derived from a model fine-tuned on a distinct task. While effective for multi-task integration, this paradigm introduces a critical yet underexplored challenge: how to attribute and protect the intellectual property (IP) of individual experts after merging. We propose RouteMark, a framework for IP protection in merged MoE models through the design of expert routing fingerprints. Our key insight is that task-specific experts exhibit stable and distinctive routing behaviors under probing inputs. To capture these patterns, we construct expert-level fingerprints using two complementary statistics: the Routing Score Fingerprint (RSF), quantifying the intensity of expert activation, and the Routing Preference Fingerprint (RPF), characterizing the input distribution that preferentially activates each expert. These fingerprints are reproducible, task-discriminative, and lightweight to construct. For attribution and tampering detection, we introduce a similarity-based matching algorithm that compares expert fingerprints between a suspect and a reference (victim) model. Extensive experiments across diverse tasks and CLIP-based MoE architectures show that RouteMark consistently yields high similarity for reused experts and clear separation from unrelated ones. Moreover, it remains robust against both structural tampering (expert replacement, addition, deletion) and parametric tampering (fine-tuning, pruning, permutation), outperforming weight- and activation-based baseliness. Our work lays the foundation for RouteMark as a practical and broadly applicable framework for IP verification in MoE-based model merging.",
+        "authors": [
+          "Xin He",
+          "Junxi Shen",
+          "Zhenheng Tang",
+          "Xiaowen Chu",
+          "Bo Li",
+          "Ivor W. Tsang",
+          "Yew-Soon Ong"
+        ],
+        "published": "2025-08-03T14:51:58Z",
+        "updated": "2025-08-03T14:51:58Z",
+        "content": "metadata_and_abstract",
+        "handle": "8b6e4b1c-8624-4ac0-8466-35ef0d8cb3fc",
+        "expires": "2026-12-31T03:08:21.811Z"
+      },
+      {
+        "origin": "external",
+        "source": "arxiv",
+        "id": "2310.12808v2",
+        "url": "https://arxiv.org/abs/2310.12808v2",
+        "title": "Model Merging by Uncertainty-Based Gradient Matching",
+        "abstract": "Models trained on different datasets can be merged by a weighted-averaging of their parameters, but why does it work and when can it fail? Here, we connect the inaccuracy of weighted-averaging to mismatches in the gradients and propose a new uncertainty-based scheme to improve the performance by reducing the mismatch. The connection also reveals implicit assumptions in other schemes such as averaging, task arithmetic, and Fisher-weighted averaging. Our new method gives consistent improvements for large language models and vision transformers, both in terms of performance and robustness to hyperparameters. Code available here.",
+        "authors": [
+          "Nico Daheim",
+          "Thomas Möllenhoff",
+          "Edoardo Maria Ponti",
+          "Iryna Gurevych",
+          "Mohammad Emtiyaz Khan"
+        ],
+        "published": "2023-10-19T15:02:45Z",
+        "updated": "2024-08-23T16:25:44Z",
+        "content": "metadata_and_abstract",
+        "handle": "cb1c32b4-289d-4d69-819f-33c2c7187872",
+        "expires": "2026-12-31T03:08:21.813Z"
+      },
+      {
+        "origin": "external",
+        "source": "arxiv",
+        "id": "2212.09849v6",
+        "url": "https://arxiv.org/abs/2212.09849v6",
+        "title": "Dataless Knowledge Fusion by Merging Weights of Language Models",
+        "abstract": "Fine-tuning pre-trained language models has become the prevalent paradigm for building downstream NLP models. Oftentimes fine-tuned models are readily available but their training data is not, due to data privacy or intellectual property concerns. This creates a barrier to fusing knowledge across individual models to yield a better single model. In this paper, we study the problem of merging individual models built on different training data sets to obtain a single model that performs well both across all data set domains and can generalize on out-of-domain data. We propose a dataless knowledge fusion method that merges models in their parameter space, guided by weights that minimize prediction differences between the merged model and the individual models. Over a battery of evaluation settings, we show that the proposed method significantly outperforms baselines such as Fisher-weighted averaging or model ensembling. Further, we find that our method is a promising alternative to multi-task learning that can preserve or sometimes improve over the individual models without access to the training data. Finally, model merging is more efficient than training a multi-task model, thus making it applicable to a wider set of scenarios.",
+        "authors": [
+          "Xisen Jin",
+          "Xiang Ren",
+          "Daniel Preotiuc-Pietro",
+          "Pengxiang Cheng"
+        ],
+        "published": "2022-12-19T20:46:43Z",
+        "updated": "2025-05-21T23:53:00Z",
+        "content": "metadata_and_abstract",
+        "handle": "427e37fb-82fb-49ae-a6a1-1863f6d1ba36",
+        "expires": "2026-12-31T03:08:21.814Z"
+      },
+      {
+        "origin": "external",
+        "source": "arxiv",
+        "id": "2412.05830v1",
+        "url": "https://arxiv.org/abs/2412.05830v1",
+        "title": "Large Language Models Merging for Enhancing the Link Stealing Attack on Graph Neural Networks",
+        "abstract": "Graph Neural Networks (GNNs), specifically designed to process the graph data, have achieved remarkable success in various applications. Link stealing attacks on graph data pose a significant privacy threat, as attackers aim to extract sensitive relationships between nodes (entities), potentially leading to academic misconduct, fraudulent transactions, or other malicious activities. Previous studies have primarily focused on single datasets and did not explore cross-dataset attacks, let alone attacks that leverage the combined knowledge of multiple attackers. However, we find that an attacker can combine the data knowledge of multiple attackers to create a more effective attack model, which can be referred to cross-dataset attacks. Moreover, if knowledge can be extracted with the help of Large Language Models (LLMs), the attack capability will be more significant. In this paper, we propose a novel link stealing attack method that takes advantage of cross-dataset and Large Language Models (LLMs). The LLM is applied to process datasets with different data structures in cross-dataset attacks. Each attacker fine-tunes the LLM on their specific dataset to generate a tailored attack model. We then introduce a novel model merging method to integrate the parameters of these attacker-specific models effectively. The result is a merged attack model with superior generalization capabilities, enabling effective attacks not only on the attackers' datasets but also on previously unseen (out-of-domain) datasets. We conducted extensive experiments in four datasets to demonstrate the effectiveness of our method. Additional experiments with three different GNN and LLM architectures further illustrate the generality of our approach.",
+        "authors": [
+          "Faqian Guan",
+          "Tianqing Zhu",
+          "Wenhan Chang",
+          "Wei Ren",
+          "Wanlei Zhou"
+        ],
+        "published": "2024-12-08T06:37:05Z",
+        "updated": "2024-12-08T06:37:05Z",
+        "content": "metadata_and_abstract",
+        "handle": "6776d076-bc19-407a-8c83-9f7378192172",
+        "expires": "2026-12-31T03:08:21.815Z"
+      },
+      {
+        "origin": "external",
+        "source": "arxiv",
+        "id": "math/0401033v3",
+        "url": "https://arxiv.org/abs/math/0401033v3",
+        "title": "T-homotopy and refinement of observation (V) : Strom model structure for branching and merging homologies",
+        "abstract": "We check that there exists a model structure on the category of flows whose weak equivalences are the S-homotopy equivalences. As an application, we prove that the generalized T-homotopy equivalences preserve the branching and merging homology theories of a flow. The method of proof is completely different from the one of the third part of this series of papers.",
+        "authors": [
+          "Philippe Gaucher"
+        ],
+        "published": "2004-01-05T20:11:21Z",
+        "updated": "2020-06-17T06:16:18Z",
+        "content": "metadata_and_abstract",
+        "handle": "885f5e30-7931-40b1-a318-10edf5d82a9f",
+        "expires": "2026-12-31T03:08:21.816Z"
+      }
+    ]
+  },
+  {
+    "tag": "known-edge-positive-control",
+    "project": "NURESA",
+    "tool": "memory_query_read",
+    "args": {
+      "tool": "search_graph",
+      "args": {
+        "from": "an inte-",
+        "to": "tive control suggests that executive control"
+      }
+    },
+    "ms": 3782,
+    "response": {
+      "from": "an inte-",
+      "to": "tive control suggests that executive control",
+      "paths": [
+        [
+          {
+            "subject": "an inte-",
+            "predicate": "contains",
+            "object": "tive control suggests that executive control",
+            "evidence": [
+              {
+                "project": "Unassigned",
+                "dataset": "document",
+                "passage": "12371",
+                "quote": "tive control suggests that executive control is part of an inte-",
+                "version": null
+              }
+            ],
+            "traversal": "forward"
+          }
+        ]
+      ],
+      "expanded": 1,
+      "joinBasis": "Exact case-insensitive entity labels or native IDs. Source predicates retain their original direction.",
+      "truncated": false
+    }
+  },
+  {
+    "tag": "structured-search",
+    "project": "NURESA",
+    "tool": "memory_search",
+    "args": {
+      "query": "GSM8K"
+    },
+    "ms": 17,
+    "response": {
+      "hits": [],
+      "next": null,
+      "count": 0,
+      "coverage": []
+    }
+  }
+]

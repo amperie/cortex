@@ -1,0 +1,1507 @@
+[
+  {
+    "tag": "full_text",
+    "project": "NURESA",
+    "tool": "memory_search_passages",
+    "args": {
+      "query": "arithmetic accuracy",
+      "strategy": "full_text"
+    },
+    "ms": 10361,
+    "response": {
+      "hits": [
+        {
+          "project": "Unassigned",
+          "passage": "1921",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "part": "6",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "18], HellaSwag [Zellers et al., 2019], WinoGrande [Sakaguchi et al.,\n2020], MMLU 5-shot [Hendrycks et al., 2021], GSM8K 8-shot with chain-of-thought prompting\n[Cobbe et al., 2021, Wei et al., 2022], and prefix-conditioned WikiText-2 perplexity. CoQA [Reddy\net al., 2019] measures multi-turn handoff (§4.6). All five accuracy benchmarks are evaluated on all\nsix pairs at each pair’s selected k. Perplexity coverage and its protocol are in Appendix D. Retention\nis (transfer accuracy)/(target standalone accuracy)× 100%. Benchmarks differ in their chance floor,\nso we also report floor-normalized retention, (acc − chance)/(target − chance), which places chance\nat 0% and the target’s own accuracy at 100% on every benchmark.\nMapper configuration. All pairs use ridge (λ = 0.01) and content-space mapping. The number\nof source layers k is swept over {1, 2, 4, 6, 8, 10, 12, 16, 20, 24, all}. We select a single k per pair as\nthe value that maximizes the arithmetic mean of the log-likelihood benchmark ",
+          "current": true,
+          "provenance": null,
+          "score": 0.01639344262295082,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1969",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "part": "20",
+          "first_char": 1000,
+          "char_count": 994,
+          "excerpt": "iz-\ning the arithmetic mean of the log-likelihood benchmark accuracies. The criterion nominally covers\nARC-Challenge, HellaSwag, WinoGrande and MMLU, but WinoGrande is absent at most k for these\nsix pairs, so in practice the argmax is over ARC-Challenge, HellaSwag and MMLU. Near-ties break\ntoward larger k for evaluation coverage: five pairs take the argmax outright, and Ministral 3B→8B\ntakes k=all over the argmax at k=20, which it trails by 0.38 pp (Appendix D). GSM8K, CoQA and\nprefill latency never enter selection: the argmax is computed over the three benchmarks above, so\nthey are holdouts by construction.\nLeave-one-benchmark-out re-selection. We drop one selection benchmark, re-select k by argmax\non the remaining two, and read the dropped benchmark at both the full-selection k and the leave-\none-out k. This isolates how much a benchmark’s own inclusion raises its reported accuracy. The\nMinistral 3B→8B rows use the data-driven argmax (k=20), not its manual override to k=all.\n20",
+          "current": true,
+          "provenance": null,
+          "score": 0.016129032258064516,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "139",
+          "kind": "document",
+          "record": "NURESA/docs/nuresa_small_model_rivalry_experiment.md",
+          "part": "1",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "-tuned math\nGPT-2 NURESA fine-tuned code\nGPT-2 NURESA fine-tuned science\nGPT-2 + active math overlay\nGPT-2 + active code overlay\nGPT-2 + active science overlay\nGPT-2 + merged math+code+science overlay\nGPT-2 + vault-disabled overlays\n```\n\nIf GPT-2 plus active NURESA overlays does not beat GPT-2 base on the target\ndomain, stop. It cannot credibly rival larger models.\n\n### Larger-Model Baselines\n\nStart with nearby GPT-2 family baselines:\n\n```text\ndistilgpt2\ngpt2\ngpt2-medium\ngpt2-large\ngpt2-xl\n```\n\nThen add at least one modern small model:\n\n```text\nQwen2.5-0.5B\nQwen2.5-1.5B\nPhi-3-mini or similar\n```\n\nGPT-2 is old and weak. Beating `gpt2-medium` or `gpt2-large` on narrow tasks is\nplausible. Beating modern 1.5B instruct models is a much harder claim.\n\n### Efficiency Baselines\n\nDo not compare only accuracy. Track:\n\n```text\naccuracy / parameter count\naccuracy / VRAM\naccuracy / latency\naccuracy / storage size\naccuracy / training cost\naccuracy / memory bundle size\n```\n\nThe most realistic win con",
+          "current": true,
+          "provenance": null,
+          "score": 0.015873015873015872,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "177",
+          "kind": "document",
+          "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+          "part": "1",
+          "first_char": 11000,
+          "char_count": 1000,
+          "excerpt": "ke. Held-out SciQ accuracy answers whether the teacher, base student, and distilled overlay pick the correct science answer.\n\nFor this held-out SciQ comparison, answer choices should be shuffled deterministically before scoring. Otherwise, SciQ's raw fields can make the correct answer appear in a fixed position, which would contaminate the accuracy measurement.\n\nThe held-out comparison should include:\n\n```text\nQwen3-8B teacher SciQ accuracy\nQwen3-1.7B base SciQ accuracy\nQwen3-1.7B distilled-overlay SciQ accuracy\nDistilled-overlay delta vs base\nDistilled-overlay gap vs teacher\n```\n\nA stronger result would show:\n\n```text\nThe distilled overlay beats a directly trained 1.7B NURESA overlay\nor reaches similar quality with less training or less retention loss.\n```\n\nThe strongest result would show that lower commitment levels retain much of the science improvement while reducing side effects on broad benchmarks.\n\n## Important Controls\n\nTo interpret the experiment honestly, compare against:\n\n``",
+          "current": true,
+          "provenance": null,
+          "score": 0.015625,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "87",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_mem_transfer_large_report.md",
+          "part": "1",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": " disabled; overlay identity controls.\n- `overlay_*`: base GPT-2 with one or more exported bundles loaded and vault active.\n\nBenchmarks:\n\n- HumanEval pass@1: code-generation benchmark using Python programming problems; pass@1 measures whether the first generated solution passes the tests.\n- MBPP pass@1: code-generation benchmark using mostly short Python programming tasks; pass@1 measures first-solution test pass rate.\n- GSM8K exact match: grade-school math word problems; exact match measures whether the final answer matches the target.\n- MATH500 exact match: 500 competition-style math problems; exact match measures whether the final answer matches the target.\n- ARC Challenge normalized accuracy: harder subset of AI2 Reasoning Challenge science questions; normalized accuracy adjusts choice scoring.\n- ARC Easy normalized accuracy: easier ARC science-question subset; normalized accuracy adjusts choice scoring.\n\nAll runs used GPT-2, 1,024 context length, 100 max train steps for training ru",
+          "current": true,
+          "provenance": null,
+          "score": 0.015384615384615385,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "2004",
+          "kind": "document",
+          "record": "Lighter transformer models.pdf",
+          "part": "8",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "Sparser, Faster, Lighter Transformer Language Models\n10\n4\n6×\n10\n5\n3×\n10\n5\n2×\n10\n5\n1.5×\n10\n5\n10\n5\n6×\n10\n6\n 0\nL1 coefficient\n0.41\n0.42\n0.43\n0.44\n0.45\n0.46\n0.47Mean task accuracy\nMean task accuracy\n# non-zeros\n1\n10\n100\n1000\n# non-zeros (log)\nFigure 3 | Downstream accuracy and sparsity\nstatistics of LLMs across L1 regularization levels.\n10\n4\n6×\n10\n5\n3×\n10\n5\n2×\n10\n5\n1.5×\n10\n5\n10\n5\n6×\n10\n6\n 0\nL1 coefficient\n0\n5\n10\n15\n20\n25\n30Inference speedup vs. dense (%)\nInference speedup vs. dense (%)\nEnergy saving vs. dense (%)\n0\n5\n10\n15\n20\n25\n30\nEnergy saving vs. dense (%)\nFigure 4 | Forward pass speedups and energy\nsavings from our sparse LLM inference kernels\nacross L1 regularization levels.\nhyperparameters specific to each of the considered model sizes.\n4.2. More Efficient LLMs with Unstructured Sparsity\n10\n4\n6×\n10\n5\n3×\n10\n5\n2×\n10\n5\n1.5×\n10\n5\n10\n5\n6×\n10\n6\n 0\nL1 coefficient\n0\n5\n10\n15\n20\n25Training step speedup vs. dense (%)\nTraining speedup vs. dense (%)\nMemory reduction vs. dense (%)\n0\n5\n10\n15\n20\n25\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.015151515151515152,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "605",
+          "kind": "document",
+          "record": "NURESA/reports/qwen25_noise_max256_summary_2026-10-09.md",
+          "part": "1",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "# Qwen2.5 noise experiment: max256 summary\n\nSource: `runs (1).csv`, supplied October 9, 2026. Scope: runs ending in `max256`, compared with `configs/qwen3/qwen2_5_1p5b_weight_c_noise_256_tokens_23gb.yaml`.\n\n## Completed results\n\nExact-match accuracy; GSM8K: 1,319 questions, MATH-500: 500 questions.\n\n| Condition | GSM8K | MATH-500 |\n|---|---:|---:|\n| Clean base | 36.16% | 38.60% |\n| Clean SFT, vault disabled | 59.97% | 28.20% |\n| Clean overlay, 30% commitment | 57.16% | 38.60% |\n| Base, noise 0.5 | 1.52% | 2.20% |\n| SFT, noise 0.5 | 1.67% | 2.00% |\n\nThe clean overlay offers the strongest balance: versus the base, GSM8K improves by 21.10 percentage points while aggregate MATH-500 accuracy is unchanged. Versus SFT, it loses 2.81 points on GSM8K but recovers 10.40 points on MATH-500. Matching aggregate accuracy does not establish preservation of the same individual answers.\n\nNoise 0.5 collapses both unprotected models, with no meaningful observed SFT advantage. Noise robustness of the over",
+          "current": true,
+          "provenance": null,
+          "score": 0.014925373134328358,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "108",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_transfer_benchmarks.md",
+          "part": "1",
+          "first_char": 6000,
+          "char_count": 1000,
+          "excerpt": "ke requirement. A source gap does not itself mean SDK failure under this protocol.\n\nArtifacts under each trial output directory and corresponding MLflow `transfer/` paths:\n\n- `comparison.csv`: five rows, perplexity, accuracy percentages, evaluated counts, NLL/token counts, PPL improvement and accuracy percentage-point changes versus vanilla.\n- `benchmark_table/comprehensive_benchmark_results.html` and `.txt`: original five-row, three-metric table, populated with this run's results. The HTML reproduces the dark monospace appearance. Find these in MLflow under `artifacts/transfer/benchmark_table`; the footer identifies protocol and seed.\n- `conditions/<name>/manifest.json`: seed, protocol, model revision, vault flag, memory checksum and metrics.\n- `conditions/<name>/memory/`: SDK C/M export for that exact condition.\n- `conditions/<name>/benchmark_evidence.json`: notebook per-example records or raw harness results.\n- `conditions/source_trained/wrapped_model.pt`: trained source state, with",
+          "current": true,
+          "provenance": null,
+          "score": 0.014705882352941176,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "116",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_v2_commitment_sweep.md",
+          "part": "1",
+          "first_char": 2000,
+          "char_count": 1000,
+          "excerpt": " beta 1, and one consolidation step capture the selected final trained weights without export overwriting C. Source training, observer calibration and the source/vanilla benchmark scores are shared across all seven ratios within each protocol/seed pair. The first ratio builds the shared source; later ratios load its full trained checkpoint and observer statistics, ask SDK v2 to reselect the requested ratio, and rebuild selected C rows from the trained projection weights. They do not expand the first ratio’s partially populated C. The full sweep therefore trains 6 sources, and the smoke trains 2; all 42/14 ratio trials are still logged separately.\n\nThese v2 mechanics intentionally replace v1 threshold commitment, partial EMA C, and inactive attention behavior. The **benchmark protocols remain unchanged**: WikiText PPL, LAMBADA accuracy, HellaSwag accuracy for source A, correct C transfer, random C, shuffled C, and vanilla B. Both `notebook` and `corrected` here name evaluation/data-loss",
+          "current": true,
+          "provenance": null,
+          "score": 0.014492753623188406,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1922",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "part": "6",
+          "first_char": 2000,
+          "char_count": 1000,
+          "excerpt": "accuracies (ARC-\nC, HellaSwag, WinoGrande, MMLU), breaking near-ties toward larger k for evaluation coverage.\nGSM8K, CoQA multi-turn, and prefill latency are held out from this selection. Including a benchmark\nin the criterion raises its own reported accuracy by at most 2.49 pp (Appendix H). Per-pair selected k,\ntotal mapper parameters (1.01–3.36 B), storage (4–12 GB), and the family table are in Appendix D.\n4.2 Main results\nMain results focus on small-to-large (S→L) transfer across six matched-KV pairs from three families.\nLarge-to-small (L→S) evaluation is limited to HellaSwag and appears in the mechanism analysis\n(§4.5) and multi-turn evaluation (§4.6). All pairs are evaluated at their selected k with the full pipeline.\nOutcomes vary widely (42–98% Avg retention). Table 1 reports the headline per-pair numbers. Full\nper-family tables are in Appendix F.\nTwo observations structure the rest of the paper. (1) Tier 1. Four matched-KV pairs retain 73–98%\nof target accuracy averaged across ",
+          "current": true,
+          "provenance": null,
+          "score": 0.014285714285714285,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1932",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "part": "8",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "6 Multi-turn handoff\nThe mid-conversation switching scenario alternates between source and target across turns, so we\nmeasure drift on Qwen3 14B↔32B with CoQA [Reddy et al., 2019] on 100 conversations of ∼15\nturns each across five domains. We score each turn’s answer with F1 against the ground-truth and\ndefine drift at turn t as the F1 gap between the target’s standalone accuracy and the mapper’s accuracy\nat the same turn. Drift stays small in both directions (Figure 4). The small-to-large gap widens by\n1.7 pp from turn 1 to turn 10, with the mapper holding steady while the 32B ceiling rises. Large-to-\nsmall drift grows linearly at 0.33 pp/turn. Both slopes are too small for cascading failure within ten\nturns on this single-pair evaluation, though linear large-to-small drift would still accumulate over\nvery long sessions. Tuning k on the multi-turn task changes drift by at most 2.0 pp (dotted lines).\n4.7 Prefill latency\nThe cost we want to skip is the receiver’s prefill, so we compare ",
+          "current": true,
+          "provenance": null,
+          "score": 0.014084507042253521,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1970",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "part": "21",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "Table 17: Leave-one-benchmark-out re-selection. k is unchanged in 12 of 18 folds. The held-out\nbenchmark’s accuracy moves by at most 2.49 pp (mean 0.30 pp), and always downward when it\nmoves.\nFamily Pair Full-select k LOO k (drop HS / MMLU / ARC-C) Max ∆ (pp)\nQwen3 8B→32B 12 12 / 12 / 12 0.00\nQwen3 14B→32B 8 4 / 10 / 6 0.61\nLlama 3.1 8B→70B 20 20 / 24 / 20 1.45\nMinistral 3 3B→8B 20 20 / 16 / 20 0.25\nMinistral 3 3B→14B 20 20 / 20 / 20 0.00\nMinistral 3 8B→14B 12 20 / 12 / 12 2.49\nThe largest shift, 2.49 pp, occurs on Ministral 8B→14B, a Tier 2 pair. Across the four Tier 1 pairs it\nis at most 1.45 pp.\nHeld-out benchmarks. We evaluate each pair’s selected mapper on three benchmarks that played\nno part in selection (Table 18). Neither the fit nor k is changed, so this measures the reported\nconfiguration out of sample.\nTable 18: Retention on three benchmarks never used to select k, at each pair’s selected k. Retention\nis against the target’s standalone accuracy on the same benchmark.\nFamily ",
+          "current": true,
+          "provenance": null,
+          "score": 0.013888888888888888,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "2095",
+          "kind": "document",
+          "record": "Lighter transformer models.pdf",
+          "part": "41",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "Sparser, Faster, Lighter Transformer Language Models\nTable 3 | Comparison of performance and efficiency statistics of sparse LLMs leveraging our kernels\nwith traditional gated models using both ReLU and SiLU activations (Hendrycks, 2016; Ramachandran\net al., 2017; Shazeer, 2020).\nModel scale Activation Sparse L1 coeff.\nMean task\naccuracy Cross-entropy # non-zeros\nForward execution\n(input tokens/ms)\nEnergy per token\n(mJ)\n1.5B params\n30B tokens\nReLU ✗ 0 46.4% 2.255 911 117.1 (0.0%) 5.77 (0.0%)\nSiLU ✗ 0 47.1% 2.240 5632 116.5 (-0.5%) 5.82 (+0.1%)\nReLU ✓ 2× 10−5 46.2% 2.297 29 138.0 (+17.9%) 5.07 (-12.1%)\nTable 4 | Comparison of performance and efficiency statistics of sparse LLMs leveraging our kernels\nwith traditional baselines, considering both gated models (Shazeer, 2020), and their original non-\ngated counterparts used in the original transformer (Vaswani et al., 2017).\nModel scale Gated Sparse L1 coefficient Mean task accuracy\nForward execution\n(input tokens/ms)\nEnergy per token\n(mJ)",
+          "current": true,
+          "provenance": null,
+          "score": 0.0136986301369863,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "592",
+          "kind": "document",
+          "record": "NURESA/reports/nuresa_memory_locality_experiment_proposal_2026-07-02.md",
+          "part": "1",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "k suite, or another stable general benchmark already configured in the repo.\n\n## Stage 1: Identity Preservation\n\nRun a fixed prompt set through the following model states:\n\n| State | Description |\n| --- | --- |\n| A | Base model, no NURESA wrapper |\n| B | Wrapped model, memory inactive |\n| C | Wrapped model with C/M bundle loaded, memory inactive |\n| D | Wrapped model with C/M bundle loaded, memory active |\n\nUse the exact same tokenizer, model revision, dtype, prompt formatting, generation/evaluation settings, and device behavior for all states.\n\n### Measurements\n\nFor states A, B, and C:\n\n- Maximum absolute logit difference.\n- Mean absolute logit difference.\n- KL divergence over next-token distributions.\n- Top-1 token agreement.\n- Top-k token overlap.\n- Benchmark accuracy on smoke suites.\n\nFor state D:\n\n- Same logit comparisons versus A and C.\n- Benchmark accuracy on target and unrelated tasks.\n- Qualitative inspection of top-token shifts on a small fixed prompt set.\n\n### Pass Criteria\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.013513513513513514,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "610",
+          "kind": "document",
+          "record": "NURESA/reports/qwen25_overlay_results_review_2026-09-24.md",
+          "part": "1",
+          "first_char": 2000,
+          "char_count": 1000,
+          "excerpt": "hip between commitment and accuracy, and all runs use a single seed. Standard fine-tuning took **4,050 seconds** versus **4,393 seconds** with NURESA, an observed training overhead of **8.5%**.\n\nFor composed overlays, the displayed target percentage applies separately to each bundle. The final union is larger—for example, completed composed runs activate approximately **20.0–32.5%** of available M+C—so comparisons should use achieved union fraction or active C bytes.\n\n## What is still needed\n\n1. **Fix MATH scoring and rescore all saved conditions.** Retraining should not be necessary if the checkpoints and bundles remain available.\n2. **Repeat with seeds 42, 43, and 44** and report mean, spread, and paired confidence intervals.\n3. **Save per-example predictions** and test the base-versus-overlay flips rather than relying only on aggregate accuracy.\n4. **Add a production vault off/on/off check** using fixed prompts, logging logit differences, changed next-token predictions, C and mask c",
+          "current": true,
+          "provenance": null,
+          "score": 0.013333333333333334,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "80",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_mem_transfer_large_recommit_report.md",
+          "part": "1",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "etrics:\n\n- `10%` target: `4,608` committed neurons.\n- `20%` target: `9,216` committed neurons.\n- Every inspected recommit run hit its requested target exactly.\n- Available committed-neuron fractions before downselection were math `0.524`, code `0.594`, science `0.687`, math+code `0.676`, and math+code+science `0.823`.\n\nBenchmarks:\n\n- HumanEval pass@1: Python programming benchmark; first generated solution must pass tests.\n- MBPP pass@1: short Python programming tasks.\n- GSM8K exact match: grade-school math word problems.\n- MATH500 exact match: 500 competition-style math problems.\n- ARC Challenge normalized accuracy: harder ARC science questions.\n- ARC Easy normalized accuracy: easier ARC science questions.\n\nSample counts matched the large sweep: HumanEval 164, MBPP 500, GSM8K 1,319, MATH500 500, ARC Challenge 1,172, ARC Easy 2,376.\n\n## 2. High-Level Results\n\nRecommit improved the active overlays versus the original large overlay pass. The improvement is clearest at `10%`, where every c",
+          "current": true,
+          "provenance": null,
+          "score": 0.013157894736842105,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "96",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_mem_transfer_xl_report.md",
+          "part": "1",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "unes on `math`, `code`, or `science`, with exported M+C bundles.\n- `overlay_*_vault_disabled`: base GPT-2 with one or more exported bundles loaded, vault disabled; overlay identity controls.\n- `overlay_*`: base GPT-2 with one or more exported bundles loaded and vault active.\n\nBenchmarks:\n\n- HumanEval pass@1: Python programming benchmark; pass@1 measures whether the first generated solution passes tests.\n- MBPP pass@1: short Python programming tasks; pass@1 measures first-solution test pass rate.\n- GSM8K exact match: grade-school math word problems.\n- MATH500 exact match: 500 competition-style math problems.\n- ARC Challenge normalized accuracy: harder ARC science questions.\n- ARC Easy normalized accuracy: easier ARC science questions.\n\nSample counts: HumanEval 164, MBPP 500, GSM8K 1,319, MATH500 500, ARC Challenge 1,172, ARC Easy 2,376.\n\n## 2. High-Level Results\n\nThe identity controls were stable. `base_all`, `wrapped_vault_disabled`, and every overlay vault-disabled control matched exa",
+          "current": true,
+          "provenance": null,
+          "score": 0.012987012987012988,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "QC/qc",
+          "passage": "1004",
+          "kind": "document",
+          "record": "QC/qc/specs/research-validity-v2.md",
+          "part": "1",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "us baseline returns; p95 drawdown is the severe magnitude tail; includes initial loss; candidate seed is independent of other candidates | Tail quantile, initial capital, candidate seed |\n| Confirmation | Candidate must pass every required prior gate; no fallback dates; missing drawdown fails | Each missing gate, intersection identity, held-out bounds |\n| Paper replay | Requires confirmed candidate selection and held-out dates; empty or duplicate traces cannot pass | Empty/duplicate trace rejection and held-out bounds |\n\nThe second sweep covers scheduler boundary shifts, missing-score acceptance,\nexclusive integer search bounds, zero-valued rankings, and report/source consistency.\nTests are in `test_research_validity.py`, `test_research_engine_corrections.py`,\n`test_evaluation_report.py`, and the optional real-engine bridge suite.\n\n## Metrics and evidence\n\nMetric definition version 2 uses observed UTC-day closing equity, arithmetic daily\nexcess returns, sample standard deviation, 252 p",
+          "current": true,
+          "provenance": null,
+          "score": 0.01282051282051282,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "105",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_transfer_benchmarks.md",
+          "part": "1",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "not exercise every possible benchmark input.\n\n## Protocol definitions\n\n| Setting | notebook | corrected |\n|---|---|---|\n| Training loss | Includes EOS padding, as in the notebook | Padding labels masked with -100 |\n| WikiText evaluation | Next 200 eligible passages from train after 1,600 training passages | First 200 eligible passages from official validation |\n| WikiText metric | Token perplexity including padding | Token-weighted perplexity excluding padding |\n| LAMBADA | First target token only; context truncated to 118 tokens | lm-eval `lambada_openai` full-target greedy correctness |\n| HellaSwag | Notebook context and average ending-token log-probability; 128-token truncation | lm-eval `hellaswag` preprocessing and `acc_norm`; raw `acc` also recorded |\n| Accuracy context budget | Notebook's 128-token setting | 1,024 tokens |\n\nBoth full-run protocols default to 500 LAMBADA test and 400 HellaSwag validation examples to match the screenshot's sample budget. These are **subset evaluat",
+          "current": true,
+          "provenance": null,
+          "score": 0.012658227848101266,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "107",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_transfer_benchmarks.md",
+          "part": "1",
+          "first_char": 5000,
+          "char_count": 1000,
+          "excerpt": "pretrained B, source C/M loaded, FFN vault enabled.\n3. `random`: fresh B, seeded random C scaled by each source C tensor's overall standard deviation, source M retained.\n4. `shuffled`: fresh B, C and M rotated together across layers by half the depth.\n5. `vanilla`: fresh pretrained B with the SDK attached and vault disabled.\n\nOne random realization is reused across **all metrics**, unlike the old notebook which regenerated it for accuracy evaluation. The random seed is the trial seed plus 1000. Attention M/C is retained for parity, but its vault remains inactive, matching the notebook's effective FFN-only inference behavior. SDK attention tracking runs once per training forward; the obsolete extra framework hook has been removed.\n\nConsolidation preserves notebook behavior: C starts at zero and receives 20 EMA updates, so committed rows are approximately `(1 - 0.95^20) = 0.642` times final trained weights. Vault-on/off source perplexity is reported as a diagnostic; equality is not a smo",
+          "current": true,
+          "provenance": null,
+          "score": 0.0125,
+          "matched": [
+            "fullText"
+          ]
+        }
+      ],
+      "channels": {
+        "fullText": 40,
+        "semantic": "not configured"
+      },
+      "documents": [
+        {
+          "id": "doc:Cross-Model KV Cache Transfer.pdf",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 1,
+              "passage": "1921"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/nuresa_small_model_rivalry_experiment.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 3,
+              "passage": "139"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/qwen3_science_logit_distillation.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 4,
+              "passage": "177"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/gpt2_mem_transfer_large_report.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 5,
+              "passage": "87"
+            }
+          ]
+        },
+        {
+          "id": "doc:Lighter transformer models.pdf",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 6,
+              "passage": "2004"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/reports/qwen25_noise_max256_summary_2026-10-09.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 7,
+              "passage": "605"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/gpt2_transfer_benchmarks.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 8,
+              "passage": "108"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/gpt2_v2_commitment_sweep.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 9,
+              "passage": "116"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/reports/nuresa_memory_locality_experiment_proposal_2026-07-02.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 14,
+              "passage": "592"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/reports/qwen25_overlay_results_review_2026-09-24.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 15,
+              "passage": "610"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/gpt2_mem_transfer_large_recommit_report.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 16,
+              "passage": "80"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/gpt2_mem_transfer_xl_report.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 17,
+              "passage": "96"
+            }
+          ]
+        },
+        {
+          "id": "doc:QC/qc/specs/research-validity-v2.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 18,
+              "passage": "1004"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/learned_packet_transfer_local.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 22,
+              "passage": "129"
+            }
+          ]
+        },
+        {
+          "id": "doc:NeuralSignalResearcher/CLAUDE.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 23,
+              "passage": "1439"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/projection_packet_transfer.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 24,
+              "passage": "153"
+            }
+          ]
+        },
+        {
+          "id": "doc:2304.14402v3.pdf",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 26,
+              "passage": "1638"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/qwen25_domain_composition.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 27,
+              "passage": "164"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/rank_packet_transfer.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 29,
+              "passage": "183"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "tag": "vector",
+    "project": "NURESA",
+    "tool": "memory_search_passages",
+    "args": {
+      "query": "arithmetic accuracy",
+      "strategy": "vector"
+    },
+    "ms": 4702,
+    "response": {
+      "hits": [],
+      "channels": {
+        "semantic": "not configured"
+      },
+      "documents": []
+    }
+  },
+  {
+    "tag": "hybrid",
+    "project": "NURESA",
+    "tool": "memory_search_passages",
+    "args": {
+      "query": "arithmetic accuracy",
+      "strategy": "hybrid"
+    },
+    "ms": 11620,
+    "response": {
+      "hits": [
+        {
+          "project": "Unassigned",
+          "passage": "1921",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "part": "6",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "18], HellaSwag [Zellers et al., 2019], WinoGrande [Sakaguchi et al.,\n2020], MMLU 5-shot [Hendrycks et al., 2021], GSM8K 8-shot with chain-of-thought prompting\n[Cobbe et al., 2021, Wei et al., 2022], and prefix-conditioned WikiText-2 perplexity. CoQA [Reddy\net al., 2019] measures multi-turn handoff (§4.6). All five accuracy benchmarks are evaluated on all\nsix pairs at each pair’s selected k. Perplexity coverage and its protocol are in Appendix D. Retention\nis (transfer accuracy)/(target standalone accuracy)× 100%. Benchmarks differ in their chance floor,\nso we also report floor-normalized retention, (acc − chance)/(target − chance), which places chance\nat 0% and the target’s own accuracy at 100% on every benchmark.\nMapper configuration. All pairs use ridge (λ = 0.01) and content-space mapping. The number\nof source layers k is swept over {1, 2, 4, 6, 8, 10, 12, 16, 20, 24, all}. We select a single k per pair as\nthe value that maximizes the arithmetic mean of the log-likelihood benchmark ",
+          "current": true,
+          "provenance": null,
+          "score": 0.01639344262295082,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1969",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "part": "20",
+          "first_char": 1000,
+          "char_count": 994,
+          "excerpt": "iz-\ning the arithmetic mean of the log-likelihood benchmark accuracies. The criterion nominally covers\nARC-Challenge, HellaSwag, WinoGrande and MMLU, but WinoGrande is absent at most k for these\nsix pairs, so in practice the argmax is over ARC-Challenge, HellaSwag and MMLU. Near-ties break\ntoward larger k for evaluation coverage: five pairs take the argmax outright, and Ministral 3B→8B\ntakes k=all over the argmax at k=20, which it trails by 0.38 pp (Appendix D). GSM8K, CoQA and\nprefill latency never enter selection: the argmax is computed over the three benchmarks above, so\nthey are holdouts by construction.\nLeave-one-benchmark-out re-selection. We drop one selection benchmark, re-select k by argmax\non the remaining two, and read the dropped benchmark at both the full-selection k and the leave-\none-out k. This isolates how much a benchmark’s own inclusion raises its reported accuracy. The\nMinistral 3B→8B rows use the data-driven argmax (k=20), not its manual override to k=all.\n20",
+          "current": true,
+          "provenance": null,
+          "score": 0.016129032258064516,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "139",
+          "kind": "document",
+          "record": "NURESA/docs/nuresa_small_model_rivalry_experiment.md",
+          "part": "1",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "-tuned math\nGPT-2 NURESA fine-tuned code\nGPT-2 NURESA fine-tuned science\nGPT-2 + active math overlay\nGPT-2 + active code overlay\nGPT-2 + active science overlay\nGPT-2 + merged math+code+science overlay\nGPT-2 + vault-disabled overlays\n```\n\nIf GPT-2 plus active NURESA overlays does not beat GPT-2 base on the target\ndomain, stop. It cannot credibly rival larger models.\n\n### Larger-Model Baselines\n\nStart with nearby GPT-2 family baselines:\n\n```text\ndistilgpt2\ngpt2\ngpt2-medium\ngpt2-large\ngpt2-xl\n```\n\nThen add at least one modern small model:\n\n```text\nQwen2.5-0.5B\nQwen2.5-1.5B\nPhi-3-mini or similar\n```\n\nGPT-2 is old and weak. Beating `gpt2-medium` or `gpt2-large` on narrow tasks is\nplausible. Beating modern 1.5B instruct models is a much harder claim.\n\n### Efficiency Baselines\n\nDo not compare only accuracy. Track:\n\n```text\naccuracy / parameter count\naccuracy / VRAM\naccuracy / latency\naccuracy / storage size\naccuracy / training cost\naccuracy / memory bundle size\n```\n\nThe most realistic win con",
+          "current": true,
+          "provenance": null,
+          "score": 0.015873015873015872,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "177",
+          "kind": "document",
+          "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+          "part": "1",
+          "first_char": 11000,
+          "char_count": 1000,
+          "excerpt": "ke. Held-out SciQ accuracy answers whether the teacher, base student, and distilled overlay pick the correct science answer.\n\nFor this held-out SciQ comparison, answer choices should be shuffled deterministically before scoring. Otherwise, SciQ's raw fields can make the correct answer appear in a fixed position, which would contaminate the accuracy measurement.\n\nThe held-out comparison should include:\n\n```text\nQwen3-8B teacher SciQ accuracy\nQwen3-1.7B base SciQ accuracy\nQwen3-1.7B distilled-overlay SciQ accuracy\nDistilled-overlay delta vs base\nDistilled-overlay gap vs teacher\n```\n\nA stronger result would show:\n\n```text\nThe distilled overlay beats a directly trained 1.7B NURESA overlay\nor reaches similar quality with less training or less retention loss.\n```\n\nThe strongest result would show that lower commitment levels retain much of the science improvement while reducing side effects on broad benchmarks.\n\n## Important Controls\n\nTo interpret the experiment honestly, compare against:\n\n``",
+          "current": true,
+          "provenance": null,
+          "score": 0.015625,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "87",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_mem_transfer_large_report.md",
+          "part": "1",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": " disabled; overlay identity controls.\n- `overlay_*`: base GPT-2 with one or more exported bundles loaded and vault active.\n\nBenchmarks:\n\n- HumanEval pass@1: code-generation benchmark using Python programming problems; pass@1 measures whether the first generated solution passes the tests.\n- MBPP pass@1: code-generation benchmark using mostly short Python programming tasks; pass@1 measures first-solution test pass rate.\n- GSM8K exact match: grade-school math word problems; exact match measures whether the final answer matches the target.\n- MATH500 exact match: 500 competition-style math problems; exact match measures whether the final answer matches the target.\n- ARC Challenge normalized accuracy: harder subset of AI2 Reasoning Challenge science questions; normalized accuracy adjusts choice scoring.\n- ARC Easy normalized accuracy: easier ARC science-question subset; normalized accuracy adjusts choice scoring.\n\nAll runs used GPT-2, 1,024 context length, 100 max train steps for training ru",
+          "current": true,
+          "provenance": null,
+          "score": 0.015384615384615385,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "2004",
+          "kind": "document",
+          "record": "Lighter transformer models.pdf",
+          "part": "8",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "Sparser, Faster, Lighter Transformer Language Models\n10\n4\n6×\n10\n5\n3×\n10\n5\n2×\n10\n5\n1.5×\n10\n5\n10\n5\n6×\n10\n6\n 0\nL1 coefficient\n0.41\n0.42\n0.43\n0.44\n0.45\n0.46\n0.47Mean task accuracy\nMean task accuracy\n# non-zeros\n1\n10\n100\n1000\n# non-zeros (log)\nFigure 3 | Downstream accuracy and sparsity\nstatistics of LLMs across L1 regularization levels.\n10\n4\n6×\n10\n5\n3×\n10\n5\n2×\n10\n5\n1.5×\n10\n5\n10\n5\n6×\n10\n6\n 0\nL1 coefficient\n0\n5\n10\n15\n20\n25\n30Inference speedup vs. dense (%)\nInference speedup vs. dense (%)\nEnergy saving vs. dense (%)\n0\n5\n10\n15\n20\n25\n30\nEnergy saving vs. dense (%)\nFigure 4 | Forward pass speedups and energy\nsavings from our sparse LLM inference kernels\nacross L1 regularization levels.\nhyperparameters specific to each of the considered model sizes.\n4.2. More Efficient LLMs with Unstructured Sparsity\n10\n4\n6×\n10\n5\n3×\n10\n5\n2×\n10\n5\n1.5×\n10\n5\n10\n5\n6×\n10\n6\n 0\nL1 coefficient\n0\n5\n10\n15\n20\n25Training step speedup vs. dense (%)\nTraining speedup vs. dense (%)\nMemory reduction vs. dense (%)\n0\n5\n10\n15\n20\n25\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.015151515151515152,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "605",
+          "kind": "document",
+          "record": "NURESA/reports/qwen25_noise_max256_summary_2026-10-09.md",
+          "part": "1",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "# Qwen2.5 noise experiment: max256 summary\n\nSource: `runs (1).csv`, supplied October 9, 2026. Scope: runs ending in `max256`, compared with `configs/qwen3/qwen2_5_1p5b_weight_c_noise_256_tokens_23gb.yaml`.\n\n## Completed results\n\nExact-match accuracy; GSM8K: 1,319 questions, MATH-500: 500 questions.\n\n| Condition | GSM8K | MATH-500 |\n|---|---:|---:|\n| Clean base | 36.16% | 38.60% |\n| Clean SFT, vault disabled | 59.97% | 28.20% |\n| Clean overlay, 30% commitment | 57.16% | 38.60% |\n| Base, noise 0.5 | 1.52% | 2.20% |\n| SFT, noise 0.5 | 1.67% | 2.00% |\n\nThe clean overlay offers the strongest balance: versus the base, GSM8K improves by 21.10 percentage points while aggregate MATH-500 accuracy is unchanged. Versus SFT, it loses 2.81 points on GSM8K but recovers 10.40 points on MATH-500. Matching aggregate accuracy does not establish preservation of the same individual answers.\n\nNoise 0.5 collapses both unprotected models, with no meaningful observed SFT advantage. Noise robustness of the over",
+          "current": true,
+          "provenance": null,
+          "score": 0.014925373134328358,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "108",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_transfer_benchmarks.md",
+          "part": "1",
+          "first_char": 6000,
+          "char_count": 1000,
+          "excerpt": "ke requirement. A source gap does not itself mean SDK failure under this protocol.\n\nArtifacts under each trial output directory and corresponding MLflow `transfer/` paths:\n\n- `comparison.csv`: five rows, perplexity, accuracy percentages, evaluated counts, NLL/token counts, PPL improvement and accuracy percentage-point changes versus vanilla.\n- `benchmark_table/comprehensive_benchmark_results.html` and `.txt`: original five-row, three-metric table, populated with this run's results. The HTML reproduces the dark monospace appearance. Find these in MLflow under `artifacts/transfer/benchmark_table`; the footer identifies protocol and seed.\n- `conditions/<name>/manifest.json`: seed, protocol, model revision, vault flag, memory checksum and metrics.\n- `conditions/<name>/memory/`: SDK C/M export for that exact condition.\n- `conditions/<name>/benchmark_evidence.json`: notebook per-example records or raw harness results.\n- `conditions/source_trained/wrapped_model.pt`: trained source state, with",
+          "current": true,
+          "provenance": null,
+          "score": 0.014705882352941176,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "116",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_v2_commitment_sweep.md",
+          "part": "1",
+          "first_char": 2000,
+          "char_count": 1000,
+          "excerpt": " beta 1, and one consolidation step capture the selected final trained weights without export overwriting C. Source training, observer calibration and the source/vanilla benchmark scores are shared across all seven ratios within each protocol/seed pair. The first ratio builds the shared source; later ratios load its full trained checkpoint and observer statistics, ask SDK v2 to reselect the requested ratio, and rebuild selected C rows from the trained projection weights. They do not expand the first ratio’s partially populated C. The full sweep therefore trains 6 sources, and the smoke trains 2; all 42/14 ratio trials are still logged separately.\n\nThese v2 mechanics intentionally replace v1 threshold commitment, partial EMA C, and inactive attention behavior. The **benchmark protocols remain unchanged**: WikiText PPL, LAMBADA accuracy, HellaSwag accuracy for source A, correct C transfer, random C, shuffled C, and vanilla B. Both `notebook` and `corrected` here name evaluation/data-loss",
+          "current": true,
+          "provenance": null,
+          "score": 0.014492753623188406,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1922",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "part": "6",
+          "first_char": 2000,
+          "char_count": 1000,
+          "excerpt": "accuracies (ARC-\nC, HellaSwag, WinoGrande, MMLU), breaking near-ties toward larger k for evaluation coverage.\nGSM8K, CoQA multi-turn, and prefill latency are held out from this selection. Including a benchmark\nin the criterion raises its own reported accuracy by at most 2.49 pp (Appendix H). Per-pair selected k,\ntotal mapper parameters (1.01–3.36 B), storage (4–12 GB), and the family table are in Appendix D.\n4.2 Main results\nMain results focus on small-to-large (S→L) transfer across six matched-KV pairs from three families.\nLarge-to-small (L→S) evaluation is limited to HellaSwag and appears in the mechanism analysis\n(§4.5) and multi-turn evaluation (§4.6). All pairs are evaluated at their selected k with the full pipeline.\nOutcomes vary widely (42–98% Avg retention). Table 1 reports the headline per-pair numbers. Full\nper-family tables are in Appendix F.\nTwo observations structure the rest of the paper. (1) Tier 1. Four matched-KV pairs retain 73–98%\nof target accuracy averaged across ",
+          "current": true,
+          "provenance": null,
+          "score": 0.014285714285714285,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1932",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "part": "8",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "6 Multi-turn handoff\nThe mid-conversation switching scenario alternates between source and target across turns, so we\nmeasure drift on Qwen3 14B↔32B with CoQA [Reddy et al., 2019] on 100 conversations of ∼15\nturns each across five domains. We score each turn’s answer with F1 against the ground-truth and\ndefine drift at turn t as the F1 gap between the target’s standalone accuracy and the mapper’s accuracy\nat the same turn. Drift stays small in both directions (Figure 4). The small-to-large gap widens by\n1.7 pp from turn 1 to turn 10, with the mapper holding steady while the 32B ceiling rises. Large-to-\nsmall drift grows linearly at 0.33 pp/turn. Both slopes are too small for cascading failure within ten\nturns on this single-pair evaluation, though linear large-to-small drift would still accumulate over\nvery long sessions. Tuning k on the multi-turn task changes drift by at most 2.0 pp (dotted lines).\n4.7 Prefill latency\nThe cost we want to skip is the receiver’s prefill, so we compare ",
+          "current": true,
+          "provenance": null,
+          "score": 0.014084507042253521,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "1970",
+          "kind": "document",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "part": "21",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "Table 17: Leave-one-benchmark-out re-selection. k is unchanged in 12 of 18 folds. The held-out\nbenchmark’s accuracy moves by at most 2.49 pp (mean 0.30 pp), and always downward when it\nmoves.\nFamily Pair Full-select k LOO k (drop HS / MMLU / ARC-C) Max ∆ (pp)\nQwen3 8B→32B 12 12 / 12 / 12 0.00\nQwen3 14B→32B 8 4 / 10 / 6 0.61\nLlama 3.1 8B→70B 20 20 / 24 / 20 1.45\nMinistral 3 3B→8B 20 20 / 16 / 20 0.25\nMinistral 3 3B→14B 20 20 / 20 / 20 0.00\nMinistral 3 8B→14B 12 20 / 12 / 12 2.49\nThe largest shift, 2.49 pp, occurs on Ministral 8B→14B, a Tier 2 pair. Across the four Tier 1 pairs it\nis at most 1.45 pp.\nHeld-out benchmarks. We evaluate each pair’s selected mapper on three benchmarks that played\nno part in selection (Table 18). Neither the fit nor k is changed, so this measures the reported\nconfiguration out of sample.\nTable 18: Retention on three benchmarks never used to select k, at each pair’s selected k. Retention\nis against the target’s standalone accuracy on the same benchmark.\nFamily ",
+          "current": true,
+          "provenance": null,
+          "score": 0.013888888888888888,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "Unassigned",
+          "passage": "2095",
+          "kind": "document",
+          "record": "Lighter transformer models.pdf",
+          "part": "41",
+          "first_char": 0,
+          "char_count": 1000,
+          "excerpt": "Sparser, Faster, Lighter Transformer Language Models\nTable 3 | Comparison of performance and efficiency statistics of sparse LLMs leveraging our kernels\nwith traditional gated models using both ReLU and SiLU activations (Hendrycks, 2016; Ramachandran\net al., 2017; Shazeer, 2020).\nModel scale Activation Sparse L1 coeff.\nMean task\naccuracy Cross-entropy # non-zeros\nForward execution\n(input tokens/ms)\nEnergy per token\n(mJ)\n1.5B params\n30B tokens\nReLU ✗ 0 46.4% 2.255 911 117.1 (0.0%) 5.77 (0.0%)\nSiLU ✗ 0 47.1% 2.240 5632 116.5 (-0.5%) 5.82 (+0.1%)\nReLU ✓ 2× 10−5 46.2% 2.297 29 138.0 (+17.9%) 5.07 (-12.1%)\nTable 4 | Comparison of performance and efficiency statistics of sparse LLMs leveraging our kernels\nwith traditional baselines, considering both gated models (Shazeer, 2020), and their original non-\ngated counterparts used in the original transformer (Vaswani et al., 2017).\nModel scale Gated Sparse L1 coefficient Mean task accuracy\nForward execution\n(input tokens/ms)\nEnergy per token\n(mJ)",
+          "current": true,
+          "provenance": null,
+          "score": 0.0136986301369863,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "592",
+          "kind": "document",
+          "record": "NURESA/reports/nuresa_memory_locality_experiment_proposal_2026-07-02.md",
+          "part": "1",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "k suite, or another stable general benchmark already configured in the repo.\n\n## Stage 1: Identity Preservation\n\nRun a fixed prompt set through the following model states:\n\n| State | Description |\n| --- | --- |\n| A | Base model, no NURESA wrapper |\n| B | Wrapped model, memory inactive |\n| C | Wrapped model with C/M bundle loaded, memory inactive |\n| D | Wrapped model with C/M bundle loaded, memory active |\n\nUse the exact same tokenizer, model revision, dtype, prompt formatting, generation/evaluation settings, and device behavior for all states.\n\n### Measurements\n\nFor states A, B, and C:\n\n- Maximum absolute logit difference.\n- Mean absolute logit difference.\n- KL divergence over next-token distributions.\n- Top-1 token agreement.\n- Top-k token overlap.\n- Benchmark accuracy on smoke suites.\n\nFor state D:\n\n- Same logit comparisons versus A and C.\n- Benchmark accuracy on target and unrelated tasks.\n- Qualitative inspection of top-token shifts on a small fixed prompt set.\n\n### Pass Criteria\n",
+          "current": true,
+          "provenance": null,
+          "score": 0.013513513513513514,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "610",
+          "kind": "document",
+          "record": "NURESA/reports/qwen25_overlay_results_review_2026-09-24.md",
+          "part": "1",
+          "first_char": 2000,
+          "char_count": 1000,
+          "excerpt": "hip between commitment and accuracy, and all runs use a single seed. Standard fine-tuning took **4,050 seconds** versus **4,393 seconds** with NURESA, an observed training overhead of **8.5%**.\n\nFor composed overlays, the displayed target percentage applies separately to each bundle. The final union is larger—for example, completed composed runs activate approximately **20.0–32.5%** of available M+C—so comparisons should use achieved union fraction or active C bytes.\n\n## What is still needed\n\n1. **Fix MATH scoring and rescore all saved conditions.** Retraining should not be necessary if the checkpoints and bundles remain available.\n2. **Repeat with seeds 42, 43, and 44** and report mean, spread, and paired confidence intervals.\n3. **Save per-example predictions** and test the base-versus-overlay flips rather than relying only on aggregate accuracy.\n4. **Add a production vault off/on/off check** using fixed prompts, logging logit differences, changed next-token predictions, C and mask c",
+          "current": true,
+          "provenance": null,
+          "score": 0.013333333333333334,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "80",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_mem_transfer_large_recommit_report.md",
+          "part": "1",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "etrics:\n\n- `10%` target: `4,608` committed neurons.\n- `20%` target: `9,216` committed neurons.\n- Every inspected recommit run hit its requested target exactly.\n- Available committed-neuron fractions before downselection were math `0.524`, code `0.594`, science `0.687`, math+code `0.676`, and math+code+science `0.823`.\n\nBenchmarks:\n\n- HumanEval pass@1: Python programming benchmark; first generated solution must pass tests.\n- MBPP pass@1: short Python programming tasks.\n- GSM8K exact match: grade-school math word problems.\n- MATH500 exact match: 500 competition-style math problems.\n- ARC Challenge normalized accuracy: harder ARC science questions.\n- ARC Easy normalized accuracy: easier ARC science questions.\n\nSample counts matched the large sweep: HumanEval 164, MBPP 500, GSM8K 1,319, MATH500 500, ARC Challenge 1,172, ARC Easy 2,376.\n\n## 2. High-Level Results\n\nRecommit improved the active overlays versus the original large overlay pass. The improvement is clearest at `10%`, where every c",
+          "current": true,
+          "provenance": null,
+          "score": 0.013157894736842105,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "96",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_mem_transfer_xl_report.md",
+          "part": "1",
+          "first_char": 1000,
+          "char_count": 1000,
+          "excerpt": "unes on `math`, `code`, or `science`, with exported M+C bundles.\n- `overlay_*_vault_disabled`: base GPT-2 with one or more exported bundles loaded, vault disabled; overlay identity controls.\n- `overlay_*`: base GPT-2 with one or more exported bundles loaded and vault active.\n\nBenchmarks:\n\n- HumanEval pass@1: Python programming benchmark; pass@1 measures whether the first generated solution passes tests.\n- MBPP pass@1: short Python programming tasks; pass@1 measures first-solution test pass rate.\n- GSM8K exact match: grade-school math word problems.\n- MATH500 exact match: 500 competition-style math problems.\n- ARC Challenge normalized accuracy: harder ARC science questions.\n- ARC Easy normalized accuracy: easier ARC science questions.\n\nSample counts: HumanEval 164, MBPP 500, GSM8K 1,319, MATH500 500, ARC Challenge 1,172, ARC Easy 2,376.\n\n## 2. High-Level Results\n\nThe identity controls were stable. `base_all`, `wrapped_vault_disabled`, and every overlay vault-disabled control matched exa",
+          "current": true,
+          "provenance": null,
+          "score": 0.012987012987012988,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "QC/qc",
+          "passage": "1004",
+          "kind": "document",
+          "record": "QC/qc/specs/research-validity-v2.md",
+          "part": "1",
+          "first_char": 4000,
+          "char_count": 1000,
+          "excerpt": "us baseline returns; p95 drawdown is the severe magnitude tail; includes initial loss; candidate seed is independent of other candidates | Tail quantile, initial capital, candidate seed |\n| Confirmation | Candidate must pass every required prior gate; no fallback dates; missing drawdown fails | Each missing gate, intersection identity, held-out bounds |\n| Paper replay | Requires confirmed candidate selection and held-out dates; empty or duplicate traces cannot pass | Empty/duplicate trace rejection and held-out bounds |\n\nThe second sweep covers scheduler boundary shifts, missing-score acceptance,\nexclusive integer search bounds, zero-valued rankings, and report/source consistency.\nTests are in `test_research_validity.py`, `test_research_engine_corrections.py`,\n`test_evaluation_report.py`, and the optional real-engine bridge suite.\n\n## Metrics and evidence\n\nMetric definition version 2 uses observed UTC-day closing equity, arithmetic daily\nexcess returns, sample standard deviation, 252 p",
+          "current": true,
+          "provenance": null,
+          "score": 0.01282051282051282,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "105",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_transfer_benchmarks.md",
+          "part": "1",
+          "first_char": 3000,
+          "char_count": 1000,
+          "excerpt": "not exercise every possible benchmark input.\n\n## Protocol definitions\n\n| Setting | notebook | corrected |\n|---|---|---|\n| Training loss | Includes EOS padding, as in the notebook | Padding labels masked with -100 |\n| WikiText evaluation | Next 200 eligible passages from train after 1,600 training passages | First 200 eligible passages from official validation |\n| WikiText metric | Token perplexity including padding | Token-weighted perplexity excluding padding |\n| LAMBADA | First target token only; context truncated to 118 tokens | lm-eval `lambada_openai` full-target greedy correctness |\n| HellaSwag | Notebook context and average ending-token log-probability; 128-token truncation | lm-eval `hellaswag` preprocessing and `acc_norm`; raw `acc` also recorded |\n| Accuracy context budget | Notebook's 128-token setting | 1,024 tokens |\n\nBoth full-run protocols default to 500 LAMBADA test and 400 HellaSwag validation examples to match the screenshot's sample budget. These are **subset evaluat",
+          "current": true,
+          "provenance": null,
+          "score": 0.012658227848101266,
+          "matched": [
+            "fullText"
+          ]
+        },
+        {
+          "project": "NURESA",
+          "passage": "107",
+          "kind": "document",
+          "record": "NURESA/docs/gpt2_transfer_benchmarks.md",
+          "part": "1",
+          "first_char": 5000,
+          "char_count": 1000,
+          "excerpt": "pretrained B, source C/M loaded, FFN vault enabled.\n3. `random`: fresh B, seeded random C scaled by each source C tensor's overall standard deviation, source M retained.\n4. `shuffled`: fresh B, C and M rotated together across layers by half the depth.\n5. `vanilla`: fresh pretrained B with the SDK attached and vault disabled.\n\nOne random realization is reused across **all metrics**, unlike the old notebook which regenerated it for accuracy evaluation. The random seed is the trial seed plus 1000. Attention M/C is retained for parity, but its vault remains inactive, matching the notebook's effective FFN-only inference behavior. SDK attention tracking runs once per training forward; the obsolete extra framework hook has been removed.\n\nConsolidation preserves notebook behavior: C starts at zero and receives 20 EMA updates, so committed rows are approximately `(1 - 0.95^20) = 0.642` times final trained weights. Vault-on/off source perplexity is reported as a diagnostic; equality is not a smo",
+          "current": true,
+          "provenance": null,
+          "score": 0.0125,
+          "matched": [
+            "fullText"
+          ]
+        }
+      ],
+      "channels": {
+        "fullText": 40,
+        "semantic": "not configured",
+        "hindsight": "unavailable"
+      },
+      "documents": [
+        {
+          "id": "doc:Cross-Model KV Cache Transfer.pdf",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 1,
+              "passage": "1921"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/nuresa_small_model_rivalry_experiment.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 3,
+              "passage": "139"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/qwen3_science_logit_distillation.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 4,
+              "passage": "177"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/gpt2_mem_transfer_large_report.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 5,
+              "passage": "87"
+            }
+          ]
+        },
+        {
+          "id": "doc:Lighter transformer models.pdf",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 6,
+              "passage": "2004"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/reports/qwen25_noise_max256_summary_2026-10-09.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 7,
+              "passage": "605"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/gpt2_transfer_benchmarks.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 8,
+              "passage": "108"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/gpt2_v2_commitment_sweep.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 9,
+              "passage": "116"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/reports/nuresa_memory_locality_experiment_proposal_2026-07-02.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 14,
+              "passage": "592"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/reports/qwen25_overlay_results_review_2026-09-24.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 15,
+              "passage": "610"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/gpt2_mem_transfer_large_recommit_report.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 16,
+              "passage": "80"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/gpt2_mem_transfer_xl_report.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 17,
+              "passage": "96"
+            }
+          ]
+        },
+        {
+          "id": "doc:QC/qc/specs/research-validity-v2.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 18,
+              "passage": "1004"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/learned_packet_transfer_local.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 22,
+              "passage": "129"
+            }
+          ]
+        },
+        {
+          "id": "doc:NeuralSignalResearcher/CLAUDE.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 23,
+              "passage": "1439"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/projection_packet_transfer.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 24,
+              "passage": "153"
+            }
+          ]
+        },
+        {
+          "id": "doc:2304.14402v3.pdf",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 26,
+              "passage": "1638"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/qwen25_domain_composition.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 27,
+              "passage": "164"
+            }
+          ]
+        },
+        {
+          "id": "doc:NURESA/docs/rank_packet_transfer.md",
+          "votes": [
+            {
+              "channel": "fullText",
+              "rank": 29,
+              "passage": "183"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "tag": "hindsight",
+    "project": "NURESA",
+    "tool": "memory_search_passages",
+    "args": {
+      "query": "arithmetic accuracy",
+      "strategy": "hindsight"
+    },
+    "ms": 4525,
+    "response": {
+      "hits": [],
+      "channels": {
+        "semantic": "not configured",
+        "hindsight": "unavailable"
+      },
+      "documents": []
+    }
+  },
+  {
+    "tag": "discover_sources",
+    "project": "NURESA",
+    "tool": "memory_query_read",
+    "args": {
+      "tool": "discover_sources",
+      "args": {
+        "query": "arithmetic accuracy"
+      }
+    },
+    "ms": 4328,
+    "response": {
+      "hits": [
+        {
+          "project": "Unassigned",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "passage": "1901",
+          "text": ". First, for each target layer we select the top-k most predictive\nsource layers and concatenate their KV as input. Second, we strip RoPE from\nthe keys before mapping, so the fit is position-free and reusable across context\nlengths. Third, we fit ridge regression on a small calibration set of 500 FineWeb-\nEdu sequences of 1,024 tokens each. Surprisingly, across six pairs in three families,\nthis linear mapper retains 73–98% of the receiver’s standalone-prefill accuracy on\nfour pairs, while two degrade sharply. A nonlinear MLP recovers up to +37 pp\nHellaSwag retention on the failures. The mapper runs 2.7–25× faster than re-\nprefill and remains "
+        },
+        {
+          "project": "Unassigned",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "passage": "1921",
+          "text": "18], HellaSwag [Zellers et al., 2019], WinoGrande [Sakaguchi et al.,\n2020], MMLU 5-shot [Hendrycks et al., 2021], GSM8K 8-shot with chain-of-thought prompting\n[Cobbe et al., 2021, Wei et al., 2022], and prefix-conditioned WikiText-2 perplexity. CoQA [Reddy\net al., 2019] measures multi-turn handoff (§4.6). All five accuracy benchmarks are evaluated on all\nsix pairs at each pair’s selected k. Perplexity coverage and its protocol are in Appendix D. Retention\nis (transfer accuracy)/(target standalone accuracy)× 100%. Benchmarks differ in their chance floor,\nso we also report floor-normalized retention, (acc − chance)/(target − chance), which plac"
+        },
+        {
+          "project": "Unassigned",
+          "record": "Cross-Model KV Cache Transfer.pdf",
+          "passage": "1969",
+          "text": "iz-\ning the arithmetic mean of the log-likelihood benchmark accuracies. The criterion nominally covers\nARC-Challenge, HellaSwag, WinoGrande and MMLU, but WinoGrande is absent at most k for these\nsix pairs, so in practice the argmax is over ARC-Challenge, HellaSwag and MMLU. Near-ties break\ntoward larger k for evaluation coverage: five pairs take the argmax outright, and Ministral 3B→8B\ntakes k=all over the argmax at k=20, which it trails by 0.38 pp (Appendix D). GSM8K, CoQA and\nprefill latency never enter selection: the argmax is computed over the three benchmarks above, so\nthey are holdouts by construction.\nLeave-one-benchmark-out re-selecti"
+        },
+        {
+          "project": "NURESA",
+          "record": "NURESA/docs/nuresa_small_model_rivalry_experiment.md",
+          "passage": "139",
+          "text": "-tuned math\nGPT-2 NURESA fine-tuned code\nGPT-2 NURESA fine-tuned science\nGPT-2 + active math overlay\nGPT-2 + active code overlay\nGPT-2 + active science overlay\nGPT-2 + merged math+code+science overlay\nGPT-2 + vault-disabled overlays\n```\n\nIf GPT-2 plus active NURESA overlays does not beat GPT-2 base on the target\ndomain, stop. It cannot credibly rival larger models.\n\n### Larger-Model Baselines\n\nStart with nearby GPT-2 family baselines:\n\n```text\ndistilgpt2\ngpt2\ngpt2-medium\ngpt2-large\ngpt2-xl\n```\n\nThen add at least one modern small model:\n\n```text\nQwen2.5-0.5B\nQwen2.5-1.5B\nPhi-3-mini or similar\n```\n\nGPT-2 is old and weak. Beating `gpt2-medium` o"
+        },
+        {
+          "project": "NURESA",
+          "record": "NURESA/docs/qwen3_science_logit_distillation.md",
+          "passage": "177",
+          "text": "ke. Held-out SciQ accuracy answers whether the teacher, base student, and distilled overlay pick the correct science answer.\n\nFor this held-out SciQ comparison, answer choices should be shuffled deterministically before scoring. Otherwise, SciQ's raw fields can make the correct answer appear in a fixed position, which would contaminate the accuracy measurement.\n\nThe held-out comparison should include:\n\n```text\nQwen3-8B teacher SciQ accuracy\nQwen3-1.7B base SciQ accuracy\nQwen3-1.7B distilled-overlay SciQ accuracy\nDistilled-overlay delta vs base\nDistilled-overlay gap vs teacher\n```\n\nA stronger result would show:\n\n```text\nThe distilled overlay b"
+        }
+      ],
+      "coverage": [
+        {
+          "project": "NURESA",
+          "reported": [],
+          "searchable": 696
+        },
+        {
+          "project": "NeuralSignalResearcher",
+          "reported": [],
+          "searchable": 134
+        },
+        {
+          "project": "QC/qc",
+          "reported": [],
+          "searchable": 744
+        },
+        {
+          "project": "Unassigned",
+          "reported": [],
+          "searchable": 702
+        }
+      ]
+    }
+  },
+  {
+    "tag": "inspect_coverage",
+    "project": "NURESA",
+    "tool": "memory_query_read",
+    "args": {
+      "tool": "inspect_coverage",
+      "args": {}
+    },
+    "ms": 30,
+    "response": []
+  },
+  {
+    "tag": "search_graph",
+    "project": "NURESA",
+    "tool": "memory_query_read",
+    "args": {
+      "tool": "search_graph",
+      "args": {
+        "from": "Quorum",
+        "to": "Researcher"
+      }
+    },
+    "ms": 803,
+    "response": {
+      "from": "Quorum",
+      "to": "Researcher",
+      "paths": [],
+      "expanded": 1,
+      "joinBasis": "Exact case-insensitive entity labels or native IDs. Source predicates retain their original direction.",
+      "truncated": false
+    }
+  },
+  {
+    "tag": "topics-saved",
+    "project": "NURESA",
+    "tool": "memory_topics",
+    "args": {
+      "action": "saved"
+    },
+    "ms": 10,
+    "response": {
+      "saved": false,
+      "threshold": 0.62
+    }
+  },
+  {
+    "tag": "topics-list",
+    "project": "NURESA",
+    "tool": "memory_topics",
+    "args": {
+      "action": "list"
+    },
+    "ms": 11,
+    "response": {
+      "error": "{\"error\":\"The local embedding model is unavailable.\"}"
+    }
+  },
+  {
+    "tag": "public-arxiv",
+    "project": "NURESA",
+    "tool": "memory_query_read",
+    "args": {
+      "tool": "search_arxiv",
+      "args": {
+        "query": "model merging"
+      },
+      "public_query": "model merging"
+    },
+    "ms": 11832,
+    "response": [
+      {
+        "origin": "external",
+        "source": "arxiv",
+        "id": "2508.01784v1",
+        "url": "https://arxiv.org/abs/2508.01784v1",
+        "title": "RouteMark: A Fingerprint for Intellectual Property Attribution in Routing-based Model Merging",
+        "abstract": "Model merging via Mixture-of-Experts (MoE) has emerged as a scalable solution for consolidating multiple task-specific models into a unified sparse architecture, where each expert is derived from a model fine-tuned on a distinct task. While effective for multi-task integration, this paradigm introduces a critical yet underexplored challenge: how to attribute and protect the intellectual property (IP) of individual experts after merging. We propose RouteMark, a framework for IP protection in merged MoE models through the design of expert routing fingerprints. Our key insight is that task-specific experts exhibit stable and distinctive routing behaviors under probing inputs. To capture these patterns, we construct expert-level fingerprints using two complementary statistics: the Routing Score Fingerprint (RSF), quantifying the intensity of expert activation, and the Routing Preference Fingerprint (RPF), characterizing the input distribution that preferentially activates each expert. These fingerprints are reproducible, task-discriminative, and lightweight to construct. For attribution and tampering detection, we introduce a similarity-based matching algorithm that compares expert fingerprints between a suspect and a reference (victim) model. Extensive experiments across diverse tasks and CLIP-based MoE architectures show that RouteMark consistently yields high similarity for reused experts and clear separation from unrelated ones. Moreover, it remains robust against both structural tampering (expert replacement, addition, deletion) and parametric tampering (fine-tuning, pruning, permutation), outperforming weight- and activation-based baseliness. Our work lays the foundation for RouteMark as a practical and broadly applicable framework for IP verification in MoE-based model merging.",
+        "authors": [
+          "Xin He",
+          "Junxi Shen",
+          "Zhenheng Tang",
+          "Xiaowen Chu",
+          "Bo Li",
+          "Ivor W. Tsang",
+          "Yew-Soon Ong"
+        ],
+        "published": "2025-08-03T14:51:58Z",
+        "updated": "2025-08-03T14:51:58Z",
+        "content": "metadata_and_abstract",
+        "handle": "aa4eead1-1120-4ef6-93d9-5f32d9d3f395",
+        "expires": "2026-12-31T03:01:20.707Z"
+      },
+      {
+        "origin": "external",
+        "source": "arxiv",
+        "id": "2310.12808v2",
+        "url": "https://arxiv.org/abs/2310.12808v2",
+        "title": "Model Merging by Uncertainty-Based Gradient Matching",
+        "abstract": "Models trained on different datasets can be merged by a weighted-averaging of their parameters, but why does it work and when can it fail? Here, we connect the inaccuracy of weighted-averaging to mismatches in the gradients and propose a new uncertainty-based scheme to improve the performance by reducing the mismatch. The connection also reveals implicit assumptions in other schemes such as averaging, task arithmetic, and Fisher-weighted averaging. Our new method gives consistent improvements for large language models and vision transformers, both in terms of performance and robustness to hyperparameters. Code available here.",
+        "authors": [
+          "Nico Daheim",
+          "Thomas Möllenhoff",
+          "Edoardo Maria Ponti",
+          "Iryna Gurevych",
+          "Mohammad Emtiyaz Khan"
+        ],
+        "published": "2023-10-19T15:02:45Z",
+        "updated": "2024-08-23T16:25:44Z",
+        "content": "metadata_and_abstract",
+        "handle": "6f12a364-8656-45b2-b996-c413d218c8c6",
+        "expires": "2026-12-31T03:01:20.710Z"
+      },
+      {
+        "origin": "external",
+        "source": "arxiv",
+        "id": "2212.09849v6",
+        "url": "https://arxiv.org/abs/2212.09849v6",
+        "title": "Dataless Knowledge Fusion by Merging Weights of Language Models",
+        "abstract": "Fine-tuning pre-trained language models has become the prevalent paradigm for building downstream NLP models. Oftentimes fine-tuned models are readily available but their training data is not, due to data privacy or intellectual property concerns. This creates a barrier to fusing knowledge across individual models to yield a better single model. In this paper, we study the problem of merging individual models built on different training data sets to obtain a single model that performs well both across all data set domains and can generalize on out-of-domain data. We propose a dataless knowledge fusion method that merges models in their parameter space, guided by weights that minimize prediction differences between the merged model and the individual models. Over a battery of evaluation settings, we show that the proposed method significantly outperforms baselines such as Fisher-weighted averaging or model ensembling. Further, we find that our method is a promising alternative to multi-task learning that can preserve or sometimes improve over the individual models without access to the training data. Finally, model merging is more efficient than training a multi-task model, thus making it applicable to a wider set of scenarios.",
+        "authors": [
+          "Xisen Jin",
+          "Xiang Ren",
+          "Daniel Preotiuc-Pietro",
+          "Pengxiang Cheng"
+        ],
+        "published": "2022-12-19T20:46:43Z",
+        "updated": "2025-05-21T23:53:00Z",
+        "content": "metadata_and_abstract",
+        "handle": "05899921-41cf-400e-a23d-684479640b00",
+        "expires": "2026-12-31T03:01:20.711Z"
+      },
+      {
+        "origin": "external",
+        "source": "arxiv",
+        "id": "2412.05830v1",
+        "url": "https://arxiv.org/abs/2412.05830v1",
+        "title": "Large Language Models Merging for Enhancing the Link Stealing Attack on Graph Neural Networks",
+        "abstract": "Graph Neural Networks (GNNs), specifically designed to process the graph data, have achieved remarkable success in various applications. Link stealing attacks on graph data pose a significant privacy threat, as attackers aim to extract sensitive relationships between nodes (entities), potentially leading to academic misconduct, fraudulent transactions, or other malicious activities. Previous studies have primarily focused on single datasets and did not explore cross-dataset attacks, let alone attacks that leverage the combined knowledge of multiple attackers. However, we find that an attacker can combine the data knowledge of multiple attackers to create a more effective attack model, which can be referred to cross-dataset attacks. Moreover, if knowledge can be extracted with the help of Large Language Models (LLMs), the attack capability will be more significant. In this paper, we propose a novel link stealing attack method that takes advantage of cross-dataset and Large Language Models (LLMs). The LLM is applied to process datasets with different data structures in cross-dataset attacks. Each attacker fine-tunes the LLM on their specific dataset to generate a tailored attack model. We then introduce a novel model merging method to integrate the parameters of these attacker-specific models effectively. The result is a merged attack model with superior generalization capabilities, enabling effective attacks not only on the attackers' datasets but also on previously unseen (out-of-domain) datasets. We conducted extensive experiments in four datasets to demonstrate the effectiveness of our method. Additional experiments with three different GNN and LLM architectures further illustrate the generality of our approach.",
+        "authors": [
+          "Faqian Guan",
+          "Tianqing Zhu",
+          "Wenhan Chang",
+          "Wei Ren",
+          "Wanlei Zhou"
+        ],
+        "published": "2024-12-08T06:37:05Z",
+        "updated": "2024-12-08T06:37:05Z",
+        "content": "metadata_and_abstract",
+        "handle": "bcfc7e84-f50f-4894-8f7f-d4c51387b17b",
+        "expires": "2026-12-31T03:01:20.712Z"
+      },
+      {
+        "origin": "external",
+        "source": "arxiv",
+        "id": "math/0401033v3",
+        "url": "https://arxiv.org/abs/math/0401033v3",
+        "title": "T-homotopy and refinement of observation (V) : Strom model structure for branching and merging homologies",
+        "abstract": "We check that there exists a model structure on the category of flows whose weak equivalences are the S-homotopy equivalences. As an application, we prove that the generalized T-homotopy equivalences preserve the branching and merging homology theories of a flow. The method of proof is completely different from the one of the third part of this series of papers.",
+        "authors": [
+          "Philippe Gaucher"
+        ],
+        "published": "2004-01-05T20:11:21Z",
+        "updated": "2020-06-17T06:16:18Z",
+        "content": "metadata_and_abstract",
+        "handle": "1f857511-8359-4e5b-9279-536bf944ad96",
+        "expires": "2026-12-31T03:01:20.713Z"
+      }
+    ]
+  },
+  {
+    "tag": "structured-search",
+    "project": "NURESA",
+    "tool": "memory_search",
+    "args": {
+      "query": "GSM8K"
+    },
+    "ms": 8,
+    "response": {
+      "hits": [
+        {
+          "version": "1",
+          "source": "git-csv",
+          "native_id": "NURESA/reports/assets/qwen-skill-retention/figure-data.csv#GSM8K-10",
+          "title": "GSM8K 10 percent commitment",
+          "kind": "metric"
+        },
+        {
+          "version": "2",
+          "source": "git-csv",
+          "native_id": "NURESA/reports/assets/qwen-skill-retention/figure-data.csv#GSM8K-20",
+          "title": "GSM8K 20 percent commitment",
+          "kind": "metric"
+        },
+        {
+          "version": "3",
+          "source": "git-csv",
+          "native_id": "NURESA/reports/assets/qwen-skill-retention/figure-data.csv#GSM8K-30",
+          "title": "GSM8K 30 percent commitment",
+          "kind": "metric"
+        },
+        {
+          "version": "4",
+          "source": "git-csv",
+          "native_id": "NURESA/reports/assets/qwen-skill-retention/figure-data.csv#GSM8K-40",
+          "title": "GSM8K 40 percent commitment",
+          "kind": "metric"
+        },
+        {
+          "version": "5",
+          "source": "git-csv",
+          "native_id": "NURESA/reports/assets/qwen-skill-retention/figure-data.csv#GSM8K-50",
+          "title": "GSM8K 50 percent commitment",
+          "kind": "metric"
+        }
+      ],
+      "next": null,
+      "count": 5,
+      "coverage": []
+    }
+  },
+  {
+    "tag": "open-version",
+    "project": "NURESA",
+    "tool": "memory_get_evidence",
+    "args": {
+      "version": "1"
+    },
+    "ms": 10,
+    "response": {
+      "record": {
+        "version": "1",
+        "source": "git-csv",
+        "native_id": "NURESA/reports/assets/qwen-skill-retention/figure-data.csv#GSM8K-10",
+        "title": "GSM8K 10 percent commitment",
+        "kind": "metric",
+        "payload": {
+          "kind": "metric",
+          "unit": "percent",
+          "title": "GSM8K 10 percent commitment",
+          "params": {
+            "commitment_pct": 10
+          },
+          "metrics": {
+            "base_pct": 37.1,
+            "overlay_pct": 47.3,
+            "math_sft_pct": 63.3
+          },
+          "population": "GSM8K",
+          "source_file": "NURESA/reports/assets/qwen-skill-retention/figure-data.csv"
+        },
+        "observed": "2026-12-30T03:00:09.992Z",
+        "current": true
+      },
+      "neighbors": []
+    }
+  },
+  {
+    "tag": "metric-comparison",
+    "project": "NURESA",
+    "tool": "memory_query_read",
+    "args": {
+      "tool": "compare_records",
+      "args": {
+        "left": "1",
+        "right": "10",
+        "metric": "overlay_pct"
+      }
+    },
+    "ms": 130,
+    "response": {
+      "versions": [
+        "1",
+        "10"
+      ],
+      "metric": "overlay_pct",
+      "values": [
+        47.3,
+        38.2
+      ],
+      "context": [
+        {
+          "unit": "percent",
+          "population": "GSM8K"
+        },
+        {
+          "unit": "percent",
+          "population": "MATH-500"
+        }
+      ],
+      "conflicting": [
+        "population"
+      ],
+      "missing": [],
+      "comparable": false,
+      "difference": null
+    }
+  },
+  {
+    "tag": "freeze-selection",
+    "project": "NURESA",
+    "tool": "memory_select",
+    "args": {
+      "versions": [
+        "1",
+        "10"
+      ]
+    },
+    "ms": 11,
+    "response": {
+      "selection": "dbd003ea-83f4-4ddf-b79b-c424dd687a5b",
+      "count": 2
+    }
+  },
+  {
+    "tag": "browse-selection",
+    "project": "NURESA",
+    "tool": "memory_query_selection",
+    "args": {
+      "selection": "dbd003ea-83f4-4ddf-b79b-c424dd687a5b"
+    },
+    "ms": 14,
+    "response": {
+      "hits": [
+        {
+          "version": "1",
+          "source": "git-csv",
+          "native_id": "NURESA/reports/assets/qwen-skill-retention/figure-data.csv#GSM8K-10",
+          "title": "GSM8K 10 percent commitment",
+          "kind": "metric"
+        },
+        {
+          "version": "10",
+          "source": "git-csv",
+          "native_id": "NURESA/reports/assets/qwen-skill-retention/figure-data.csv#MATH-500-50",
+          "title": "MATH-500 50 percent commitment",
+          "kind": "metric"
+        }
+      ],
+      "next": null
+    }
+  }
+]

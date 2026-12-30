@@ -9,10 +9,10 @@ import {
 } from "node:fs/promises";
 import { dirname, resolve, join } from "node:path";
 import { createHash } from "node:crypto";
-import {syncMarkdown} from './markdown-source.mjs';
-import {inboxPath} from "./watched-folders.mjs";
-import { scan } from "./sources.mjs";
-import { original } from "./attachments.mjs";
+import {syncMarkdown} from './ingestion/markdown-source.mjs';
+import {inboxPath} from "./ingestion/watched-folders.mjs";
+import { scan } from "./ingestion/sources.mjs";
+import { original } from "./ingestion/attachments.mjs";
 import {log} from './logging.mjs';
 const workerId=process.env.CORTEX_WORKER_ID;
 const conf=workerId?config.workers?.[workerId]:process.argv[2]&&!process.argv[2].startsWith('--')?readConfig(process.argv[2]):undefined;
@@ -42,6 +42,7 @@ async function api(path, body) {
   const r = await fetch(new URL("/api/" + path, url), {
     method: body ? "POST" : "GET",
     headers: {
+      ...(conf.manual && process.env.CORTEX_RUN_KEY && {'x-cortex-run-key':process.env.CORTEX_RUN_KEY}),
       ...(conf.database && {"x-cortex-database":conf.database}),
       Authorization: "Bearer " + process.env.WORKER_TOKEN,
       "Content-Type": "application/json",
@@ -212,7 +213,7 @@ async function cycle() {
         revision = p.revision;
         chatRules = new Map(p.chats.map((c) => [c.id, c.choice]));
         projectRules = new Map(p.projects.map((p) => [p.project, p.choice]));
-        if(!scheduled.has(feed.account)){
+        if(!conf.manual && !scheduled.has(feed.account)){
           scheduled.add(feed.account);
           const markdown=(p.folders||[]).filter(f=>f.kind==='markdown');
           if(markdown.length)feeds.push({account:feed.account,markdown,kind:'markdown',revision});
@@ -245,6 +246,7 @@ async function cycle() {
           errors++;
           continue;
         }
+        if(conf.manual && conf.project && chat.project!==conf.project)continue;
         chats++;
         turns += chat.turns.length;
         if (probe) continue;
@@ -259,7 +261,7 @@ async function cycle() {
           policy.revision !== revision ||
           policy.effective !== "include" ||
           rules.includes("skip") ||
-          !rules.includes("include")
+          (!(conf.manual && conf.database) && !rules.includes("include"))
         ) {
           delete cache[key];
           continue;
@@ -296,7 +298,7 @@ async function cycle() {
     await save();
     // A worker acknowledges a workspace-wide revision only after every enrolled
     // account has applied it and the cached policies survive a restart.
-    if (revision && [...accounts].every(account=>applied.get(account)===revision)) {
+    if (!conf.manual && revision && [...accounts].every(account=>applied.get(account)===revision)) {
       try {await api("policy",{account:accounts.values().next().value,ack:revision});}
       catch(e) {
         log.warn('capture.policy_ack_failed');

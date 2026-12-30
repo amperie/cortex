@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {migrate} from '../src/migrate.mjs';
-import {maintenanceStep,materialize,policyRevision,validDecision,transaction} from '../src/maintenance.mjs';
-import {applyReviews,reviewRequest} from '../src/maintenance-review.mjs';
+import {maintenanceStep,materialize,policyRevision,validDecision,transaction} from '../src/maintenance/maintenance.mjs';
+import {applyReviews,reviewRequest} from '../src/maintenance/maintenance-review.mjs';
 
 test('maintenance decisions allow only supported actions and supplied target indices',()=>{
   for(const action of ['erase','__proto__','constructor'])assert.equal(validDecision({action,reason:'why'},2),false);

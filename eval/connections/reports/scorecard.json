@@ -1,0 +1,98 @@
+[
+  {
+    "corpus": "Largest saved ingest",
+    "provider": "ordinary",
+    "calls": 15,
+    "answered": 15,
+    "connections": 0,
+    "reopened": 0,
+    "distinctSources": 0,
+    "beyondTop3": 0,
+    "beyondReturned": 0,
+    "medianSeconds": 5.3
+  },
+  {
+    "corpus": "Largest saved ingest",
+    "provider": "local",
+    "calls": 15,
+    "answered": 14,
+    "connections": 28,
+    "reopened": 28,
+    "distinctSources": 19,
+    "beyondTop3": 16,
+    "beyondReturned": 11,
+    "medianSeconds": 55.1
+  },
+  {
+    "corpus": "Largest saved ingest",
+    "provider": "openai",
+    "calls": 15,
+    "answered": 12,
+    "connections": 15,
+    "reopened": 15,
+    "distinctSources": 13,
+    "beyondTop3": 8,
+    "beyondReturned": 5,
+    "medianSeconds": 40
+  },
+  {
+    "corpus": "Largest saved ingest",
+    "provider": "anthropic",
+    "calls": 15,
+    "answered": 14,
+    "connections": 23,
+    "reopened": 23,
+    "distinctSources": 16,
+    "beyondTop3": 13,
+    "beyondReturned": 7,
+    "medianSeconds": 48.5
+  },
+  {
+    "corpus": "Historical holdout",
+    "provider": "ordinary",
+    "calls": 15,
+    "answered": 15,
+    "connections": 0,
+    "reopened": 0,
+    "distinctSources": 0,
+    "beyondTop3": 0,
+    "beyondReturned": 0,
+    "medianSeconds": 0.3
+  },
+  {
+    "corpus": "Historical holdout",
+    "provider": "local",
+    "calls": 15,
+    "answered": 15,
+    "connections": 29,
+    "reopened": 29,
+    "distinctSources": 19,
+    "beyondTop3": 19,
+    "beyondReturned": 10,
+    "medianSeconds": 28.1
+  },
+  {
+    "corpus": "Historical holdout",
+    "provider": "openai",
+    "calls": 15,
+    "answered": 15,
+    "connections": 21,
+    "reopened": 21,
+    "distinctSources": 14,
+    "beyondTop3": 10,
+    "beyondReturned": 2,
+    "medianSeconds": 8.1
+  },
+  {
+    "corpus": "Historical holdout",
+    "provider": "anthropic",
+    "calls": 15,
+    "answered": 15,
+    "connections": 29,
+    "reopened": 29,
+    "distinctSources": 17,
+    "beyondTop3": 17,
+    "beyondReturned": 8,
+    "medianSeconds": 15.7
+  }
+]

@@ -1,0 +1,271 @@
+"""Host-side execution for explicit manual requests from the Cortex UI."""
+import hashlib
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
+
+import psycopg
+from psycopg import sql
+import yaml
+
+release = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(release / "deploy"))
+from runtime_config import read_config
+from personal_drive import personal_scopes, publish_originals
+
+
+def save(path, value):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(value), encoding="utf8")
+    tmp.chmod(0o644)
+    tmp.replace(path)
+
+
+def catalog(db, config, home, corpus):
+    sources = {}
+    def add(kind, key, label, account, data, filter="", unavailable="", opt_in=False):
+        ident = hashlib.sha256(json.dumps([kind,key], sort_keys=True).encode()).hexdigest()
+        sources[ident] = (dict(id=ident, kind=kind, label=label, account=account, filter=filter, unavailable=unavailable, optIn=opt_in), data)
+    app = yaml.safe_load((Path(os.environ["CORTEX_CONFIG"]).parent/"app.yaml").read_text())["services"]["worker"]
+    device = app["environment"]["CORTEX_WORKER_ID"]
+    mounts = {}
+    for volume in app["volumes"]:
+        if isinstance(volume,str):
+            host, target, *_ = volume.split(":")
+            mounts[target] = home/host
+    def hostpath(path):
+        for target in sorted(mounts,key=len,reverse=True):
+            if Path(path).is_relative_to(target):
+                return mounts[target]/Path(path).relative_to(target)
+        return None
+    configured=set()
+    for worker, conf in config.get("workers",{}).items():
+        for feed in conf.get("feeds",[]):
+            configured.add((worker,feed["account"],feed["kind"]))
+            root = hostpath(feed["root"]) if worker==device else None
+            add(feed["kind"],[worker,feed],worker+" · "+feed["root"],feed["account"],(worker,root,feed),
+                "Exact project", "" if root and root.is_dir() else "Runs on its enrolled worker")
+    for worker,ac,kind in db.execute("SELECT device,account,kind FROM feeds ORDER BY device,account,kind"):
+        if (worker,ac,kind) not in configured and worker!="ingest-worker":
+            add(kind,[worker,ac,kind],"Reported by "+worker,ac,None,unavailable="Runs on its enrolled worker")
+    grants=config.get("workerGrants",{})
+    account=os.environ["CORTEX_CORPUS_ACCOUNT"]
+    owner=next((k for k,v in grants.items() if account in v["accounts"]),None)
+    for root in sorted((corpus/"real").glob("*")):
+        if root.is_dir():
+            add("codex-local",str(root),"Frozen chats · "+root.name,account,(owner,root,dict(kind="codex-local",account=account)),
+                "Exact project","" if owner else "Workspace has no worker grant")
+    for name, source in config.get("syncSources",{}).items():
+        for dataset in ("mlflow-runs","mlflow-metrics","mongo-states"):
+            add(dataset,[name,dataset],name+" · "+source["project"],source["account"],source,
+                opt_in=source.get("enabled") is not True)
+    personal=config.get("personalDrive",{})
+    owner=personal.get("owner","")
+    root=corpus/"drive-sources"
+    if not (root/"manifest.json").is_file():root=home/"drive-sources"
+    if (root/"manifest.json").is_file():
+        manifest=json.loads((root/"manifest.json").read_bytes())
+        for m in manifest.get("sources",[manifest]):
+            if m["account"].casefold()==owner.casefold():continue
+            add("mounted-drive",m["account"],m["account"],account,(root,m),"Relative folder or file")
+    if owner:
+        library=personal["readingFolder"]
+        full,parts=personal_scopes(home,owner,library,personal["supplementalSnapshot"],corpus/"drive-sources")
+        for folder in [".",*sorted(k for k in parts if k!=".")]:
+            root,items=parts.get(folder,(home/"drive-sources",[]))
+            label=owner+" · "+("My Drive outside reading folders" if folder=="." else folder)
+            reason="" if folder!="." or full else "Full W11 mount snapshot has not been published"
+            add("mounted-drive",[owner,folder],label,account,(root,{"account":owner,"items":items}),"Relative folder or file",reason)
+    for ac,kind in db.execute("SELECT DISTINCT account,kind FROM documents WHERE import_enabled AND kind IN ('pdf','website') ORDER BY account,kind"):
+        add("saved-"+kind,[ac,kind],"Archived PDFs and papers" if kind=="pdf" else "Captured web pages",ac,kind,"Title contains")
+    for ac,folder,title,connected in db.execute("SELECT account,folder,title,credential IS NOT NULL FROM drive_connections"):
+        add("drive-api",[ac,folder],title,ac,folder,unavailable="" if connected else "Reconnect Google Drive")
+    for fid,dev,ac,kind,folder,enabled,origin in db.execute("SELECT id,device,account,kind,folder,enabled,origin FROM watched_folders"):
+        inbox=config.get("workers",{}).get(dev,{}).get("inboxRoot","/mnt/cortex-inbox")
+        root=hostpath(inbox) if dev==device else None
+        reason="Folder disabled" if not enabled else "" if root and (root/folder).is_dir() else "Runs on its enrolled worker"
+        add("folder-"+kind,[dev,str(fid)],folder,ac,(dev,root,folder,str(fid),origin),"" if kind=="markdown" else "Exact project",reason)
+    for meta,data in sources.values():
+        if data is None:continue
+        if meta["kind"]=="codex-local" and meta["label"].startswith("Frozen chats"):
+            folder=data[1]
+            meta["count"]=sum(1 for _ in folder.glob("rollout-*.jsonl"))
+            meta["testPreset"]=re.sub(r"[^a-z0-9]","",folder.name.lower()) in ("nuresa","agentswarm","neuralsignal","franki")
+        if meta["kind"]=="mlflow-runs":
+            meta["detail"]=f'Experiment {data["experiment_id"]} · {data["experiment_name"]}'
+        elif meta["kind"]=="mlflow-metrics":
+            meta["detail"]="Metrics: "+", ".join(data["metrics"])
+        elif meta["kind"]=="mongo-states":
+            meta["detail"]=data["mongo_db"]+"."+data["collection"]
+        if meta["kind"]=="mounted-drive":
+            meta["count"]=len(data[1]["items"])
+            folder=meta["label"].removeprefix(owner+" · ")
+            meta["readingFolder"]=bool(owner and data[1]["account"].casefold()==owner.casefold() and folder!="My Drive outside reading folders")
+            meta["testPreset"]=data[1]["account"].lower()=="research@nuresa.ai" or (meta["readingFolder"] and folder!=library+"/Books")
+    return sources
+
+
+def execute(job, sources, live, home, status):
+    destination=job["destination"]
+    name=job["name"]
+    if destination not in ("live","new") or (destination=="new" and not re.fullmatch(r"ingest_[a-z0-9_]{1,56}",name)) or (destination=="live" and name):
+        raise ValueError("Invalid destination")
+    selected=[]
+    seen=set()
+    for choice in job["sources"]:
+        ident=choice["id"]; scope=choice["filter"]
+        meta,data=sources[ident]
+        if (meta["optIn"] and choice.get("enableOnce") is not True) or ident in seen or meta["unavailable"] or not isinstance(scope,str) or len(scope)>512 or (scope and not meta["filter"]):
+            raise ValueError("Invalid or unavailable source")
+        seen.add(ident);selected.append((meta,data,scope))
+    if not selected:raise ValueError("Select a source")
+    # A metrics pass already enumerates runs. Submit all selected datasets
+    # of one enrollment to the connector in the same transaction.
+    grouped={}
+    work=[]
+    for meta,data,scope in selected:
+        if meta["kind"] in ("mlflow-runs","mlflow-metrics","mongo-states"):
+            group=json.dumps(data,sort_keys=True)
+            if group not in grouped:
+                grouped[group]=set()
+                work.append((meta|{"datasets":grouped[group]},data,scope))
+            grouped[group].add(meta["kind"])
+        else:work.append((meta,data,scope))
+    dsn=os.environ["DATABASE_URL"]
+    key=secrets.token_hex(32)
+    created=False
+    try:
+        if name:
+            provision=os.environ["CORTEX_PROVISION_DSN"]
+            owner=live.execute("SELECT current_user").fetchone()[0]
+            if live.execute("SELECT 1 FROM pg_database WHERE datname=%s UNION ALL SELECT 1 FROM ingest_runs WHERE name=%s",(name,name)).fetchone():
+                raise ValueError("Database name already in use")
+            recipe=job|{"selected":[{"label":m["label"],"account":m["account"],"kind":m["kind"],"filter":f} for m,_,f in selected]}
+            live.execute("INSERT INTO ingest_runs(name,release,account,status,corpus_hash,writer_hash,manual_request) VALUES(%s,%s,%s,'loading',%s,%s,%s::jsonb)",
+                         (name,release.name,selected[0][0]["account"],hashlib.sha256(json.dumps(job["sources"]).encode()).hexdigest(),hashlib.sha256(key.encode()).hexdigest(),json.dumps(recipe)))
+            try:
+                with psycopg.connect(provision,autocommit=True) as admin:
+                    admin.execute(sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE template0").format(sql.Identifier(name),sql.Identifier(owner)))
+            except Exception:
+                live.execute("DELETE FROM ingest_runs WHERE name=%s AND manual_request->>'id'=%s",(name,job["id"]))
+                raise
+            created=True
+            dsn=urlunsplit(urlsplit(dsn)._replace(path="/"+name))
+            with psycopg.connect(provision,dbname=name,autocommit=True) as admin:admin.execute("CREATE EXTENSION vector")
+            server("node","src/migrate.mjs",env={"DATABASE_URL":dsn})
+            with psycopg.connect(dsn) as db:db.execute((release/"deploy/passage-embeddings.sql").read_text())
+        with psycopg.connect(dsn,autocommit=True) as target:
+            for meta,data,scope in work:
+                status("Importing",meta["label"])
+                import_one(target,meta,data,scope,home,name,key,dsn)
+        status("Indexing",name or "Live database")
+        env={"DATABASE_URL":dsn, "CORTEX_EMBED_REVISION":os.environ["CORTEX_EMBED_REVISION"]}
+        if name:env["CORTEX_HINDSIGHT_BANK"]=name
+        server("node","src/hindsight.mjs","--wait",env=env)
+        server("node","deploy/run-passage-index.mjs",env=env)
+        if created:live.execute("UPDATE ingest_runs SET status='ready',finished=now(),writer_hash=NULL WHERE name=%s",(name,))
+    except BaseException:
+        if created:live.execute("UPDATE ingest_runs SET status='failed',finished=now(),writer_hash=NULL WHERE name=%s",(name,))
+        raise
+
+
+def server(*args,env):
+    flags=[part for key in env for part in ("-e",key)]
+    subprocess.run(["docker","exec",*flags,"cortex-server-1",*args],env=os.environ|env,check=True)
+
+
+def import_one(db,meta,data,scope,home,name,key,dsn):
+    kind=meta["kind"];account=meta["account"]
+    if kind.startswith(("mlflow-","mongo-")):
+        from mlflow_mongo import sync
+        sync({k:v for k,v in data.items() if k!="enabled"},db,meta["datasets"])
+    elif kind=="mounted-drive":
+        from mounted_drive import ingest
+        root,m=data
+        items=[o for o in m["items"] if not scope or o["path"]==scope or o["path"].startswith(scope.rstrip("/")+"/")]
+        if scope and not items:raise ValueError("No matching Drive path")
+        publish_originals(root,home/"drive-sources",items)
+        with db.transaction():ingest(db,root,account,m|{"items":items})
+    elif kind.startswith("saved-"):
+        server("node","src/ingestion/manual-documents.mjs",account,data,scope,env={"CORTEX_TARGET_DSN":dsn})
+    elif kind=="drive-api":
+        server("node","src/ingestion/manual-drive.mjs",account,data,env={"CORTEX_TARGET_DSN":dsn})
+    elif kind=="folder-markdown":
+        device,inbox,folder,fid,origin=data
+        if name:
+            db.execute("INSERT INTO watched_folders(id,device,account,kind,folder,enabled,origin) OVERRIDING SYSTEM VALUE VALUES(%s,%s,%s,'markdown',%s,true,%s)",(int(fid),device,account,folder,origin))
+        subprocess.run(["node",str(release/"src/ingestion/manual-markdown.mjs"),device,account,str(inbox),folder,fid],
+                       env=os.environ|{"DATABASE_URL":dsn},check=True)
+    else:
+        if kind.startswith("folder-"):
+            device,inbox,folder,_,_=data
+            root=(inbox/folder).resolve(strict=True)
+            if root!=inbox.resolve(strict=True)/folder:raise ValueError("Aliased source folder")
+            feed={"account":account,"kind":kind.removeprefix("folder-")}
+        else:device,root,feed=data
+        grant=read_config().get("workerGrants",{}).get(device,{})
+        credential=os.environ[grant["tokenEnv"]] if grant.get("tokenEnv") else json.loads(os.environ["WORKERS"])[device]["token"]
+        with tempfile.TemporaryDirectory(dir=home/"replay-control") as tmp:
+            conf={"manual":True,"project":scope,"url":os.environ["CORTEX_API_URL"],"database":name,
+                  "checkpoint":"/state/checkpoint.json","feeds":[feed|{"root":"/chosen"}]}
+            Path(tmp,"worker.json").write_text(json.dumps(conf))
+            run_worker(tmp,root,credential,key if name else "")
+        if name and root.parent==Path(os.environ["CORTEX_CORPUS"])/"real":
+            from real_corpus import register_sources
+            with db.transaction():register_sources(db,root.parent.parent,account,home/"chat-originals",root,scope)
+
+
+def run_worker(tmp,root,credential,key):
+    subprocess.run(["docker","run","--rm","--network","host","--user",f"{os.getuid()}:{os.getgid()}",
+        "-e","WORKER_TOKEN","-e","CORTEX_RUN_KEY","-v",str(root)+":/chosen:ro","-v",tmp+":/state",
+        "-v",os.environ["CORTEX_CONFIG"]+":/etc/cortex/config.yaml:ro",os.environ["WORKER_IMAGE"],"/state/worker.json","--once"],
+        env=os.environ|{"WORKER_TOKEN":credential,"CORTEX_RUN_KEY":key},check=True)
+
+
+def process_request(home,control):
+    request=control/"manual-request"
+    refresh=control/"manual-refresh"
+    job=None
+    has_request=request.exists()
+    def status(phase,detail=""):
+        save(control/"manual-status.json",{"id":job["id"] if job else None,"phase":phase,"detail":detail,
+                                           "database":(job["name"] or "live") if job else None})
+    try:
+        refresh.unlink(missing_ok=True)
+        job=json.loads(request.read_bytes()) if has_request else None
+        with psycopg.connect(os.environ["DATABASE_URL"],autocommit=True) as live:
+            sources=catalog(live,read_config(),home,Path(os.environ["CORTEX_CORPUS"]))
+            save(control/"manual-sources.json",[m for m,_ in sources.values()])
+            if job:
+                receipt=control/"manual-status.json"
+                last=json.loads(receipt.read_bytes()) if receipt.exists() else {}
+                if last.get("id")==job["id"]:
+                    if last["phase"] in ("Failed","Completed"):return
+                    row=live.execute("SELECT status FROM ingest_runs WHERE name=%s AND manual_request->>'id'=%s",(job["name"],job["id"])).fetchone()
+                    if row==("ready",):
+                        status("Completed");return
+                    live.execute("UPDATE ingest_runs SET status='failed',writer_hash=NULL,finished=now() WHERE name=%s AND manual_request->>'id'=%s AND status='loading'",(job["name"],job["id"]))
+                    raise ValueError("Interrupted run. Inspect the destination before resubmitting.")
+                status("Starting")
+                execute(job,sources,live,home,status)
+                status("Completed",f'{len(job["sources"])} source selections processed')
+    except Exception as error:
+        status("Failed",str(error) if isinstance(error,ValueError) else type(error).__name__+" · see cortex-manual-ingest.service journal")
+        raise
+    finally:
+        if has_request:request.unlink(missing_ok=True)
+
+
+if __name__=="__main__":
+    import fcntl
+    home=Path(os.environ["PLATFORM_HOME"]); control=home/"replay-control"
+    control.mkdir(exist_ok=True)
+    with (control/"lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        process_request(home,control)

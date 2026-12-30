@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {prepareDocument} from "../src/knowledge.mjs";
+import {prepareDocument} from "../src/ingestion/knowledge.mjs";
 
 test("imports PDF text with its page boundary",async()=>{
   const content="BT /F1 12 Tf 30 40 Td (Quorum builds on Cortex.) Tj ET";

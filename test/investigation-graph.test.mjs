@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {findPaths} from '../src/investigation-graph.mjs';
+import {findPaths} from '../src/investigation/investigation-graph.mjs';
 const limits={maxPaths:3,maxHops:3,maxExpansions:8};
 const edges=[['a','b','chat'],['c','b','doc'],['a','c',null]].map(([subject,object,source])=>({subject,object,predicate:'mentions',evidence:source?[source]:[]}));
 const neighbors=async node=>({edges:edges.filter(e=>[e.subject,e.object].includes(node)),truncated:false});

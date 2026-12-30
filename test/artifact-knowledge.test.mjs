@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {extractArtifact} from '../src/artifact-knowledge.mjs';
-import {fileRefs} from '../src/attachments.mjs';
+import {extractArtifact} from '../src/ingestion/artifact-knowledge.mjs';
+import {fileRefs} from '../src/ingestion/attachments.mjs';
 
 test('report extraction preserves lines and omits operational chatter',()=>{
   const points=extractArtifact(Buffer.from('# Methods\nWe used a disjoint split.\nGit rebase conflict.\nCan you measure it again?'),'markdown');

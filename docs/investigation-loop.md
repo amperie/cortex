@@ -6,7 +6,7 @@ Call `memory_query` with a task and mode, or `get_guidance` with a project brief
 
 ## Contract
 
-Accept a question, optional project brief, account/project scope, optional selection or saved ingest, time cutoff, mode, source preferences and external-search preference. A selection pins evidence when requested; library-wide discovery can start without one. A follow-up can carry forward authorized evidence and revise the question. Search returns ranked matches. Investigate can gather new evidence and synthesize an answer. Auto chooses between them. Start rollout with explicit investigate mode; enable automatic routing after comparative replay. Guidance can call the same executor for precedent or research discovery and then apply owner-approved standards. A public paper or a similar project cannot create an owner standard.
+Accept a question, optional project brief, account/project scope, optional selection or saved ingest, time cutoff, mode, source preferences and external-search preference. A selection pins evidence when requested; account-wide discovery can start without one. A follow-up can carry forward authorized evidence and revise the question. Search returns ranked matches. Investigate can gather new evidence and synthesize an answer. Auto chooses between them. Start rollout with explicit investigate mode; enable automatic routing after comparative replay. Guidance can call the same executor for precedent or research discovery and then apply owner-approved standards. A public paper or a similar project cannot create an owner standard.
 
 ## Director and stages
 
@@ -55,3 +55,12 @@ Register `search_graph(from, to)` alongside topic and passage search. Expand a b
 When `investigation.answerReview.enabled` is on, the director reserves model calls for synthesis, revision and a separate audit. The reviewer checks each claim against the caller’s brief and the actual evidence offered for that claim. A verified archive observation needs a supporting source. A new hypothesis may be justified by the brief alone. For experiments the reviewer also judges whether the proposed intervention, comparison, constraints and falsifying outcome answer the question. The rubric is `investigation.answerReview.auditInstruction` in config.yaml.
 
 The MCP result includes `quality.passed`, the overall reason, and per-claim support decisions and source identifiers. The UI exposes these decisions in the result. Failed or unavailable audits withhold the proposed answer while retaining the evidence and reporting the gap. An insufficient-evidence response carries no experimental recommendation. This is a model judgment with schema and citation checks; the reviewer can still over-reject a novel proposal or endorse a weak control.
+
+## Personal knowledge base (current scope contract)
+
+1. Resolve the owner account. Projects are optional context. Search all current, visible work in that account by default, including unassigned records. An explicit project filter narrows the query. The account boundary, exclusions, write grants and external inference policies still apply.
+2. Keep source ownership and versions intact. Globally rank candidates before applying the result limit. Reopen evidence against its original project, even when the question came from elsewhere. A caller does not configure a library to discover a paper.
+3. Verify with an unassigned paper, a NURESA brief, an unrelated query, a project-only query and another account. Run normal-path and boundary regressions between stages.
+4. Group source code by domain, retain stable runtime entry points and verify imports and packaged paths.
+
+Existing project-keyed tables keep their internal Unassigned scope for compatibility. It represents the absence of a project assignment.

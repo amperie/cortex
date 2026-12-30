@@ -1,0 +1,12 @@
+{
+  "api":"researcher/1",
+  "providers":{"cortex":"provider.json"},
+  "steps":[
+    {"provider":"cortex","method":"recall","config":{"database":"ingest_20261228_195102_b230fb10","passage":"11254"}},
+    {"provider":"cortex","method":"save","config":{"id":"real-vs-shuffle","kind":"hypothesis","summary":"Within Qwen, a real donor packet beats a fitted shuffled packet on arithmetic.","source":"User-selected retrospective hypothesis."}},
+    {"provider":"cortex","method":"save","config":{"id":"arithmetic-report","kind":"trial_result","related":"real-vs-shuffle","summary":"Within-Qwen arithmetic transfer from Qwen2.5 3B to 0.5B.","source":"packet-guidance-results.md, Call 3 supplied project brief. Reported aggregate counts; no raw predictions or original run ID supplied.","outcome":{"real_correct":283,"fitted_shuffle_correct":202,"base_correct":131,"examples_per_condition":1024,"difference_correct":81,"scope":"Reported within-family comparison only."}}},
+    {"provider":"cortex","method":"save","config":{"id":"cross-family","kind":"idea","related":"arithmetic-report","summary":"Test whether a donor-specific arithmetic advantage survives a change of recipient family.","source":"packet-guidance-results.md, Call 5 proposed experiment."}},
+    {"provider":"cortex","method":"save","config":{"id":"check-mapping","kind":"next_step","related":"cross-family","summary":"Check mapping compatibility before fitting real and shuffled controls on a new recipient family.","source":"packet-guidance-results.md, Call 5 proposed experiment."}},
+    {"provider":"cortex","method":"ask","config":{"question":"What did the Researcher packet-transfer pilot learn about Qwen arithmetic transfer? Cite the reported comparison, distinguish the selected hypothesis from its result, and identify the idea and next step that still lack outcomes."}}
+  ]
+}

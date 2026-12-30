@@ -1,6 +1,6 @@
 import pg from 'pg';
 import {log} from './logging.mjs';
-import {embedQuery} from './passage-search.mjs';
+import {embedQuery} from './search/passage-search.mjs';
 import {pathToFileURL} from 'node:url';
 
 export async function indexEmbeddings(pool,account,project,model,embed=embedQuery,wait=false){

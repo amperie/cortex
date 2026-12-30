@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {experimentRequest} from '../src/guidance-experiment.mjs';
-import {distinctResearchPassages} from '../src/guidance-context.mjs';
+import {experimentRequest} from '../src/guidance/guidance-experiment.mjs';
+import {distinctResearchPassages} from '../src/guidance/guidance-context.mjs';
 
 test('experiment citations resolve only to exact spans supplied to inference',()=>{
   const passage={id:'17',record:'run',project:'lab',excerpt:'The held-out control scored 20. The donor scored 35.'};

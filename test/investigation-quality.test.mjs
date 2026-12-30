@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkReasoning} from '../src/investigation-quality.mjs';
+import {checkReasoning} from '../src/investigation/investigation-quality.mjs';
 
 const claims=[{kind:'observation',text:'A improved accuracy.',sources:['E1']}];
 const check={index:0,unsupportedPremise:'',basis:'The measured improvement is explicit.',sources:['E1']};

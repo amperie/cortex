@@ -11,6 +11,7 @@ import pg from 'pg';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {readConfig} from '../src/config.mjs';
+import {saveDocument} from '../src/ingestion/knowledge.mjs';
 import {migrate} from '../src/migrate.mjs';
 
 // A dedicated empty database is required. All source and owner edits are test data.
@@ -19,9 +20,9 @@ test('progressive guidance through stdio MCP, HTTP and PostgreSQL',{skip:!proces
   t.after(()=>db.end());
   assert.equal((await db.query("SELECT to_regclass('guidance_revisions') name")).rows[0].name,null,'Use a fresh test database');
   await migrate(db);
-  const fixtures=JSON.parse(await readFile(new URL('../src/guidance-sources.json',import.meta.url)));
+  const fixtures=JSON.parse(await readFile(new URL('../src/guidance/guidance-sources.json',import.meta.url)));
   const config=readConfig(),account='guidance-test',project='Workbench',model=process.env.GUIDANCE_TEST_MODEL;
-  config.guidanceLibraries={[account]:{pabloStandards:true,projects:{[project]:{readProjects:['Researcher','Quorum']}}}};
+  config.accounts={[account]:{pabloStandards:true,projectAccess:{[project]:['Researcher','Quorum']}}};
   config.settings={};delete config.workerGrants;
   for(const [scope,key] of [['Researcher','researcher'],['Quorum','workflow'],['Private','legacy']]){
     const r=fixtures[key];
@@ -46,9 +47,9 @@ test('progressive guidance through stdio MCP, HTTP and PostgreSQL',{skip:!proces
   const server=spawn(process.execPath,['src/server.mjs'],{env,windowsHide:true,stdio:['ignore','ignore','pipe']});
   let errors='';server.stderr.on('data',b=>errors+=b);t.after(()=>server.kill());
   for(let i=0;i<100;i++){if(server.exitCode!==null)throw Error(errors);if(await fetch(url+'/guidance').then(r=>r.ok,()=>false))break;await wait(100)}
-  const connect=async profile=>{
+  const connect=async (profile,override={})=>{
     const client=new Client({name:'guidance-'+profile,version:'1'});
-    await client.connect(new StdioClientTransport({command:process.execPath,args:['src/evidence-mcp.mjs'],env:{...env,CORTEX_MCP_PROFILE:profile},stderr:'ignore'}));
+    await client.connect(new StdioClientTransport({command:process.execPath,args:['src/evidence-mcp.mjs'],env:{...env,CORTEX_MCP_PROFILE:profile,...override},stderr:'ignore'}));
     t.after(()=>client.close());return client;
   };
   const user=await connect('project'),owner=await connect('admin');
@@ -56,6 +57,30 @@ test('progressive guidance through stdio MCP, HTTP and PostgreSQL',{skip:!proces
     const r=await client.callTool({name,arguments:args},undefined,{timeout:100000});
     assert(!r.isError,r.content[0].text);return JSON.parse(r.content[0].text);
   };
+  await t.test('NURESA discovers an unassigned paper through MCP',async()=>{
+    const account='personal-discovery';
+    const paper={id:'paper-host',url:null,links:[],pages:['A stable host delegates panel rendering to independent extensions. Each extension declares its own display schema.']};
+    await saveDocument(db,{account,title:'Extensible display systems',kind:'pdf'},paper);
+    await saveDocument(db,{account:'other-owner',title:'Private study',kind:'pdf'},{...paper,id:'foreign-paper'});
+    const nuresa=await connect('project',{CORTEX_PROJECT:'NURESA',CORTEX_ACCOUNT:account});
+    const ask=(client,task,extra={})=>call(client,'memory_query',{task,...extra});
+    const task='How should independent modules supply their own display panels?';
+    const result=await ask(nuresa,task);
+    assert.equal(result.hits[0]?.record,paper.id);
+    assert.equal(result.hits[0].project,'Unassigned');
+    assert(!result.hits.some(h=>h.record==='foreign-paper'));
+    const hit=result.hits[0];
+    const reopened=await call(nuresa,'get_guidance_passage',{source_project:hit.project,passage:hit.passage});
+    assert(reopened.excerpt.includes('delegates panel rendering'));
+    assert.equal((await call(nuresa,'memory_get_passage',{passage:hit.passage})).excerpt,reopened.excerpt);
+    assert(!(await ask(nuresa,'Calibrate thermocouple drift')).hits.length);
+    assert(!(await ask(nuresa,task,{project_filter:'NURESA'})).hits.length);
+    const personal=await connect('project',{CORTEX_ACCOUNT:account,CORTEX_PROJECT:''});
+    assert.equal((await ask(personal,task)).hits[0]?.record,paper.id);
+    const guided=await call(nuresa,'get_guidance',{project_brief:'NURESA renders its experiments in one interface.',task});
+    assert(guided.coverage.passages.some(p=>p.record===paper.id));
+    t.diagnostic('NURESA retrieved '+hit.record+' from '+hit.project+' and reopened: '+reopened.excerpt);
+  });
   const names=(await user.listTools()).tools;
   assert(names.find(t=>t.name==='get_guidance').inputSchema.required.includes('project_brief'));
   assert(!names.some(t=>t.name==='memory_guidance_standards'));

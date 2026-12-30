@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {databaseUrl,canBrowse} from '../src/ingest-databases.mjs';
+import {databaseUrl,canBrowse} from '../src/maintenance/ingest-databases.mjs';
 test('database selection only substitutes a validated database name',()=>{
   const url=new URL(databaseUrl('postgresql://app@localhost:5433/cortex?sslmode=require','ingest_run_a'));
   assert.equal(url.pathname,'/ingest_run_a');assert.equal(url.host,'localhost:5433');assert.equal(url.searchParams.get('sslmode'),'require');

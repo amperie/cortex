@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {methods,requestBody} from '../src/query-methods.mjs';
+import {methods,requestBody} from '../src/web/query-methods.mjs';
 const build=(id,v={})=>requestBody(methods.find(m=>m.id===id),'account','project',v);
 test('query tabs send distinct strategies and exact API arguments',()=>{
  assert.equal(new Set(methods.map(m=>m.id)).size,methods.length);

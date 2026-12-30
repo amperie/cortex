@@ -4,8 +4,8 @@ import {mkdtemp,writeFile,rm} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {zipSync,strToU8} from "fflate";
-import {scan} from "../src/sources.mjs";
-import {original} from "../src/attachments.mjs";
+import {scan} from "../src/ingestion/sources.mjs";
+import {original} from "../src/ingestion/attachments.mjs";
 
 test("ZIP originals retain distinct input and output turn associations",async()=>{
  const root=await mkdtemp(join(tmpdir(),"cortex-files-"));

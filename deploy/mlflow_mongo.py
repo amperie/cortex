@@ -87,7 +87,7 @@ def collect_mongo(config):
     return states
 
 
-def sync(config, connection):
+def sync(config, connection, sources=None):
     scope = (config["account"], config["project"])
     counts = Counter()
     with connection.transaction(), connection.cursor() as db:
@@ -105,7 +105,7 @@ def sync(config, connection):
                 ON CONFLICT(account,project,source) DO UPDATE SET label=excluded.label
                 WHERE source_import_settings.label IS DISTINCT FROM excluded.label""",(*scope,source,label))
         enabled = {row[0] for row in db.execute("SELECT source FROM source_import_settings WHERE account=%s AND project=%s AND enabled",scope)}
-        inventory = collect(config,enabled)
+        inventory = collect(config,enabled if sources is None else enabled.intersection(sources))
         for source, rows in inventory.items():
             partition = (*scope, source)
             current = {k:(v,h,vis) for k,v,h,vis in db.execute("""

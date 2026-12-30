@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {promptBuilder,evidenceBatches,summarizeBatches} from '../src/selection-batches.mjs';
+import {promptBuilder,evidenceBatches,summarizeBatches} from '../src/search/selection-batches.mjs';
 
 const history=[{question:'Which run?',answer:'R1 scored 0.82'},{question:'Which metric?',answer:'Accuracy'}];
 const builder=()=>promptBuilder({question:'Which records mention the same metric?'},{groups:[{count:157}],summaries:[]},history,6144);

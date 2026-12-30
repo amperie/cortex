@@ -1,0 +1,2173 @@
+[
+  {
+    "tag": "1.1",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should we test whether the gain in a frozen recipient comes from information carried by the donor rather than from learning the mapping?",
+      "provider": "local"
+    },
+    "ms": 56941,
+    "response": {
+      "queries": {
+        "task": "test donor‑information vs. mapping‑learning gain",
+        "mechanism": "information‑transfer in neural network fine‑tuning",
+        "alternative": "direct mapping memorization vs. knowledge distillation"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "657a1696055c0bec7a23ad13e5d24d7212d24b16e904632f3e88d4349ddce984",
+          "passage": "13263"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "8d60d7217aa3a2fb268e15f5afcdaecf26c0ed5e34a077e976c4c43252796796",
+          "passage": "13414"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12739"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12182"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "90c54b53e851a90504173fce32a23f79aae5deb65c5a6511489bc23ecc45a9b4",
+          "passage": "13669"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "aa6a38a9ea23fffd1b17ff0594b767372e9d9b1815596409c56b4853c8f277b0",
+          "passage": "2706"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The *M‑selected vs scrambled* test isolates the effect of the neuron‑to‑memory mapping by keeping the same consolidated values but shuffling the assignment.",
+          "transfer": "Use a controlled “scrambled‑mapping” baseline to determine whether performance gains come from the specific mapping or merely from the presence of consolidated weights.",
+          "limit": "The test assumes that scrambling does not introduce new structure; if the mapping has higher‑order dependencies (e.g., spatial locality) scrambling may destroy useful correlations, so the conclusion could be overly optimistic.",
+          "action": "Implement a scrambled‑mapping evaluation pipeline: (1) freeze the donor’s consolidated weights, (2) randomly permute the neuron‑memory indices, (3) evaluate on the recipient’s task, and compare to the M‑selected baseline. Record the delta to quantify mapping contribution.",
+          "review": "The excerpt explicitly describes the M‑selected vs scrambled test, which isolates mapping effects, directly addressing the brief.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "aa6a38a9ea23fffd1b17ff0594b767372e9d9b1815596409c56b4853c8f277b0",
+            "passage": "2706",
+            "quote": "## How to read the result\n\n* **M-selected vs scrambled** is the central test. Both transfer the *same* consolidated values from the *same* neurons.\n  Only the neuron↔memory assignment differs. If M-selected wins at a level, C holds neuron-specific knowledge at that level.\n  A tie means C's effect comes from its overall statistics rather than its mapping.\n* **M-selected vs random selection** asks whether M picks better neurons than chance at the same sparsity, the same question as\n  the Qwen2.5 s"
+          },
+          "id": "6328b8ca-254e-4ac0-9c67-07f8a5777756"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "1.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "2706"
+    },
+    "ms": 258,
+    "response": {
+      "passage": "2706",
+      "kind": "document",
+      "record": "aa6a38a9ea23fffd1b17ff0594b767372e9d9b1815596409c56b4853c8f277b0",
+      "part": "32",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "## How to read the result\n\n* **M-selected vs scrambled** is the central test. Both transfer the *same* consolidated values from the *same* neurons.\n  Only the neuron↔memory assignment differs. If M-selected wins at a level, C holds neuron-specific knowledge at that level.\n  A tie means C's effect comes from its overall statistics rather than its mapping.\n* **M-selected vs random selection** asks whether M picks better neurons than chance at the same sparsity, the same question as\n  the Qwen2.5 selection ablation, now on a DNA model.\n* **The sweep's shape** shows where the knowledge sits. A curve that rises fast and plateaus (most of the gap closed by 15–25%)\n  means the skill is concentrated in the high-M neurons. A steady climb means it is spread out.\n* **Checks.** The *full package* bar should equal Model A native, which shows the receiver overlay is exact. *Vault sanity* should\n  sit very close to it. A drop there means C hadn't converged (the GPT-2 notebook's 2.16 PPL gap).\n* **`re",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.2",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should we test whether the gain in a frozen recipient comes from information carried by the donor rather than from learning the mapping? The task is arithmetic. The recipient must remain frozen during evaluation.",
+      "provider": "local"
+    },
+    "ms": 63992,
+    "response": {
+      "queries": {
+        "task": "frozen recipient arithmetic mapping test",
+        "mechanism": "information transfer vs learning mapping in neural networks",
+        "alternative": "contrastive evaluation of donor information versus model adaptation"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dbf1019fd0f262023479b22b7c4e7b60a46fc86e452e870ab4e62805f0a6ce16",
+          "passage": "3285"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12774"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "8d60d7217aa3a2fb268e15f5afcdaecf26c0ed5e34a077e976c4c43252796796",
+          "passage": "13396"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e74bc8f24c67bc1f96b4b68cecf98fded22f540b8b615b306e631094ee90054d",
+          "passage": "7654"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "497c507dbfcce7095ad1700e961013d356ef8559ce8c0a6e561474ec1c1f7a6d",
+          "passage": "1861"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12460"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The experiment explicitly trains a donor model (Model A) on MNIST, then freezes its weights and injects only the NURESA M+C memory into a fresh recipient with random weights, measuring performance without any recipient training.",
+          "transfer": "Use a *memory‑only* transfer protocol: keep the recipient’s weights frozen and supply only the donor’s learned memory (or a compressed subset of weights) to test whether the recipient can solve a task purely from that memory.",
+          "limit": "The MNIST arithmetic task is low‑dimensional; in higher‑dimensional arithmetic (e.g., multi‑digit addition) the memory size may explode, and the frozen recipient may still need minimal fine‑tuning to align its activation space with the injected memory.",
+          "action": "Implement a frozen‑recipient test on a small arithmetic dataset (e.g., 2‑digit addition) using the NURESA M+C memory from a pre‑trained donor, and record accuracy versus a baseline where the recipient is also trained. This will isolate the contribution of donor memory alone.",
+          "review": "The excerpt explicitly describes a frozen‑recipient experiment on MNIST arithmetic, matching the brief’s requirement to test donor‑only transfer without recipient training.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "dbf1019fd0f262023479b22b7c4e7b60a46fc86e452e870ab4e62805f0a6ce16",
+            "passage": "3285",
+            "quote": "# NURESA M+C Memory Transfer Experiment — MNIST\n## Can M+C Transfer Learned Capability Between Model Instances?\n\n---\n\n### Overview\nThis notebook tests whether the NURESA M+C memory package (consolidated\nregister C, accumulation register M, and commitment mask) can transfer\nlearned capability from a trained model to a fresh, untrained instance\nwith random weights — without any training on the recipient.\n\n### Experimental structure\n1. **Train Model A** — standard SFT with NURESA M+C observation; c"
+          },
+          "id": "79c179ce-545f-4a5f-8442-a7513e594195"
+        },
+        {
+          "observation": "Experiment 1 is labeled “Passive (Freeze W, Vault Inference Only)”, indicating a protocol where the recipient’s weights are frozen and only the vault (donor memory) is used during inference.",
+          "transfer": "Adopt a *passive inference* protocol for the arithmetic task: freeze the recipient’s weights, load the donor’s vault, and evaluate on the frozen recipient to see if the mapping is learned by the donor alone.",
+          "limit": "Passive inference assumes the recipient’s architecture is compatible with the donor’s memory format; if the recipient’s layer dimensions differ, the vault cannot be applied directly, breaking the analogy.",
+          "action": "Create a unit test that loads a donor vault into a recipient with identical architecture, runs inference on a held‑out arithmetic test set, and logs whether the recipient’s frozen weights suffice to produce correct outputs.",
+          "review": "The excerpt names a “Passive (Freeze W, Vault Inference Only)” protocol, which is a concrete, frozen‑recipient test that directly addresses the brief.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "e74bc8f24c67bc1f96b4b68cecf98fded22f540b8b615b306e631094ee90054d",
+            "passage": "7654",
+            "quote": "---\n## Experiment 1: Passive (Freeze W, Vault Inference Only)"
+          },
+          "id": "c393ecb8-687a-481d-9a79-c3c1842ef718"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "1.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "3285"
+    },
+    "ms": 221,
+    "response": {
+      "passage": "3285",
+      "kind": "document",
+      "record": "dbf1019fd0f262023479b22b7c4e7b60a46fc86e452e870ab4e62805f0a6ce16",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "# NURESA M+C Memory Transfer Experiment — MNIST\n## Can M+C Transfer Learned Capability Between Model Instances?\n\n---\n\n### Overview\nThis notebook tests whether the NURESA M+C memory package (consolidated\nregister C, accumulation register M, and commitment mask) can transfer\nlearned capability from a trained model to a fresh, untrained instance\nwith random weights — without any training on the recipient.\n\n### Experimental structure\n1. **Train Model A** — standard SFT with NURESA M+C observation; capture timing\n2. **Extract M+C package** — measure packet size at each commitment level\n3. **Core transfer test** — inject into Model B (random weights), evaluate with vault\n4. **Controls** — random C, shuffled mapping, partial transfer\n5. **Commitment sweep** — 5%, 10%, 20%, 25%, 30%, 40%, 50% committed neurons\n6. **Summary graphing** — all key metrics visualised\n\n### Commitment methods\nBoth **percentile-based** and **top-k** commitment are implemented.\nTop-k is used for the commitment sweep an",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "7654"
+    },
+    "ms": 445,
+    "response": {
+      "passage": "7654",
+      "kind": "document",
+      "record": "e74bc8f24c67bc1f96b4b68cecf98fded22f540b8b615b306e631094ee90054d",
+      "part": "12",
+      "first_char": 0,
+      "char_count": 61,
+      "excerpt": "---\n## Experiment 1: Passive (Freeze W, Vault Inference Only)",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.3",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should we test whether the gain in a frozen recipient comes from information carried by the donor rather than from learning the mapping? The task is arithmetic. The recipient must remain frozen during evaluation. We can afford one new recipient family and one pilot. We need a comparison that separates the two explanations.",
+      "provider": "local"
+    },
+    "ms": 76772,
+    "response": {
+      "queries": {
+        "task": "frozen recipient arithmetic mapping test",
+        "mechanism": "information transfer vs. learning mapping in frozen agents",
+        "alternative": "contrastive control for donor information vs. learning in arithmetic tasks"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dbf1019fd0f262023479b22b7c4e7b60a46fc86e452e870ab4e62805f0a6ce16",
+          "passage": "3285"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "b9f8a2785c41575c777324384f35fb08ba13f5dfdab3623f613af6f3caf9a330",
+          "passage": "13227"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "passage": "12363"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ad7c80b8c53f0c4c0bd90df32e5b5fead41de59da2b28a78213060f9f778406a",
+          "passage": "11515"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "497c507dbfcce7095ad1700e961013d356ef8559ce8c0a6e561474ec1c1f7a6d",
+          "passage": "1861"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12708"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The experiment trains a donor model (Model A) with NURESA M+C memory and then injects the memory packet into a fresh, randomly‑initialized recipient (Model B) without any further training, measuring the recipient’s performance on MNIST.",
+          "transfer": "Use a *donor‑only* memory injection followed by a *recipient‑only* training baseline to isolate the contribution of transferred knowledge versus mapping learning.",
+          "limit": "The MNIST task is image classification, not arithmetic; the mapping between input and output symbols differs, so the exact neural dynamics may not transfer directly.",
+          "action": "Design a pilot where a donor trained on simple arithmetic (e.g., addition of two 1‑digit numbers) injects its M+C packet into a fresh recipient, then evaluate the recipient on the same arithmetic task while keeping it frozen. Compare against a recipient that is trained from scratch on the arithmetic data to quantify the gain attributable to the donor’s memory.",
+          "review": "The excerpt explicitly describes a donor‑only memory injection experiment and proposes a pilot that injects a donor trained on arithmetic into a fresh recipient, keeping it frozen, and compares to a scratch‑trained baseline—exactly the comparison the brief asks for.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "dbf1019fd0f262023479b22b7c4e7b60a46fc86e452e870ab4e62805f0a6ce16",
+            "passage": "3285",
+            "quote": "# NURESA M+C Memory Transfer Experiment — MNIST\n## Can M+C Transfer Learned Capability Between Model Instances?\n\n---\n\n### Overview\nThis notebook tests whether the NURESA M+C memory package (consolidated\nregister C, accumulation register M, and commitment mask) can transfer\nlearned capability from a trained model to a fresh, untrained instance\nwith random weights — without any training on the recipient.\n\n### Experimental structure\n1. **Train Model A** — standard SFT with NURESA M+C observation; c"
+          },
+          "id": "b323cc8f-8522-4ef4-9375-f1a9fe0d89b0"
+        },
+        {
+          "observation": "The protocol includes a *scramble control* (A3) that runs locally on the received packet to test whether the vault carries anything beyond fine‑tuned weights.",
+          "transfer": "Implement a scramble‑control baseline: inject a randomly permuted version of the donor’s memory packet into a recipient and measure performance. Any performance drop relative to the intact packet indicates that the packet contains more than just weight adjustments.",
+          "limit": "Scrambling may disrupt internal structure that is essential for arithmetic mapping, so a simple permutation might destroy useful patterns, making the control too harsh.",
+          "action": "Create a scrambled‑packet control experiment: generate a permutation of the donor’s memory packet, inject it into a fresh recipient, freeze the recipient, and evaluate on arithmetic. Compare results to the intact‑packet injection to quantify the informational content beyond weight fine‑tuning.",
+          "review": "The excerpt outlines a scramble‑control baseline that injects a permuted memory packet into a fresh recipient and measures performance, directly addressing how to separate donor information from mere weight fine‑tuning.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "497c507dbfcce7095ad1700e961013d356ef8559ce8c0a6e561474ec1c1f7a6d",
+            "passage": "1861",
+            "quote": "her than warned about, because injection into a different base produces a\n   plausible-looking wrong number.\n3. **Reproduction** — does injecting here give the sender's measurement. The final table\n   is measured minus expected, per packet, per protocol.\n\nA fourth question the sender cannot answer for you: whether the vault carries anything\nbeyond \"weights that happen to be fine-tuned\". The scramble control in A3 is here\nfor that, and it runs locally on a received packet with no help from the se"
+          },
+          "id": "48c3ea76-3d6d-4f42-bc99-5fc33ec92432"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "1.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "3285"
+    },
+    "ms": 401,
+    "response": {
+      "passage": "3285",
+      "kind": "document",
+      "record": "dbf1019fd0f262023479b22b7c4e7b60a46fc86e452e870ab4e62805f0a6ce16",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "# NURESA M+C Memory Transfer Experiment — MNIST\n## Can M+C Transfer Learned Capability Between Model Instances?\n\n---\n\n### Overview\nThis notebook tests whether the NURESA M+C memory package (consolidated\nregister C, accumulation register M, and commitment mask) can transfer\nlearned capability from a trained model to a fresh, untrained instance\nwith random weights — without any training on the recipient.\n\n### Experimental structure\n1. **Train Model A** — standard SFT with NURESA M+C observation; capture timing\n2. **Extract M+C package** — measure packet size at each commitment level\n3. **Core transfer test** — inject into Model B (random weights), evaluate with vault\n4. **Controls** — random C, shuffled mapping, partial transfer\n5. **Commitment sweep** — 5%, 10%, 20%, 25%, 30%, 40%, 50% committed neurons\n6. **Summary graphing** — all key metrics visualised\n\n### Commitment methods\nBoth **percentile-based** and **top-k** commitment are implemented.\nTop-k is used for the commitment sweep an",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "1861"
+    },
+    "ms": 230,
+    "response": {
+      "passage": "1861",
+      "kind": "document",
+      "record": "497c507dbfcce7095ad1700e961013d356ef8559ce8c0a6e561474ec1c1f7a6d",
+      "part": "1",
+      "first_char": 3000,
+      "char_count": 505,
+      "excerpt": "her than warned about, because injection into a different base produces a\n   plausible-looking wrong number.\n3. **Reproduction** — does injecting here give the sender's measurement. The final table\n   is measured minus expected, per packet, per protocol.\n\nA fourth question the sender cannot answer for you: whether the vault carries anything\nbeyond \"weights that happen to be fine-tuned\". The scramble control in A3 is here\nfor that, and it runs locally on a received packet with no help from the sender.",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.1",
+    "project": "Quorum",
+    "tool": "find_connections",
+    "args": {
+      "task": "Which parts of the workflow screen should the host own when extensions define their own stages and display different results?",
+      "provider": "local"
+    },
+    "ms": 64850,
+    "response": {
+      "queries": {
+        "task": "host‑control of workflow screen elements",
+        "mechanism": "stage‑level ownership in modular UI frameworks",
+        "alternative": "extension‑driven UI rendering vs. host‑driven rendering"
+      },
+      "considered": [
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f80c0-211e-78b1-bea4-137f46d4a490",
+          "passage": "191"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12704"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f54a9-1e9f-70e2-b613-b2ecbce40537",
+          "passage": "80"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+          "passage": "307"
+        },
+        {
+          "project": "E:\\Programming\\agent_swarm",
+          "kind": "chat",
+          "record": "01a225b1-5483-73f3-ab3b-6d55e7c3a0bc",
+          "passage": "376"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "passage": "12369"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out.",
+          "transfer": "When extensions add stages, the host should own the orchestration of the initial data‑capture stage and the final aggregation stage, delegating only the intermediate, extension‑specific logic to the extensions.",
+          "limit": "This works when the extensions are stateless and only transform data; it breaks if an extension needs to maintain its own persistent state or requires custom scheduling that the host cannot easily expose.",
+          "action": "Define a clear API contract: host exposes `runInitialStage()` and `runFinalStage()` hooks; extensions implement `transformStage()` and register them via a plugin registry.",
+          "review": "The excerpt explicitly states the intended flow, establishing that the host should orchestrate the initial and final stages when extensions add stages.",
+          "citation": {
+            "project": "E:\\Programming\\NURESA",
+            "kind": "chat",
+            "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+            "passage": "307",
+            "quote": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out."
+          },
+          "id": "182593c8-e876-4246-b4b4-415fde147f34"
+        },
+        {
+          "observation": "The stronger case for different choices is in local storage and the browser UI: the project has built substantial database machinery and manual UI state management that established tools could have reduced.",
+          "transfer": "The host should own the shared persistence layer and UI state management, while extensions can plug into that layer to store their own stage‑specific metadata, avoiding duplication of database code.",
+          "limit": "This analogy fails if an extension requires a completely different storage model (e.g., graph DB vs. relational) that cannot be abstracted by the host’s API.",
+          "action": "Create a storage abstraction layer (e.g., `IStageStore`) that the host implements; extensions implement adapters for their specific needs.",
+          "review": "The excerpt identifies the host’s role in shared persistence and UI state, justifying the transfer of those responsibilities to the host.",
+          "citation": {
+            "project": "E:\\Programming\\agent_swarm",
+            "kind": "chat",
+            "record": "01a225b1-5483-73f3-ab3b-6d55e7c3a0bc",
+            "passage": "376",
+            "quote": "The stronger case for different choices is in local storage and the browser UI: the project has built substantial database machinery and manual UI state management that established tools could have reduced."
+          },
+          "id": "d6d9b100-65d4-4cb7-a890-8cc90704684e"
+        },
+        {
+          "observation": "I’m making the renderer capture width once per render so tests and output use the same bound deterministically.",
+          "transfer": "The host should own deterministic rendering parameters (e.g., width, height) that all extensions must respect, ensuring consistent visual output across stages.",
+          "limit": "This breaks if an extension needs a different rendering resolution for its own visualizations, which would conflict with the host’s single width setting.",
+          "action": "Expose a configuration object (`RenderConfig`) that the host sets once; extensions can request overrides but must signal conflicts to the host for resolution.",
+          "review": "The excerpt shows the host controlling deterministic rendering parameters, supporting the claim that the host should own those settings.",
+          "citation": {
+            "project": "E:\\Programming\\NURESA",
+            "kind": "chat",
+            "record": "019f54a9-1e9f-70e2-b613-b2ecbce40537",
+            "passage": "80",
+            "quote": "I’m making the renderer capture width once per render so tests and output use the same bound deterministically."
+          },
+          "id": "a7576088-e208-4f13-b3bc-8189575aef50"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "2.1-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\NURESA",
+      "passage": "307"
+    },
+    "ms": 281,
+    "response": {
+      "passage": "307",
+      "kind": "chat",
+      "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+      "part": "msg_0843d3b5c464ae9d016a8f76c5911087d297185a7794a327bd",
+      "first_char": 0,
+      "char_count": 203,
+      "excerpt": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out.",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.1-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\agent_swarm",
+      "passage": "376"
+    },
+    "ms": 277,
+    "response": {
+      "passage": "376",
+      "kind": "chat",
+      "record": "01a225b1-5483-73f3-ab3b-6d55e7c3a0bc",
+      "part": "msg_0e24f0987410ee48016b0bb2a15da087d0bad84b980e029c9b",
+      "first_char": 0,
+      "char_count": 206,
+      "excerpt": "The stronger case for different choices is in local storage and the browser UI: the project has built substantial database machinery and manual UI state management that established tools could have reduced.",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.1-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\NURESA",
+      "passage": "80"
+    },
+    "ms": 308,
+    "response": {
+      "passage": "80",
+      "kind": "chat",
+      "record": "019f54a9-1e9f-70e2-b613-b2ecbce40537",
+      "part": "item-14",
+      "first_char": 0,
+      "char_count": 111,
+      "excerpt": "I’m making the renderer capture width once per render so tests and output use the same bound deterministically.",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.2",
+    "project": "Quorum",
+    "tool": "find_connections",
+    "args": {
+      "task": "Which parts of the workflow screen should the host own when extensions define their own stages and display different results? Operators move between extensions and still need to know which stage is running.",
+      "provider": "local"
+    },
+    "ms": 66021,
+    "response": {
+      "queries": {
+        "task": "host‑control of workflow stages",
+        "mechanism": "role‑based UI ownership in modular systems",
+        "alternative": "extension‑driven stage autonomy"
+      },
+      "considered": [
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+          "passage": "308"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12778"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12229"
+        },
+        {
+          "project": "E:\\Programming\\agent_swarm",
+          "kind": "chat",
+          "record": "01a2abd3-8adb-7662-9c64-76c327aecc9b",
+          "passage": "448"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "passage": "12374"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "passage": "12485"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Stage‑1 jobs should be spread across independent baselines/source‑packet jobs, while stage‑2 jobs should wait until those source IDs are recorded as finished in MLflow.",
+          "transfer": "When a host must own a workflow screen that hosts extensions, it should own the *stage‑boundary logic*—the point at which the host decides a stage is complete and the next stage can begin—rather than the individual jobs that extensions run.",
+          "limit": "The analogy breaks if extensions need to coordinate across stages (e.g., a downstream extension depends on a result from an upstream extension that is still running). In that case the host cannot simply hand off ownership of the boundary; it must provide a shared state or event bus.",
+          "action": "Define a lightweight event‑driven API on the host that emits a “stage‑complete” signal once all jobs in the current stage (tracked via MLflow or similar) are finished, and let extensions subscribe to that signal to start their own stages.",
+          "review": "The excerpt explicitly mentions stage‑1 and stage‑2 job sequencing, and the transfer proposes a stage‑boundary API that directly addresses the host’s ownership of stage transitions, which is the core of the brief.",
+          "citation": {
+            "project": "E:\\Programming\\NURESA",
+            "kind": "chat",
+            "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+            "passage": "308",
+            "quote": "I’m checking both plans now: stage 1 should spread the independent baselines/source-packet jobs; stage 2 should spread overlays once those source IDs are already recorded as finished in MLflow."
+          },
+          "id": "e8ce6931-9edf-4af6-8a17-a674452a1965"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "2.2-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\NURESA",
+      "passage": "308"
+    },
+    "ms": 307,
+    "response": {
+      "passage": "308",
+      "kind": "chat",
+      "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+      "part": "msg_0843d3b5c464ae9d016a8f76d5e35c87d2baa90b49b806d5d9",
+      "first_char": 0,
+      "char_count": 193,
+      "excerpt": "I’m checking both plans now: stage 1 should spread the independent baselines/source-packet jobs; stage 2 should spread overlays once those source IDs are already recorded as finished in MLflow.",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.3",
+    "project": "Quorum",
+    "tool": "find_connections",
+    "args": {
+      "task": "Which parts of the workflow screen should the host own when extensions define their own stages and display different results? Operators move between extensions and still need to know which stage is running. Each extension supplies its stages in configuration. The same navigation should work even if its result types change.",
+      "provider": "local"
+    },
+    "ms": 52810,
+    "response": {
+      "queries": {
+        "task": "workflow screen ownership extensions stages",
+        "mechanism": "cross‑extension stage navigation consistency",
+        "alternative": "operator stage awareness without extension control"
+      },
+      "considered": [
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f80c0-211e-78b1-bea4-137f46d4a490",
+          "passage": "191"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12432"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "passage": "12374"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+          "passage": "307"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f5961-c3a7-7e51-91e9-17d7c5a04187",
+          "passage": "107"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13185"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The workflow is split into a “stage‑1” that creates packets and baselines, followed by a full composition run that skips already‑completed steps.",
+          "transfer": "Treat the host screen as a *two‑tier navigator*: a top‑level tab that always shows the current extension’s stage list, and a persistent status bar that displays the global stage index (e.g., “Stage 3 of 7”). The status bar is independent of the extension’s result type, so operators can see which logical step is running even if the underlying data shape changes.",
+          "limit": "The status bar cannot convey the internal state of a stage (e.g., whether a packet is still being generated) because that is extension‑specific; the host must rely on the extension to emit a simple “completed” flag.",
+          "action": "Implement a lightweight event bus where each extension publishes a `stageCompleted(stageId)` event; the host updates the status bar accordingly and keeps the navigation tabs in sync.",
+          "review": "The excerpt describes the intended flow and the candidate’s transfer explicitly maps that flow to a two‑tier navigator, giving a concrete UI pattern that satisfies the brief.",
+          "citation": {
+            "project": "E:\\Programming\\NURESA",
+            "kind": "chat",
+            "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+            "passage": "307",
+            "quote": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out."
+          },
+          "id": "c3e83912-bac0-4eee-aee7-5a38a3dabf2f"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "2.3-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\NURESA",
+      "passage": "307"
+    },
+    "ms": 197,
+    "response": {
+      "passage": "307",
+      "kind": "chat",
+      "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+      "part": "msg_0843d3b5c464ae9d016a8f76c5911087d297185a7794a327bd",
+      "first_char": 0,
+      "char_count": 203,
+      "excerpt": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out.",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.1",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run?",
+      "provider": "local"
+    },
+    "ms": 51073,
+    "response": {
+      "queries": {
+        "task": "inspect single iteration of long‑running job",
+        "mechanism": "step‑by‑step replay in distributed tracing",
+        "alternative": "snapshotting versus live monitoring"
+      },
+      "considered": [
+        {
+          "project": "E:\\Programming\\agent_swarm",
+          "kind": "chat",
+          "record": "01a228a4-d1e9-7f62-adc3-5315fd943514",
+          "passage": "381"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "b8fff04fe74db8264e0de8bfbb95cea435c0b76c777edb542494a7168285d5e4",
+          "passage": "8288"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12746"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f7feb-f1a6-77d2-ae9e-06d4b506addf",
+          "passage": "167"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13106"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "88d016c43871753e816507b141e81c21e173c7f10fd3e9c99624c694736b8f47",
+          "passage": "3812"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Checkpoints after each task are stored so a crash‑recovery can resume from the last successful iteration.",
+          "transfer": "Persist a lightweight snapshot of the job state after every iteration; this lets you replay or inspect that iteration without re‑running the whole job.",
+          "limit": "The snapshot may not capture transient in‑memory diagnostics (e.g., GPU memory usage) that only exist during execution.",
+          "action": "Add a post‑iteration hook that writes a JSON log of key metrics (time, loss, resource usage) to a shared directory, and expose a CLI to load and display a chosen iteration’s log.",
+          "review": "The excerpt explicitly mentions checkpoints after each task, and the transfer/action describe persisting a snapshot and logging metrics per iteration, directly addressing the brief.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "b8fff04fe74db8264e0de8bfbb95cea435c0b76c777edb542494a7168285d5e4",
+            "passage": "8288",
+            "quote": "## Cell 11: Sequential fine-tuning loop\n\nCheckpoints after each task for crash recovery."
+          },
+          "id": "eeea443c-5909-4634-a711-16e658fe22f8"
+        },
+        {
+          "observation": "Fetching recent runs and filtering status in Python can avoid re‑executing the entire pipeline.",
+          "transfer": "Use a lightweight query layer (e.g., a REST endpoint or a local SQLite DB) to pull only the metadata of the most recent iteration and display it in context of the overall run.",
+          "limit": "This approach only gives you high‑level status; it doesn’t let you step through the actual computation graph or see intermediate tensors.",
+          "action": "Implement a small HTTP service that exposes the latest iteration’s checkpoint and metrics, and build a web UI that overlays this data on the global run timeline.",
+          "review": "The excerpt talks about fetching recent runs; the transfer/action propose a lightweight query layer and UI to view the latest iteration, which satisfies the brief.",
+          "citation": {
+            "project": "E:\\Programming\\NURESA",
+            "kind": "chat",
+            "record": "019f7feb-f1a6-77d2-ae9e-06d4b506addf",
+            "passage": "167",
+            "quote": "I can avoid it entirely by fetching recent runs and filtering status in Python."
+          },
+          "id": "3e32b27a-d09d-4003-bcbf-c8240f5b78bb"
+        },
+        {
+          "observation": "The code explicitly iterates over a data loader, runs a forward pass, and then calls a consolidate routine per iteration.",
+          "transfer": "Instrument the iteration loop to emit a structured trace (e.g., using Python’s `trace` module or a custom logger) that records entry/exit times, tensor shapes, and any side‑effects, then store this trace alongside the checkpoint.",
+          "limit": "Tracing can introduce overhead and may miss asynchronous GPU events unless carefully synchronized.",
+          "action": "Wrap the iteration body in a context manager that captures timestamps and tensor metadata, writes them to a per‑iteration log file, and verifies that the log size stays below a configurable threshold.",
+          "review": "The excerpt shows the iteration loop; the transfer/action suggest instrumenting it with a context manager to log timestamps and tensor metadata, enabling inspection of a single iteration without losing overall context.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "88d016c43871753e816507b141e81c21e173c7f10fd3e9c99624c694736b8f47",
+            "passage": "3812",
+            "quote": "Iteration:\n            consol_iter = iter(task_train_loaders[task_idx])\n            data, _ = next(consol_iter)\n        c4.eval()\n        with torch.no_grad():\n            _ = c4(data.to(DEVICE), task_idx)\n            c4.update_M()\n        c4.consolidate()\n    c4_times.append(time.time() - t0)\n\n    # Cross-task evaluation\n    # Recalibrate BatchNorm for vault mode before evaluating C4\n    recalibrate_batchnorm(c4, task_train_loaders, list(range(task_idx + 1)), use_vault=True)\n    c1_accs = [eval"
+          },
+          "id": "d6711bb8-8189-4cc3-9926-8a07d0f2e39a"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "8288"
+    },
+    "ms": 308,
+    "response": {
+      "passage": "8288",
+      "kind": "document",
+      "record": "b8fff04fe74db8264e0de8bfbb95cea435c0b76c777edb542494a7168285d5e4",
+      "part": "22",
+      "first_char": 0,
+      "char_count": 88,
+      "excerpt": "## Cell 11: Sequential fine-tuning loop\n\nCheckpoints after each task for crash recovery.",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\NURESA",
+      "passage": "167"
+    },
+    "ms": 284,
+    "response": {
+      "passage": "167",
+      "kind": "chat",
+      "record": "019f7feb-f1a6-77d2-ae9e-06d4b506addf",
+      "part": "item-15",
+      "first_char": 0,
+      "char_count": 79,
+      "excerpt": "I can avoid it entirely by fetching recent runs and filtering status in Python.",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "3812"
+    },
+    "ms": 312,
+    "response": {
+      "passage": "3812",
+      "kind": "document",
+      "record": "88d016c43871753e816507b141e81c21e173c7f10fd3e9c99624c694736b8f47",
+      "part": "9",
+      "first_char": 3000,
+      "char_count": 1000,
+      "excerpt": "Iteration:\n            consol_iter = iter(task_train_loaders[task_idx])\n            data, _ = next(consol_iter)\n        c4.eval()\n        with torch.no_grad():\n            _ = c4(data.to(DEVICE), task_idx)\n            c4.update_M()\n        c4.consolidate()\n    c4_times.append(time.time() - t0)\n\n    # Cross-task evaluation\n    # Recalibrate BatchNorm for vault mode before evaluating C4\n    recalibrate_batchnorm(c4, task_train_loaders, list(range(task_idx + 1)), use_vault=True)\n    c1_accs = [evaluate_baseline(c1,       task_test_loaders[j], j) for j in range(task_idx + 1)]\n    c2_accs = [evaluate_baseline(c2_model, task_test_loaders[j], j) for j in range(task_idx + 1)]\n    c3_accs = [evaluate_baseline(c3,       task_test_loaders[j], j) for j in range(task_idx + 1)]\n    c4_accs = [evaluate_vault(c4,          task_test_loaders[j], j, use_vault=True) for j in range(task_idx + 1)]\n    c1_cross.append(c1_accs); c2_cross.append(c2_accs)\n    c3_cross.append(c3_accs); c4_cross.append(c4_accs)\n\n",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.2",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run? A run can contain repeated loops and multiple attempts at one step.",
+      "provider": "local"
+    },
+    "ms": 33525,
+    "response": {
+      "queries": {
+        "task": "inspect single iteration of long job",
+        "mechanism": "step‑by‑step log replay",
+        "alternative": "snapshot diff comparison"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a20e7d4a5e1011f391543149cbeac66379a17875985eacd7c8054961923d6869",
+          "passage": "5388"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d657bac1444eb410e475f7247c3e0a41a5d916d39b64fbeaf67e3c867a211444",
+          "passage": "10952"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ec08ced28a5cf249943b3a73de15a9ab8e1ef20f591858a44d6d88141bfef209",
+          "passage": "7227"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12100"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "1cfc07f2ecd222e04c637de7535a432dea502d844932e7444d81d8da8b20bde0",
+          "passage": "5494"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a3b3dd2b3070c0f8c6f153113f27614217e8e27bd8493d5c5518c20283670fe4",
+          "passage": "10479"
+        }
+      ],
+      "connections": [],
+      "reason": "No useful connection found",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.3",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run? A run can contain repeated loops and multiple attempts at one step. Operators need both readable outcomes and the original inputs, outputs and errors when diagnosing a failed attempt.",
+      "provider": "local"
+    },
+    "ms": 54430,
+    "response": {
+      "queries": {
+        "task": "inspect single iteration of long‑running job",
+        "mechanism": "event‑driven logging and replay in workflow engines",
+        "alternative": "state‑snapshot debugging vs. real‑time monitoring"
+      },
+      "considered": [
+        {
+          "project": "E:\\Programming\\agent_swarm",
+          "kind": "chat",
+          "record": "01a228a4-d1e9-7f62-adc3-5315fd943514",
+          "passage": "381"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13106"
+        },
+        {
+          "project": "E:\\Programming\\agent_swarm",
+          "kind": "chat",
+          "record": "01a22906-6ce2-7b13-9df9-bd0318119f11",
+          "passage": "392"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f7feb-f1a6-77d2-ae9e-06d4b506addf",
+          "passage": "167"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f54a9-1e9f-70e2-b613-b2ecbce40537",
+          "passage": "74"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "88d016c43871753e816507b141e81c21e173c7f10fd3e9c99624c694736b8f47",
+          "passage": "3812"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The operator can audit storage by run‑type and identify unnecessary duplication while still preserving replay and UI functionality.",
+          "transfer": "Maintain a per‑run, per‑record‑type index that tracks the first occurrence of each artifact and stores only a reference for subsequent duplicates. The UI can dereference these references on demand, keeping the overall run context intact.",
+          "limit": "This works when artifacts are immutable and can be safely referenced; it breaks if an artifact is mutated after the first write (e.g., a log file that is appended during the run).",
+          "action": "Implement a lightweight deduplication layer in the storage backend that records a hash for each artifact and replaces subsequent writes with a pointer to the original copy. Add a validation step that checks for mutation before dereferencing.",
+          "review": "The excerpt explicitly asks for auditing storage by run and record type, which the observation addresses. The transfer proposes a concrete deduplication scheme that preserves replay/UI, directly advancing the brief.",
+          "citation": {
+            "project": "E:\\Programming\\agent_swarm",
+            "kind": "chat",
+            "record": "01a22906-6ce2-7b13-9df9-bd0318119f11",
+            "passage": "392",
+            "quote": "Can you audit the storage breakdown by run and record type, identify unnecessary duplication, and propose how to consolidate it without losing replay or UI functionality?"
+          },
+          "id": "c07e417b-f1ba-43fd-aefe-3a3bdd894645"
+        },
+        {
+          "observation": "Live progress bars that rewrite the same line with `\\r` can appear frozen until a newline is printed, causing operators to miss intermediate states.",
+          "transfer": "Buffer output until a newline or a flush interval, then emit a single consolidated line to the UI. This preserves the real‑time feel while ensuring that each iteration’s output is captured for later replay.",
+          "limit": "The buffering strategy loses the ability to show truly real‑time character‑by‑character updates (e.g., a spinner), and it may introduce a slight delay that operators find unacceptable in very short iterations.",
+          "action": "Wrap the stdout stream in a custom writer that buffers until a newline or a configurable timeout, then forwards the block to the UI. Add a configuration flag to toggle between buffered and raw streaming for debugging sessions.",
+          "review": "The excerpt describes a frozen live view due to `\\r` handling. The observation notes this problem, and the transfer offers a buffering strategy that captures each iteration’s output for later replay, satisfying the brief’s need for readable outcomes.",
+          "citation": {
+            "project": "E:\\Programming\\NURESA",
+            "kind": "chat",
+            "record": "019f54a9-1e9f-70e2-b613-b2ecbce40537",
+            "passage": "74",
+            "quote": "The configured refresh is `0.25s`, but the old stream capture only added output after a newline; progress bars usually rewrite the same line with `\\r`, so the live view could look frozen until a library eventually printed a real newline."
+          },
+          "id": "1461f7f7-5671-41a4-a643-4f4158075c02"
+        },
+        {
+          "observation": "The iteration code shows a pattern of loading a batch, running inference, updating state, and consolidating, but it does not expose the original inputs or errors to the operator when a failure occurs.",
+          "transfer": "Wrap each iteration in a try/except that logs the input batch, the exception stack trace, and any intermediate state before re‑raising. Store this log as a separate record type tied to the run ID so the operator can drill down without losing context.",
+          "limit": "If the batch is large, logging the entire input may consume excessive storage and slow down the job; the approach also assumes that the exception is caught early enough to capture the state before it is corrupted.",
+          "action": "Add a decorator around the iteration loop that captures `data`, `task_idx`, and any exception, writes them to a structured JSON record, and links the record to the current run. Verify that the storage deduplication layer can handle these logs efficiently.",
+          "review": "The excerpt shows iteration code but lacks failure diagnostics. The observation points out this gap, and the transfer suggests wrapping the loop to log inputs, errors, and state, which gives operators the original inputs and errors needed for diagnosis.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "88d016c43871753e816507b141e81c21e173c7f10fd3e9c99624c694736b8f47",
+            "passage": "3812",
+            "quote": "Iteration:\n            consol_iter = iter(task_train_loaders[task_idx])\n            data, _ = next(consol_iter)\n        c4.eval()\n        with torch.no_grad():\n            _ = c4(data.to(DEVICE), task_idx)\n            c4.update_M()\n        c4.consolidate()\n    c4_times.append(time.time() - t0)\n\n    # Cross-task evaluation\n    # Recalibrate BatchNorm for vault mode before evaluating C4\n    recalibrate_batchnorm(c4, task_train_loaders, list(range(task_idx + 1)), use_vault=True)\n    c1_accs = [eval"
+          },
+          "id": "cf614710-2e22-4c49-ab60-563f21a68219"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\agent_swarm",
+      "passage": "392"
+    },
+    "ms": 323,
+    "response": {
+      "passage": "392",
+      "kind": "chat",
+      "record": "01a22906-6ce2-7b13-9df9-bd0318119f11",
+      "part": "01a2592c-3078-77c2-9c9a-00756735d899",
+      "first_char": 0,
+      "char_count": 170,
+      "excerpt": "Can you audit the storage breakdown by run and record type, identify unnecessary duplication, and propose how to consolidate it without losing replay or UI functionality?",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\NURESA",
+      "passage": "74"
+    },
+    "ms": 258,
+    "response": {
+      "passage": "74",
+      "kind": "chat",
+      "record": "019f54a9-1e9f-70e2-b613-b2ecbce40537",
+      "part": "item-7",
+      "first_char": 0,
+      "char_count": 237,
+      "excerpt": "The configured refresh is `0.25s`, but the old stream capture only added output after a newline; progress bars usually rewrite the same line with `\\r`, so the live view could look frozen until a library eventually printed a real newline.",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "3812"
+    },
+    "ms": 396,
+    "response": {
+      "passage": "3812",
+      "kind": "document",
+      "record": "88d016c43871753e816507b141e81c21e173c7f10fd3e9c99624c694736b8f47",
+      "part": "9",
+      "first_char": 3000,
+      "char_count": 1000,
+      "excerpt": "Iteration:\n            consol_iter = iter(task_train_loaders[task_idx])\n            data, _ = next(consol_iter)\n        c4.eval()\n        with torch.no_grad():\n            _ = c4(data.to(DEVICE), task_idx)\n            c4.update_M()\n        c4.consolidate()\n    c4_times.append(time.time() - t0)\n\n    # Cross-task evaluation\n    # Recalibrate BatchNorm for vault mode before evaluating C4\n    recalibrate_batchnorm(c4, task_train_loaders, list(range(task_idx + 1)), use_vault=True)\n    c1_accs = [evaluate_baseline(c1,       task_test_loaders[j], j) for j in range(task_idx + 1)]\n    c2_accs = [evaluate_baseline(c2_model, task_test_loaders[j], j) for j in range(task_idx + 1)]\n    c3_accs = [evaluate_baseline(c3,       task_test_loaders[j], j) for j in range(task_idx + 1)]\n    c4_accs = [evaluate_vault(c4,          task_test_loaders[j], j, use_vault=True) for j in range(task_idx + 1)]\n    c1_cross.append(c1_accs); c2_cross.append(c2_accs)\n    c3_cross.append(c3_accs); c4_cross.append(c4_accs)\n\n",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.1",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one?",
+      "provider": "local"
+    },
+    "ms": 58536,
+    "response": {
+      "queries": {
+        "task": "reuse of pre‑trained model outputs",
+        "mechanism": "knowledge distillation in computer vision",
+        "alternative": "fine‑tuning versus transfer learning"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+          "passage": "11988"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+          "passage": "12002"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "8d60d7217aa3a2fb268e15f5afcdaecf26c0ed5e34a077e976c4c43252796796",
+          "passage": "13414"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+          "passage": "13502"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "665d91895ad9606f041bb0abe1a5c03f9834177793ba50f3d4e69b722fc6d85e",
+          "passage": "13709"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12416"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Experiment 10 proposes a protocol to transfer memory registers from a larger source model to a smaller target model via layer‑matching, projection adapters, and a learned translator.",
+          "transfer": "The idea that a small model can *reuse* the distilled knowledge of a larger one by mapping its internal representations (rather than re‑training from scratch) is directly applicable to any scenario where a large pre‑trained network exists but only a lightweight inference‑only model is deployable.",
+          "limit": "The protocol assumes a shared or at least compatible architecture (e.g., transformer layers of similar dimensionality). In practice, heterogeneous architectures (e.g., a convolutional backbone feeding a transformer head) would break the simple layer‑matching step, requiring more sophisticated adapters or re‑parameterization.",
+          "action": "Prototype a lightweight adapter that projects a 12‑layer BERT‑style encoder’s hidden states into a 6‑layer distilled encoder, then fine‑tune the adapter on a small downstream dataset to validate the transfer protocol.",
+          "review": "The excerpt explicitly describes a protocol for transferring memory registers from a larger to a smaller model, directly addressing the question of reuse.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+            "passage": "13502",
+            "quote": "payload with small performance loss\n```\n\n### Experiment 10: Cross-Architecture Transfer\n\nPurpose:\n\nTest the more ambitious claim that memories can move between different model sizes or architectures.\n\nProtocol:\n\n1. Train larger source model.\n2. Extract memory registers.\n3. Map into smaller model by:\n   - layer matching\n   - projection adapter\n   - learned memory translator\n4. Compare to distillation and adapter transfer.\n\nSuccess criteria:\n\n- smaller model improves from transferred memory\n- tran"
+          },
+          "id": "90517214-8813-4f6a-9dc4-cde23269fcab"
+        },
+        {
+          "observation": "Sequence‑to‑sequence distillation uses a teacher’s synthetic output to train a student, requiring only a single pass of the teacher.",
+          "transfer": "This demonstrates that a smaller model can *reuse* the teacher’s inference results without re‑executing the full training pipeline, saving compute and data labeling effort.",
+          "limit": "The approach is efficient only when the teacher’s output space matches the student’s (e.g., same vocab or output format). If the student has a different output representation (e.g., a classification head vs. a generative decoder), the synthetic outputs may not be directly usable, necessitating additional mapping or re‑tokenization steps.",
+          "action": "Implement a cross‑model distillation pipeline where a large LSTM encoder‑decoder generates synthetic summaries for a smaller Transformer decoder, then evaluate whether the student can learn from these outputs without access to the original training data.",
+          "review": "The excerpt cites sequence‑to‑sequence distillation, a concrete method where a small model learns from a large teacher’s outputs, satisfying both observation and transfer.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+            "passage": "12002",
+            "quote": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effective"
+          },
+          "id": "6746000d-50a5-4302-9a18-0a7c35842f6c"
+        },
+        {
+          "observation": "Cross‑model KV cache transfer maps key‑value pairs from one model’s cache to another, exploiting redundancy within and across models.",
+          "transfer": "This shows that a smaller model can *reuse* cached intermediate representations computed by a larger model, potentially reducing inference latency and memory usage for the smaller model.",
+          "limit": "KV cache entries are tightly coupled to the model’s attention dimensions and positional encodings; transferring them across models with different hidden sizes or attention heads can lead to misaligned keys/values, causing degraded performance or numerical instability.",
+          "action": "Design a projection layer that rescales and re‑indexes KV cache entries from a 24‑layer GPT‑large to a 12‑layer GPT‑small, then benchmark inference speed and accuracy on a standard language modeling benchmark.",
+          "review": "The excerpt details cross‑model KV cache transfer, a specific technique that lets a smaller model reuse cached representations from a larger one, meeting the criteria.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+            "passage": "12416",
+            "quote": "s pipeline generalizes intra-model KV reuse. Cross-layer sharing [Brandon et al., 2024,\nWu and Tu, 2024, Chang et al., 2025] exploits redundancy within a model, and prefix caching [Zheng\net al., 2024, Gim et al., 2024] reuses KV across requests of the same model. Cross-model KV cache\ntransfer maps the cache values from one model to another.\nPreprint.\narXiv:2608.03893v1  [cs.LG]  4 Aug 2026"
+          },
+          "id": "83e439ef-46dc-4dde-a5fa-cbac2c5ca694"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13502"
+    },
+    "ms": 264,
+    "response": {
+      "passage": "13502",
+      "kind": "document",
+      "record": "b8fe4f824b26379f2d2c919a39676b448275a407cce6c1c320d93691a32fe54b",
+      "part": "1",
+      "first_char": 18000,
+      "char_count": 1000,
+      "excerpt": "payload with small performance loss\n```\n\n### Experiment 10: Cross-Architecture Transfer\n\nPurpose:\n\nTest the more ambitious claim that memories can move between different model sizes or architectures.\n\nProtocol:\n\n1. Train larger source model.\n2. Extract memory registers.\n3. Map into smaller model by:\n   - layer matching\n   - projection adapter\n   - learned memory translator\n4. Compare to distillation and adapter transfer.\n\nSuccess criteria:\n\n- smaller model improves from transferred memory\n- transfer is cheaper than distillation\n- memory mapping is stable across seeds\n\nThis is higher risk, but commercially powerful if it works.\n\n### Experiment 11: Partner Pilot Demo\n\nPurpose:\n\nCreate a buyer-readable proof of value.\n\nPick one practical scenario:\n\n- personalized wearable model\n- enterprise assistant profile transfer\n- robotics fleet update\n- protein model domain adaptation\n\nBuild a demo showing:\n\n```text\none source learns\nmemory is extracted\nmany instances receive memory\nperformance impr",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12002"
+    },
+    "ms": 393,
+    "response": {
+      "passage": "12002",
+      "kind": "document",
+      "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+      "part": "3",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effectiveness of sequence-\nlevel distillation (Costa-jussà et al., 2022; Behnke\net al., 2021; Bogoychev et al., 2020). In our work,\nwe adopt sequence-level distillation using the out-\nput of gpt-3.5-turbo to train our model. Our\napproach stands out by training on a significantly\nlarger dataset and distilling it into much smaller\nmodels. Additionally, we provide various student\nmodels as part of our contributions.\n3 Dataset Generation\nOur approach involves the distillation of knowledge\nfrom large language",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12416"
+    },
+    "ms": 253,
+    "response": {
+      "passage": "12416",
+      "kind": "document",
+      "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+      "part": "1",
+      "first_char": 3000,
+      "char_count": 392,
+      "excerpt": "s pipeline generalizes intra-model KV reuse. Cross-layer sharing [Brandon et al., 2024,\nWu and Tu, 2024, Chang et al., 2025] exploits redundancy within a model, and prefix caching [Zheng\net al., 2024, Gim et al., 2024] reuses KV across requests of the same model. Cross-model KV cache\ntransfer maps the cache values from one model to another.\nPreprint.\narXiv:2608.03893v1  [cs.LG]  4 Aug 2026",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.2",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one? The repeated work happens before the first generated token; we can learn a translation once.",
+      "provider": "local"
+    },
+    "ms": 60539,
+    "response": {
+      "queries": {
+        "task": "reuse pre‑generated translation work",
+        "mechanism": "knowledge distillation across model sizes",
+        "alternative": "full fine‑tuning from scratch"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dda1f2e4a6181c41f528e8372f5ac440e12b0e648e40b0f2b698f79c0caeec53",
+          "passage": "12486"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+          "passage": "12002"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+          "passage": "11967"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "8d60d7217aa3a2fb268e15f5afcdaecf26c0ed5e34a077e976c4c43252796796",
+          "passage": "13413"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "95f042105a4a5a6fe941ad3a72b11eef6282bff38afc1b7c3eb6d2f98ec44b47",
+          "passage": "11595"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "97e302caabd923f4576e192acc46c54007861efdfd02de6fcbe1504f854d296c",
+          "passage": "5639"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Sequence‑to‑sequence models can be distilled by feeding the teacher’s synthetic output to the student, requiring only a single forward pass of the teacher.",
+          "transfer": "Reuse the teacher’s pre‑generated translation (or any other sequence) as a static cache that the smaller model can read from, eliminating the need to recompute the same encoder‑decoder pass for every new input.",
+          "limit": "The teacher’s output is only useful for the exact task and domain it was trained on; it cannot adapt to new prompts or contexts that diverge from the cached examples.",
+          "action": "Implement a lightweight lookup table that stores the teacher’s pre‑computed translations for a representative set of prompts, and have the student model query this table before generating its own output.",
+          "review": "The excerpt cites sequence‑to‑sequence distillation (Kim & Rush 2016) and notes that the teacher only needs to be run once, directly supporting the observation that a smaller model can reuse work already performed by a larger one. The transfer idea of caching the teacher’s output and having the student read it is a concrete, actionable step that advances the brief by eliminating repeated encoder‑decoder passes.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+            "passage": "12002",
+            "quote": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effective"
+          },
+          "id": "b1ce3328-7045-41b3-a16e-7763aeebaeb5"
+        },
+        {
+          "observation": "The NURESA overlay technique injects a frozen SFT‑trained sub‑network into a fresh base model, achieving zero‑training performance on a new task.",
+          "transfer": "Apply a similar overlay: keep a small, task‑specific module (e.g., a LoRA adapter or a set of fine‑tuned neurons) trained on the large model, then copy it into the smaller model’s architecture so the small model can benefit from the large model’s work without re‑training from scratch.",
+          "limit": "The overlay assumes architectural compatibility; if the small model’s layer dimensions differ, the injected weights may not align, leading to degraded performance or runtime errors.",
+          "action": "Prototype a LoRA‑style adapter trained on the large model, then copy its weight matrices into the corresponding layers of the smaller model and evaluate on a held‑out validation set.",
+          "review": "The excerpt describes the NURESA overlay technique, which injects a frozen sub‑network from a larger model into a fresh base model, demonstrating a concrete method for a smaller model to benefit from a larger model’s work without retraining. The proposed transfer of a LoRA‑style adapter mirrors this idea and provides a clear, actionable action that aligns with the brief.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "95f042105a4a5a6fe941ad3a72b11eef6282bff38afc1b7c3eb6d2f98ec44b47",
+            "passage": "11595",
+            "quote": "# NURESA × ESM2-150M: AAV Fitness Prediction\n\n**Experiment:** Compare three approaches on the AAV mutational landscape task (FLIP benchmark):\n1. **Base ESM2-150M** — frozen embeddings + prediction head (no fine-tuning)\n2. **SFT ESM2-150M** — full model fine-tuning (standard approach)\n3. **NURESA Overlay ESM2-150M** — vault injection from SFT into fresh base model (zero training on target task)\n\n**Metric:** Spearman correlation on held-out test set\n\n**Reference baselines (Schmirler et al. 2024):*"
+          },
+          "id": "212dff78-f7de-4617-95a2-6f291c35ce6f"
+        },
+        {
+          "observation": "LoRA fine‑tuning achieves performance comparable to full‑model fine‑tuning while only updating a tiny fraction of parameters.",
+          "transfer": "Use LoRA to transfer the large model’s learned translation logic into the small model: train a LoRA adapter on the large model’s outputs, then apply that adapter to the small model, effectively re‑using the large model’s computation with minimal overhead.",
+          "limit": "LoRA’s effectiveness depends on the similarity of the two models’ base weights; if the small model is too different, the adapter may not capture the large model’s behavior accurately.",
+          "action": "Train a LoRA adapter on the large model’s translation task, then load the adapter into the small model and run a side‑by‑side comparison of translation quality versus the large model alone.",
+          "review": "The excerpt reports that LoRA fine‑tuning achieves performance comparable to full‑model fine‑tuning, directly supporting the observation that a smaller model can reuse a larger model’s learned behavior. The suggested transfer—training a LoRA adapter on the large model and loading it into the small model—is a specific, actionable step that advances the brief by reusing the large model’s computation.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+            "passage": "11967",
+            "quote": "5 Full model fine-tuning vs LoRA\nAnalog to the main result heatmap (Fig. 1) we compute the percentage differences between the LoRA fine-tuned and fully\nfine-tuned models (1) here:\n∆(PT ) = per f ormance(PT )LoRA − per f ormance(PT ) f ull_model (1)\nFig. S2 confirms, that LoRA reaches a similar performance when compared to fine-tuning of the entire model. While there are\nsome exceptions, the difference is not significant for most model / prediction task (PT) combinations. The average improvement"
+          },
+          "id": "4490831b-e55d-4088-8b78-923e04a4097e"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12002"
+    },
+    "ms": 164,
+    "response": {
+      "passage": "12002",
+      "kind": "document",
+      "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+      "part": "3",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "teacher’s representation, such as logits, output prob-\nability, or intermediate activation (Sanh et al., 2019;\nJiao et al., 2020; Mirzadeh et al., 2020; Wang et al.,\n2020; Zhao et al., 2022). For sequence-to-sequence\nmodels, sequence-level distillation was introduced\nby Kim and Rush (2016), where a synthetic out-\nput generated by the teacher model is used to train\nthe student. This approach is efficient as it only\nrequires running the teacher model once. Previous\nresearch has shown the effectiveness of sequence-\nlevel distillation (Costa-jussà et al., 2022; Behnke\net al., 2021; Bogoychev et al., 2020). In our work,\nwe adopt sequence-level distillation using the out-\nput of gpt-3.5-turbo to train our model. Our\napproach stands out by training on a significantly\nlarger dataset and distilling it into much smaller\nmodels. Additionally, we provide various student\nmodels as part of our contributions.\n3 Dataset Generation\nOur approach involves the distillation of knowledge\nfrom large language",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "11595"
+    },
+    "ms": 308,
+    "response": {
+      "passage": "11595",
+      "kind": "document",
+      "record": "95f042105a4a5a6fe941ad3a72b11eef6282bff38afc1b7c3eb6d2f98ec44b47",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 741,
+      "excerpt": "# NURESA × ESM2-150M: AAV Fitness Prediction\n\n**Experiment:** Compare three approaches on the AAV mutational landscape task (FLIP benchmark):\n1. **Base ESM2-150M** — frozen embeddings + prediction head (no fine-tuning)\n2. **SFT ESM2-150M** — full model fine-tuning (standard approach)\n3. **NURESA Overlay ESM2-150M** — vault injection from SFT into fresh base model (zero training on target task)\n\n**Metric:** Spearman correlation on held-out test set\n\n**Reference baselines (Schmirler et al. 2024):**\n- ESM2-150M embedding: 0.657 Spearman\n- ESM2-150M full fine-tune: 0.848 Spearman\n- ESM2-3B full fine-tune: 0.857 Spearman\n\n**Training settings from paper:** lr=2e-5, batch=8, epochs=10, 5 validations/epoch, full model fine-tuning (no LoRA)",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "11967"
+    },
+    "ms": 352,
+    "response": {
+      "passage": "11967",
+      "kind": "document",
+      "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+      "part": "7",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "5 Full model fine-tuning vs LoRA\nAnalog to the main result heatmap (Fig. 1) we compute the percentage differences between the LoRA fine-tuned and fully\nfine-tuned models (1) here:\n∆(PT ) = per f ormance(PT )LoRA − per f ormance(PT ) f ull_model (1)\nFig. S2 confirms, that LoRA reaches a similar performance when compared to fine-tuning of the entire model. While there are\nsome exceptions, the difference is not significant for most model / prediction task (PT) combinations. The average improvement\nacross all tasks, shown in the rightmost column, suggests that smaller models should be fully fine-tuned, while for ESM2 650M\nthe use of LoRA fine-tuning is preferable. Contrary to this we decided to still use the full model results for the 650M model\n(Table S4) to avoid another red (unsuccessful) tile for the Meltome task in Fig. 1.\nWhile full fine-tuning of larger models is possible with our available hardware (Fig. 5b), it is not practical due to the resulting\nsignificant longer training time",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.3",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "Can a smaller model reuse work already performed by a larger one? The repeated work happens before the first generated token; we can learn a translation once. The models are from one family. We need separate measures for prompt processing cost and the quality of what the smaller model generates.",
+      "provider": "local"
+    },
+    "ms": 55147,
+    "response": {
+      "queries": {
+        "task": "reuse pre‑generated translation in smaller model",
+        "mechanism": "knowledge distillation for prompt‑only reuse",
+        "alternative": "prompt‑tuning vs. full fine‑tuning"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "919117be0237444f6382bc64c49b3c2bf75c9464542ee37d9e077a88717ab6be",
+          "passage": "12001"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+          "passage": "11967"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12415"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "84c446487ea18bb8b0b3e4fa10ae44c41cc1aff8325727fe5d1878c7a466a5bf",
+          "passage": "11919"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "8d60d7217aa3a2fb268e15f5afcdaecf26c0ed5e34a077e976c4c43252796796",
+          "passage": "13413"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a64fc4912ac6bd54660173831b3bb106f378faba4ff2b7d2bced7bdb34749cda",
+          "passage": "13535"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Instruction distillation can make a small model competitive when the adaptation signal is strong",
+          "transfer": "Use a high‑quality, task‑specific instruction set (e.g., a distilled dataset from a large model) to fine‑tune the small model",
+          "limit": "The distillation signal may not capture all nuances of the large model’s internal representations, so the small model may still lag on out‑of‑distribution prompts",
+          "action": "Create a pilot distillation pipeline: generate a 10‑k instruction set from the large model, fine‑tune the small model, and benchmark on a held‑out domain set",
+          "review": "Excerpt cites instruction‑distillation literature showing small models can match large ones when the adaptation signal is strong, directly supporting the brief’s claim that a smaller model can reuse work from a larger one.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "a64fc4912ac6bd54660173831b3bb106f378faba4ff2b7d2bced7bdb34749cda",
+            "passage": "13535",
+            "quote": "uence tasks\n```\n\nWhy it matters:\n\nLiterature on instruction distillation supports the idea that smaller models can become surprisingly competitive when the adaptation signal is strong. This is the most plausible path for showing that NURESA helps a small model punch above its size.\n\nSuccess criteria:\n\n```text\nsmall NURESA approaches or beats large base on the domain task\nsmall NURESA beats small standard fine-tune\ngeneral retention does not collapse\ncompute cost is materially lower than the larg"
+          },
+          "id": "36e6b436-4bdf-4411-8a9d-097db7fd1ca9"
+        },
+        {
+          "observation": "Prefill cost scales with model size and is incurred each time a model swap occurs in a family",
+          "transfer": "When reusing a large model’s pre‑generated translation, only the small model’s prompt‑processing cost needs to be paid, saving the expensive prefill of the large model",
+          "limit": "The small model still needs to process the entire prompt, and if the prompt is very long, its KV cache may become a bottleneck, negating some savings",
+          "action": "Measure KV‑cache memory and latency for the small model on the target prompt length; if it exceeds a threshold, consider chunking or prompt‑compression techniques",
+          "review": "Excerpt explains that prefill cost scales with model size and is incurred on each swap, implying that reusing a large model’s pre‑generated translation would save the expensive prefill for the small model, aligning with the brief’s focus on prompt‑processing cost.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+            "passage": "12415",
+            "quote": "ices swap between different-sized\nmembers of a model family [Yang et al., 2025, Grattafiori et al., 2024]. Family members share core\narchitectural choices and substantial pretraining data, but differ in architectural details and training\nrecipe across scales. Both trends compound prefill cost. Long sessions stretch the prompt, and\neach model swap re-prefills the accumulated context on the receiver. Prefill is the forward pass that\npopulates the KV cache before generation. Its cost scales with mo"
+          },
+          "id": "af70cbd0-a63b-4a62-9c2f-3c32a2b542d4"
+        },
+        {
+          "observation": "LoRA fine‑tuning achieves performance comparable to full‑model fine‑tuning for most tasks",
+          "transfer": "Instead of full fine‑tuning the small model, apply LoRA adapters to it, leveraging the large model’s pre‑trained weights while keeping compute low",
+          "limit": "LoRA may not capture task‑specific nuances that full fine‑tuning would, especially for very small models where the adapter capacity is limited",
+          "action": "Implement a LoRA adapter on the small model, train on the distilled instruction set, and compare BLEU/accuracy to a fully fine‑tuned baseline",
+          "review": "Excerpt reports that LoRA fine‑tuning achieves comparable performance to full fine‑tuning, indicating a viable method for a small model to benefit from a large model’s knowledge without full retraining, matching the brief’s goal of reusing prior work.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+            "passage": "11967",
+            "quote": "5 Full model fine-tuning vs LoRA\nAnalog to the main result heatmap (Fig. 1) we compute the percentage differences between the LoRA fine-tuned and fully\nfine-tuned models (1) here:\n∆(PT ) = per f ormance(PT )LoRA − per f ormance(PT ) f ull_model (1)\nFig. S2 confirms, that LoRA reaches a similar performance when compared to fine-tuning of the entire model. While there are\nsome exceptions, the difference is not significant for most model / prediction task (PT) combinations. The average improvement"
+          },
+          "id": "6fa89480-7fe2-4ef1-88d0-b045c0f6d1f6"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "4.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13535"
+    },
+    "ms": 430,
+    "response": {
+      "passage": "13535",
+      "kind": "document",
+      "record": "a64fc4912ac6bd54660173831b3bb106f378faba4ff2b7d2bced7bdb34749cda",
+      "part": "1",
+      "first_char": 2000,
+      "char_count": 1000,
+      "excerpt": "uence tasks\n```\n\nWhy it matters:\n\nLiterature on instruction distillation supports the idea that smaller models can become surprisingly competitive when the adaptation signal is strong. This is the most plausible path for showing that NURESA helps a small model punch above its size.\n\nSuccess criteria:\n\n```text\nsmall NURESA approaches or beats large base on the domain task\nsmall NURESA beats small standard fine-tune\ngeneral retention does not collapse\ncompute cost is materially lower than the large model\n```\n\n## Experiment 3: C-Only / W-Frozen Adaptation\n\nPurpose:\n\nTest whether the base model can stay stable while `C` becomes the adaptive memory surface.\n\nConditions:\n\n```text\nfrozen small base\nsmall LoRA\nsmall full fine-tune\nsmall NURESA with only C updated\nlarge base\n```\n\nWhy it matters:\n\nThis aligns with the modular-memory argument: repeated in-weight learning causes forgetting and governance problems. If `W` stays frozen and `C` adapts, NURESA gets a clean commercial story:\n\n```text\nf",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12415"
+    },
+    "ms": 382,
+    "response": {
+      "passage": "12415",
+      "kind": "document",
+      "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+      "part": "1",
+      "first_char": 2000,
+      "char_count": 1000,
+      "excerpt": "ices swap between different-sized\nmembers of a model family [Yang et al., 2025, Grattafiori et al., 2024]. Family members share core\narchitectural choices and substantial pretraining data, but differ in architectural details and training\nrecipe across scales. Both trends compound prefill cost. Long sessions stretch the prompt, and\neach model swap re-prefills the accumulated context on the receiver. Prefill is the forward pass that\npopulates the KV cache before generation. Its cost scales with model size and prompt length. Prefix\ncaching mitigates this within a single model only.\nSince prefill’s output is the KV cache, reusing it across models reduces to a representation problem\nof transforming one model’s KV cache into another’s expected format. We call this cross-model KV\ncache transfer and restrict the present study to within-family transfer. The mapping is bidirectional.\nSmall-to-large transfer upgrades quality, and large-to-small reduces cost. Figure 1 illustrates the\npipeline. Thi",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "4.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "11967"
+    },
+    "ms": 306,
+    "response": {
+      "passage": "11967",
+      "kind": "document",
+      "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+      "part": "7",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "5 Full model fine-tuning vs LoRA\nAnalog to the main result heatmap (Fig. 1) we compute the percentage differences between the LoRA fine-tuned and fully\nfine-tuned models (1) here:\n∆(PT ) = per f ormance(PT )LoRA − per f ormance(PT ) f ull_model (1)\nFig. S2 confirms, that LoRA reaches a similar performance when compared to fine-tuning of the entire model. While there are\nsome exceptions, the difference is not significant for most model / prediction task (PT) combinations. The average improvement\nacross all tasks, shown in the rightmost column, suggests that smaller models should be fully fine-tuned, while for ESM2 650M\nthe use of LoRA fine-tuning is preferable. Contrary to this we decided to still use the full model results for the 650M model\n(Table S4) to avoid another red (unsuccessful) tile for the Meltome task in Fig. 1.\nWhile full fine-tuning of larger models is possible with our available hardware (Fig. 5b), it is not practical due to the resulting\nsignificant longer training time",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.1",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up?",
+      "provider": "local"
+    },
+    "ms": 47213,
+    "response": {
+      "queries": {
+        "task": "screening‑follow‑up decision",
+        "mechanism": "cost‑benefit trade‑off in diagnostic testing",
+        "alternative": "risk‑based versus threshold‑based screening"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13185"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "97e302caabd923f4576e192acc46c54007861efdfd02de6fcbe1504f854d296c",
+          "passage": "5672"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "2f5f33589dd21b7ba37ab4b74caab6f17ba80081bf6c6446d4a2edcefc498aed",
+          "passage": "8433"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12095"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "703433db5780d899f2bad86c746ff359a040e5690fcd1844f6f06929045ae1c8",
+          "passage": "7977"
+        },
+        {
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "kind": "chat",
+          "record": "01a0edcd-bd7b-7550-bccb-d99865ab9732",
+          "passage": "653"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The report will include per‑model and per‑category breakdowns, plus the achieved test catch and false‑alarm rates at thresholds chosen from training data.",
+          "transfer": "Use a data‑driven threshold‑selection process: compute the false‑alarm rate for each screening model and set a cost‑benefit cut‑off that triggers a more expensive follow‑up only when the false‑alarm rate falls below a target.",
+          "limit": "The approach assumes the training data distribution matches the real‑world population; if the prevalence of the condition changes, the chosen threshold may no longer be optimal.",
+          "action": "Run a pilot on a held‑out validation set: calculate false‑alarm and catch rates for each cheap screening model, then define a cost‑benefit rule (e.g., follow‑up only if false‑alarm < 5 %) and evaluate its impact on overall cost and missed cases.",
+          "review": "The excerpt confirms that false‑alarm and catch rates are available, establishing the observation needed for threshold‑based decisions. The transfer and action propose a concrete, data‑driven rule and a pilot to evaluate cost‑benefit, directly advancing the brief’s question about when to trigger a more expensive follow‑up.",
+          "citation": {
+            "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+            "kind": "chat",
+            "record": "01a0edcd-bd7b-7550-bccb-d99865ab9732",
+            "passage": "653",
+            "quote": "The report will include per-model and per-category breakdowns, plus the achieved test catch and false-alarm rates at thresholds chosen from training data."
+          },
+          "id": "5fc295f2-f698-41cd-b9ae-b459fbd1c067"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\neuralsignal\\neuralsignal",
+      "passage": "653"
+    },
+    "ms": 322,
+    "response": {
+      "passage": "653",
+      "kind": "chat",
+      "record": "01a0edcd-bd7b-7550-bccb-d99865ab9732",
+      "part": "msg_0bfa25e772e3164b016abbe5210e2487d0b6e8c283310fdf34",
+      "first_char": 0,
+      "char_count": 154,
+      "excerpt": "The report will include per-model and per-category breakdowns, plus the achieved test catch and false-alarm rates at thresholds chosen from training data.",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.2",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up? Many candidates share data and the initial measurement can be noisy.",
+      "provider": "local"
+    },
+    "ms": 46188,
+    "response": {
+      "queries": {
+        "task": "cheap screening → costly follow‑up decision",
+        "mechanism": "signal‑to‑noise trade‑off in quality control",
+        "alternative": "cost‑benefit threshold versus risk‑based triage"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13185"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12245"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a20e7d4a5e1011f391543149cbeac66379a17875985eacd7c8054961923d6869",
+          "passage": "5384"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+          "passage": "11976"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "53a5e9aca1f86c428463da5c64c97b0062387763c8aaaea64a06e567fa8b2838",
+          "passage": "7916"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+          "passage": "286"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Fine‑tuned models with a better initial representation consistently outperform those that start from a weaker representation (Fig. S4).",
+          "transfer": "Use an objective quality score of the initial model (or screening result) to decide whether to invest in a costly follow‑up test or training run.",
+          "limit": "The score is only a proxy; noisy or biased screening data can still mis‑rank models, so the rule must be calibrated against a validation set.",
+          "action": "Build a lightweight validation benchmark that measures initial representation quality, then set a threshold: if the score exceeds the threshold, trigger the expensive follow‑up; otherwise skip or defer.",
+          "review": "The excerpt explicitly links better initial representation to higher fine‑tuning performance, justifying a rule that uses an initial quality score to decide on costly follow‑ups.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+            "passage": "11976",
+            "quote": "o the best fine-tuned one (Fig. S4 marked as star).\nIn contrast, for the diverse datasets, the slightly higher gains seen for models with less optimal initial representations do not\nfully offset this initial gap between representations (Fig. S3). As resulting differences between fine-tuned models are significant\nhere, we suggest to select a model with good initial representation for these tasks.\nFigure S4. Impact of initial representation quality. Reuses the aggregated fine-tuning and pre-traine"
+          },
+          "id": "6d58ad00-a91d-4c99-b5ae-2491a1b78888"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.2-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "11976"
+    },
+    "ms": 320,
+    "response": {
+      "passage": "11976",
+      "kind": "document",
+      "record": "a081dfb24bf056a289091eb1798b8986b3eba821d64cadcfad8ea2df57ecb046",
+      "part": "10",
+      "first_char": 1000,
+      "char_count": 936,
+      "excerpt": "o the best fine-tuned one (Fig. S4 marked as star).\nIn contrast, for the diverse datasets, the slightly higher gains seen for models with less optimal initial representations do not\nfully offset this initial gap between representations (Fig. S3). As resulting differences between fine-tuned models are significant\nhere, we suggest to select a model with good initial representation for these tasks.\nFigure S4. Impact of initial representation quality. Reuses the aggregated fine-tuning and pre-trained embedding results\nfrom Table S3 - S6. Mapping initial representation quality (performance of pre-trained embeddings) to gains achieved from\nfine-tuning. The best model (average values) for each task marked as star. Analog to Fig. 1 and Fig. S5 we report performance\nof fully fine-tuned models for smaller ESM2 models up to 650M. Grey regression line with 95% confidence intervals. Source\ndata are provided as a Source Data file.\n10/15",
+      "current": true,
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.3",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up? Many candidates share data and the initial measurement can be noisy. We need an independent confirmation, a fixed compute budget and a record of candidates that failed to reproduce.",
+      "provider": "local"
+    },
+    "ms": 48497,
+    "response": {
+      "queries": {
+        "task": "cheap screening to expensive follow‑up decision",
+        "mechanism": "noisy initial measurement independent confirmation",
+        "alternative": "fixed compute budget candidate failure record"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13184"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "8b2ecc81fc36093619e3af37b9581efa830241c3e13232169bae535e444e0c60",
+          "passage": "10551"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+          "passage": "12795"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "fd671ad93049740ad5b2a257c1d37da23ca400f55de21e9a81fac521ddfc85ae",
+          "passage": "8235"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "b22258555df719db2950cb03f11139ae6915d9bf5e228f19ebdac515cabfc66d",
+          "passage": "10606"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e72646c3686bbdc2fbcb6ec1fd721cb38463fcb2a770222162582b74794acf01",
+          "passage": "12448"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "Every baseline comparison must use a matched compute or matched data budget, and the budget must be explicitly stated.",
+          "transfer": "When a cheap screening test is followed by a more expensive confirmatory test, log the exact compute budget (e.g., number of epochs, FLOPs, or GPU‑hours) used for each candidate so that later failures can be traced to insufficient resources rather than random noise.",
+          "limit": "The rule assumes a single, well‑defined budget; in practice budgets may be multi‑dimensional (time, memory, data volume) and hard to quantify uniformly across heterogeneous models.",
+          "action": "Add a metadata field to the screening pipeline that records the compute budget used for each candidate and enforce that any follow‑up test uses the same budget before declaring a failure.",
+          "review": "The excerpt explicitly states that every baseline comparison must use a matched compute or matched data budget and that the budget must be stated, directly supporting the observation that compute budgets should be recorded. The transfer and action propose adding a metadata field to log the compute budget for each candidate and enforcing consistent budgets for follow‑up tests, which concretely advances the brief by providing a mechanism to trace failures to resource limits rather than noise.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+            "passage": "12795",
+            "quote": "Organize\tbenchmarking\taround\tclaims,\tnot\taround\texperiments.\tEach\trun\tshould\texist\tto\tsupport\tor\tfalsify\ta\tspecific\tclaim,\tand\teach\tclaim\nshould\tcome\twith\tthe\tobjection\ta\tskeptical\treviewer\twould\traise\tand\tthe\tbenchmark\tthat\tanswers\tit.\n5.1\tReporting\tstandards\nMinimum\t3\tseeds\tper\theadline\tnumber\t(5\tpreferred).\tReport\tmean\tand\tstandard\tdeviation.\tA\tsingle-seed\tnumber\tis\tnot\ta\tresult.\nEvery\tbaseline\tcomparison\tmust\tuse\ta\tmatched\tcompute\tor\tmatched\tdata\tbudget.\tState\tthe\tbudget.\nReport\tvariance\tacr"
+          },
+          "id": "ae861ec3-e01f-46e6-abbd-f73f1951b91c"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "local",
+          "model": "gpt-oss:20b"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12795"
+    },
+    "ms": 317,
+    "response": {
+      "passage": "12795",
+      "kind": "document",
+      "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+      "part": "4",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "Organize\tbenchmarking\taround\tclaims,\tnot\taround\texperiments.\tEach\trun\tshould\texist\tto\tsupport\tor\tfalsify\ta\tspecific\tclaim,\tand\teach\tclaim\nshould\tcome\twith\tthe\tobjection\ta\tskeptical\treviewer\twould\traise\tand\tthe\tbenchmark\tthat\tanswers\tit.\n5.1\tReporting\tstandards\nMinimum\t3\tseeds\tper\theadline\tnumber\t(5\tpreferred).\tReport\tmean\tand\tstandard\tdeviation.\tA\tsingle-seed\tnumber\tis\tnot\ta\tresult.\nEvery\tbaseline\tcomparison\tmust\tuse\ta\tmatched\tcompute\tor\tmatched\tdata\tbudget.\tState\tthe\tbudget.\nReport\tvariance\tacross\trecipients\tfor\tany\tfleet\tor\tmulti-instance\tclaim.\nLog\truns,\tconfigs,\tseeds,\tand\toutputs\tso\tresults\tare\treproducible\tand\tdated.\n5.2\tBaselines\tthat\tactually\tmatter\nThe\tstrongest\tcriticism\tNURESA\twill\treceive\tis\t\"this\tis\tjust\tdistillation\tor\tparameter-efficient\tfine-tuning\trebranded.\"\tThe\tbenchmarks\tthat\nanswer\tit:\nKnowledge\tdistillation\t(source\tas\tteacher),\tmatched\tcompute.\nLoRA\t/\tparameter-efficient\tfine-tuning,\tmatched\tcompute.\nEWC\tand\tSynaptic\tIntelligence\tfor\tany\tcontinual-learning\tor\tforg",
+      "current": true,
+      "provenance": null
+    }
+  }
+]

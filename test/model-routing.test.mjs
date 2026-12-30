@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {catalog,readConfig} from '../src/config.mjs';
-import {routingList,saveTaskRouting,taskRoutes} from '../src/task-routing.mjs';
-import {createGateway} from '../src/llm-gateway.mjs';
+import {routingList,saveTaskRouting,taskRoutes} from '../src/inference/task-routing.mjs';
+import {createGateway} from '../src/inference/llm-gateway.mjs';
 import {migrate} from '../src/migrate.mjs';
 
 test('admin selections govern provider requests, admissions and stale saves',{skip:!process.env.MODEL_ROUTING_TEST_DB},async t=>{

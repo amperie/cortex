@@ -10,7 +10,7 @@ import {stringify} from 'yaml';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {migrate} from '../src/migrate.mjs';
-import {saveDocument} from '../src/knowledge.mjs';
+import {saveDocument} from '../src/ingestion/knowledge.mjs';
 import {readConfig} from '../src/config.mjs';
 
 test('browser graph traversal and arXiv discovery with explicit save',{skip:!process.env.LOOP_BROWSER_E2E,timeout:120000},async()=>{
@@ -23,7 +23,10 @@ const model=http.createServer(async(req,res)=>{
  const input=JSON.parse(body),schema=input.response_format.json_schema.schema.properties,prompt=input.messages[0].content;
  const external=prompt.includes('external literature');
  let value;
- if(schema.objective)value={objective:'Find cited evidence.',sufficient:'One verified source.',clarification:''};
+ if(schema.task)value={task:'Plugin Host',mechanism:'Researcher',alternative:'Quorum'};
+ else if(schema.connections)value={connections:[{source:'S1',observation:'The source describes a relationship to Plugin Host.',transfer:'Inspect the host as a reusable component.',limit:'No rendering contract is established.',action:'Inspect one extension contract.'}]};
+ else if(schema.checks?.items?.properties?.useful)value={checks:[{source:'S1',supported:true,useful:true,reason:'Names a specific follow-up and limit.'}]};
+ else if(schema.objective)value={objective:'Find cited evidence.',sufficient:'One verified source.',clarification:''};
  else if(schema.checks)value={answersQuestion:true,reason:'The answer identifies the requested source.',checks:[{index:0,unsupportedPremise:'',basis:'The relationship appears in the source.',sources:['E1']}]};
  else if(schema.next){
   const done=prompt.includes('"result":"E1"');
@@ -41,7 +44,7 @@ try{
  const v=(await db.query("INSERT INTO source_versions(account,project,source,native_id,content_hash,payload) VALUES($1,'Measurements','mongo-states','Researcher','browser',$2) RETURNING version",[account,{run_reference:'run-A'}])).rows[0].version;
  await db.query("UPDATE source_records SET current_version=$2 WHERE account=$1 AND project='Measurements'",[account,v]);
  await new Promise(ok=>model.listen(0,'127.0.0.1',ok));cfg.settings={};delete cfg.workerGrants;
- cfg.gpu='GPU-'+randomUUID();cfg.guidanceLibraries={[account]:{projects:{[project]:{readProjects:['Unassigned','Measurements']}}}};
+ cfg.gpu='GPU-'+randomUUID();cfg.accounts={[account]:{}};
  const config=join(dir,'config.yaml');await writeFile(config,stringify(cfg));
  await db.query('INSERT INTO llm_gpu_control(gpu_uuid,desired_enabled) VALUES($1,true)',[cfg.gpu]);
  await db.query("INSERT INTO llm_gpu_leases(gpu_uuid,generation,holder,expires_at) VALUES($1,0,$2,now()+interval '10 minutes')",[cfg.gpu,randomUUID()]);
@@ -58,8 +61,8 @@ try{
   const id=++seq,reply=new Promise(ok=>requests.set(id,ok));ws.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true}}));
   const m=await reply;requests.delete(id);if(m.result.exceptionDetails)throw Error(m.result.exceptionDetails.text);return m.result.result.value;
  }
- for(const mode of ['graph','external']){
- const set={account,project,brief:'Cross-dataset records for review',mode:'investigate',task:mode==='graph'?'Connect Quorum and run-A':'Find external literature','public-query':mode==='graph'?'':'document retrieval'};
+ for(const mode of ['graph','connections','external']){
+ const set={account,project,brief:'Cross-dataset records for review',mode:mode==='connections'?'connections':'investigate',task:mode==='graph'?'Connect Quorum and run-A':'Find external literature','public-query':mode==='graph'?'':'document retrieval'};
  await js('Object.entries('+JSON.stringify(set)+').forEach(([k,v])=>document.getElementById(k).value=v);document.getElementById("preview").requestSubmit()');
  let content='';
  for(let i=0;i<120;i++){content=await js('document.querySelector("#result").textContent');if(await js('document.querySelector("#result").dataset.complete==="true"'))break;await delay(250)}
@@ -72,6 +75,14 @@ try{
  await js('document.querySelector("#result li:last-child button").click()');
  for(let i=0;i<40;i++){if(await js('document.querySelector("#result li:last-child blockquote").textContent.includes("run_reference")'))break;await delay(80)}
  assert((await js('document.querySelector("#result li:last-child blockquote").textContent')).includes('run_reference'));
+ }
+ else if(mode==='connections'){
+ assert(content.includes('Transferable idea')&&content.includes('Open passage'),content);
+ await js('document.querySelector("#result input").value="Inspect the extension boundary";[...document.querySelectorAll("#result button")].find(b=>b.textContent==="Save connection").click()');
+ for(let i=0;i<40&&!await js('document.querySelector("#result").textContent.includes("Saved")');i++)await delay(80);
+ await js('document.querySelector("#saved-connections").click()');
+ for(let i=0;i<40&&!await js('document.querySelector("#result").textContent.includes("Inspect the extension boundary")');i++)await delay(80);
+ assert(await js('document.querySelector("#result").textContent.includes("Inspect the extension boundary")'));
  }
  else{
  assert(content.includes('External · arXiv')&&content.includes('Save to Cortex'),content.slice(0,300));

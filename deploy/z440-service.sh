@@ -16,7 +16,7 @@ case "$1" in
     "${app[@]}" stop || status=$?
     "${memory[@]}" stop || status=$?
     exit "$status" ;;
-  local-model|passage-index|source-sync|replay)
+  local-model|passage-index|source-sync|replay|manual-ingest)
     set -a
     . "./$SERVICE_SECRETS"
     set +a
@@ -24,10 +24,16 @@ case "$1" in
     case "$1" in
       local-model) exec "$RESEARCH_PYTHON" "$release/deploy/gpu-controller.py" ;;
       passage-index) exec node "$release/deploy/run-passage-index.mjs" ;;
-      source-sync|replay)
+      source-sync|replay|manual-ingest)
         set -a
         if [[ -f $CONNECTOR_SECRETS ]]; then . "./$CONNECTOR_SECRETS"; fi
         set +a
+        if [[ $1 == manual-ingest ]]; then
+          set -a
+          if [[ -r $PROVISION_SECRETS ]]; then . "./$PROVISION_SECRETS"; fi
+          set +a
+          exec "$RESEARCH_PYTHON" "$release/uat/manual_ingest.py" run
+        fi
         if [[ $1 == replay ]]; then exec bash "$release/uat/run.sh" --run; fi
         exec "$RESEARCH_PYTHON" "$release/deploy/source_sync.py" ;;
     esac ;;

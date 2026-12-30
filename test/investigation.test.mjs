@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import {graphSearch} from '../src/investigation-graph.mjs';
+import {graphSearch} from '../src/investigation/investigation-graph.mjs';
 import {migrate} from '../src/migrate.mjs';
-import {saveDocument} from '../src/knowledge.mjs';
+import {saveDocument} from '../src/ingestion/knowledge.mjs';
 import {readConfig} from '../src/config.mjs';
-import {investigator,validateInvestigation,compareMeasurements} from '../src/investigation.mjs';
+import {investigator,validateInvestigation,compareMeasurements} from '../src/investigation/investigation.mjs';
 const config=readConfig(),settings={...config.investigation,enabled:true};
 test('director rejects invalid tool bindings and transitions',()=>{
  validateInvestigation(settings,config);
@@ -26,7 +26,7 @@ test('director executes a scoped read, carries evidence into assessment and vali
  const linked=await graphSearch(db,account,['One','Unassigned','Measurements'],'Quorum','run-A',settings.registry.search_graph);
  assert.deepEqual(linked.paths[0].map(hop=>hop.evidence[0].dataset),['chat','document','mongo-states']);
  assert.equal(linked.paths[0][2].evidence[0].version,version);
- const env={control:db,config:settings,models:config,library:{projects:{One:{readProjects:['Unassigned']}}},infer:async stage=>{
+ const env={control:db,config:settings,models:config,settings:{},infer:async stage=>{
  if(stage==='quality')return {answersQuestion:true,reason:'The path answers the question.',checks:[{index:0,unsupportedPremise:'',basis:'The path contains both relationships.',sources:['E1']}]};
  if(stage==='understand')return {objective:'Check dependencies',sufficient:'A cited path',clarification:''};
  if(stage==='answer')return {claims:[{kind:'observation',text:'The source asserts two connected relationships.',sources:['E1']}],gap:''};
@@ -37,7 +37,7 @@ test('director executes a scoped read, carries evidence into assessment and vali
  const resumed=await investigator(db,{account,project:'One',task:'Continue the path check',resume:result.id},env);
  assert(resumed.evidence.some(e=>e.data.paths?.[0]?.length===2));
  await assert.rejects(investigator(db,{account,project:'Private',task:'Continue',resume:result.id},env),/Checkpoint unavailable/);
- const restricted=await investigator(db,{account,project:'One',task:'Find the path'},{...env,library:{}});assert.deepEqual(restricted.evidence[0].data.paths,[]);
+ const restricted=await investigator(db,{account,project:'One',task:'Find the path'},{...env,settings:{projectAccess:{One:[]}}});assert.deepEqual(restricted.evidence[0].data.paths,[]);
  await db.query("INSERT INTO link_edits VALUES($1,'name:quorum','builds on','name:plugin host',false)",[account]);
  const dismissed=await investigator(db,{account,project:'One',task:'Find path'},env);assert.deepEqual(dismissed.evidence[0].data.paths,[]);
  }finally{await db.end()}

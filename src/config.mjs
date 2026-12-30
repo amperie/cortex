@@ -6,6 +6,18 @@ export const defaultConfig=new URL('../config.yaml',import.meta.url);
 export function readConfig(path=process.env.CORTEX_CONFIG||process.env.CORTEX_LLM_CONFIG||defaultConfig){
   const data=parse(readFileSync(path,'utf8'),{merge:true});
   if(!data || typeof data!=='object' || Array.isArray(data))throw Error('Expected a Cortex configuration mapping');
+  // Translate explicit access restrictions in older installations without widening access.
+  for(const [account,old] of Object.entries(data.guidanceLibraries??{})){
+    data.accounts??={};
+    const access=Object.fromEntries(Object.entries(old.projects??{}).map(([p,r])=>[p,r.readProjects??[]]));
+    const restricted=Object.values(access).some(list=>!list.includes('*'));
+    const {projects,...owner}=old;
+    const policies=Object.fromEntries(Object.entries(projects??{}).map(([p,{readProjects,...policy}])=>[p,policy]));
+    data.accounts[account]={...owner,projects:policies,...restricted&&{projectAccess:access},...data.accounts[account]};
+  }
+  delete data.guidanceLibraries;
+  const discovery=data.investigation?.registry?.discover_sources;
+  if(discovery?.adapter==='library_search')discovery.adapter='account_search';
   return data;
 }
 const path=process.env.CORTEX_CONFIG||process.env.CORTEX_LLM_CONFIG;

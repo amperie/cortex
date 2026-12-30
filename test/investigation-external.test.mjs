@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import {evidenceRequest} from '../src/evidence.mjs';
+import {evidenceRequest} from '../src/search/evidence.mjs';
 import {migrate} from '../src/migrate.mjs';
 import {readConfig} from '../src/config.mjs';
-import {parseFeed,arxivTools,saveCandidate} from '../src/investigation-external.mjs';
+import {parseFeed,arxivTools,saveCandidate} from '../src/investigation/investigation-external.mjs';
 const xml='<feed><entry><id>http://arxiv.org/abs/2401.00001v2</id><title>Example</title><summary>Example abstract.</summary><author><name>Author</name></author></entry></feed>';
 test('external parser requires versioned public arXiv identity',()=>{
  assert.equal(parseFeed(xml)[0].id,'2401.00001v2');assert.deepEqual(parseFeed(xml.replace('arxiv.org','example.org')),[]);

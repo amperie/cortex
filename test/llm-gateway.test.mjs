@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import pg from 'pg';
 import {migrate} from '../src/migrate.mjs';
-import {createGateway} from '../src/llm-gateway.mjs';
+import {createGateway} from '../src/inference/llm-gateway.mjs';
 
 test('private gateway: catalog → HTTP provider → durable PostgreSQL outcome', {skip:!process.env.TEST_DATABASE_URL}, async t=>{
   const pool=new pg.Pool({connectionString:process.env.TEST_DATABASE_URL});
@@ -58,6 +58,26 @@ test('private gateway: catalog → HTTP provider → durable PostgreSQL outcome'
         assert.equal(result.route,config.tasks[task].routes[1]);
         if (result.route==='router') assert.deepEqual(calls.at(-1).body.provider,{only:['openai'],allow_fallbacks:false});
       }
+    }
+  });
+  await t.test('Astra and Opus accept their native structured response envelopes',async()=>{
+    const schema={type:'object',properties:{ok:{type:'boolean'}},required:['ok'],additionalProperties:false};
+    for(const [provider,alias] of [['openai','gpt-astra'],['anthropic','claude-opus']]){
+      const {dispatch,job}=make();
+      const profile=config.tasks.query_plan;
+      const original=profile.routes;
+      profile.routes=['local',alias,provider==='openai'?'claude':'openai'];
+      try{
+        assert.equal((await dispatch(job('query_plan',{provider,responseSchema:schema}))).route,alias);
+        const {body}=calls.at(-1);
+        if(provider==='openai'){
+          assert.equal(body.max_completion_tokens,profile.maxOutputTokens);
+          assert.equal(body.temperature,undefined);
+        }else{
+          assert.deepEqual(body.output_config.format.schema,schema);
+          assert.equal(body.tool_choice,undefined);
+        }
+      }finally{profile.routes=original}
     }
   });
   await t.test('rate limit, malformed output, outage, circuit and idempotent replay',async()=>{

@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
-import {graph} from './knowledge.mjs';
-import {applyReviews} from './maintenance-review.mjs';
+import {graph} from './ingestion/knowledge.mjs';
+import {applyReviews} from './maintenance/maintenance-review.mjs';
 
 // Fold attachment-turn relationships after applying user edits. Keep their source locators.
 export function conversationGraph(records,links){

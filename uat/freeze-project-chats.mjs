@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
-import {codex} from '../src/sources.mjs';
+import {codex} from '../src/ingestion/sources.mjs';
 
 const root=path.join(os.homedir(),'.codex'),dest=process.argv[2];
 const db=new DatabaseSync('file:'+path.join(root,'state_5.sqlite').replaceAll('\\','/')+'?immutable=1',{readOnly:true});

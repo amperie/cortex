@@ -1,0 +1,728 @@
+[
+  {
+    "project": "NURESA",
+    "id": "NURESA/Bio-models/RUNPOD_FILESYSTEM_NOTES.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/CODE_REVIEW.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/README.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/benchmark_recovery.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/concepts/nuresa_activation_gradient_m.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/concepts/nuresa_c_update_strategies.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/concepts/nuresa_experiment_lifecycles.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/concepts/nuresa_gradient_dampening.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/concepts/nuresa_m_c_lifecycle.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/concepts/nuresa_parameters.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/gpt2_mem_transfer_large_recommit_report.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/gpt2_mem_transfer_large_report.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/gpt2_mem_transfer_xl_report.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/gpt2_transfer_benchmarks.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/gpt2_v2_commitment_sweep.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/inference_transfer_replication.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/learned_packet_transfer_local.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/noise_ablation_fix_2026-09-14.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/nuresa_small_model_rivalry_experiment.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/overlay_clean_rerun.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/overlay_payload_metrics.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/projection_packet_transfer.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/qwen25_domain_composition.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/qwen3_science_logit_distillation.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/rank_packet_transfer.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/runpod.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/runpod_integration.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/single_domain_distillation.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/specialist_sft_runpod.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/docs/todos.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/reports/assets/qwen-skill-retention/caption.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/reports/assets/qwen-skill-retention/figure-data.csv",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "measurement table"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/reports/gpt2_commitment_sweep_results.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/reports/mlflow_experiment_3686039790020031_results_2026-08-18.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/reports/nuresa_memory_locality_experiment_proposal_2026-07-02.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/reports/qwen25_noise_max256_summary_2026-10-09.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/reports/qwen25_overlay_results_review_2026-09-24.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/reports/qwen3_lora_nuresa_experiment_summary_2026-07-02.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/sdk-c-kv-work/README.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/sdk-c-kv-work/docs/README.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/sdk-c-kv-work/docs/concepts-and-lifecycle.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/sdk-c-kv-work/docs/configuration-and-api.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/sdk-c-kv-work/docs/context-kv.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/sdk-c-kv-work/docs/experimental_v2.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/sdk-c-kv-work/docs/memory-backends.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/sdk-c-kv-work/docs/models-and-state.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/sdk-c-kv-work/docs/modes.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/sdk-c-kv-work/docs/v1-v2.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "NURESA",
+    "id": "NURESA/workbench/README.md",
+    "revision": "50f6ce0c6a140ca6029a5967619ff2292d956d2a",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/AGENTS.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/IaC/README.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/README.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/scripts/aws/README.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/README.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/admin-and-access-requests.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/agent-authoring-simple-flow.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/agent-ui-acceptance.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/agent-ui-api-flows.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/agent-workspace-ui.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/alpaca-dataset-connector.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/authoring-persistence.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/component-library.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/component-runtime-validation.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/compute-credit-usage.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/current-state.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/datasets-management.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/engine-publication-recovery.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/execution-workflows.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/executor-architecture.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/executor-implementation.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/executor-operations.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/later-stage-execution-review.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/mlflow-reporting.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/plateau-memory.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/platform-configuration.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/quant-crucible-high-level-ui-design.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/research-storage-budgets.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/research-validity-v2.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/research-validity-v3.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/researcher-ui-integration.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/results-visualization-contract.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/small-runs-and-live-results.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/stack-deployment.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/stage-report-api.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/tenant-service-access.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/testing-crucible-ui-integration-plan.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/trading-guy-api-integration.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/tunable-parameters-api-wiring.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/ui-api-backed-catalogs.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/user-authentication.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/user_group_tracking.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/v0-agent-ui.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/v0-auth-admin-ui.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/v0-dataset-ui-integration.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/v0-researcher-chat-integration.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/v0-small-runs-live-results.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/v0-stage-reports.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/v0-strategy-execution-results.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/v0-strategy-persistence.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/specs/v0-work-queue.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/src/api/README.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/src/api/scripts/cleanup_crucible_data.README.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "QC/qc",
+    "id": "QC/qc/src/api/tests/fixtures/results-visualization/columns.md",
+    "revision": "0377e968191b257299cc6e011366cfab08410576",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/CLAUDE.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/README.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/database/README.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/docs/brainstorm_mode.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/docs/main_cli_usage.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/docs/memory.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/docs/nuresa-mapping.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/docs/platform-integration.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/docs/playground.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/docs/research_knowledge_graph.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/docs/research_tool_catalog.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "project": "NeuralSignalResearcher",
+    "id": "NeuralSignalResearcher/web/README.md",
+    "revision": "70daa679a71737d0731d21b29163849532daebd5",
+    "type": "Git document"
+  },
+  {
+    "id": "2304.14402v3.pdf",
+    "project": "Unassigned",
+    "type": "Reading List paper",
+    "publication": "29 Jan 2024"
+  },
+  {
+    "id": "AGI to ASI Google DeepMind.pdf",
+    "project": "Unassigned",
+    "type": "Reading List paper",
+    "publication": "10 Jun 2026"
+  },
+  {
+    "id": "Cross-Model KV Cache Transfer.pdf",
+    "project": "Unassigned",
+    "type": "Reading List paper",
+    "publication": "4 Aug 2026"
+  },
+  {
+    "id": "Lighter transformer models.pdf",
+    "project": "Unassigned",
+    "type": "Reading List paper",
+    "publication": "8 May 2026"
+  },
+  {
+    "id": "Modular Memory for Continual Learning Agents.pdf",
+    "project": "Unassigned",
+    "type": "Reading List paper",
+    "publication": "2 Mar 2026"
+  },
+  {
+    "id": "Neural Turing Machines.pdf",
+    "project": "Unassigned",
+    "type": "Reading List paper",
+    "publication": "10 Dec 2014"
+  }
+]

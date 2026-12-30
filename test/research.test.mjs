@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {skipReason,digest} from "../src/research.mjs";
+import {skipReason,digest} from "../src/ingestion/research.mjs";
 test("only clear operational turns are excluded; failed science and mixed evidence survive",()=>{
  assert.equal(skipReason("Fix the merge conflict and rerun git status."),"Git troubleshooting");
  assert.equal(skipReason("Debug the broken React dialog."),"UI troubleshooting");

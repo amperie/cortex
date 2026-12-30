@@ -7,8 +7,8 @@ import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import pg from 'pg';
-import {createGateway} from '../src/llm-gateway.mjs';
-import {liveAllocation} from '../src/gpu-control.mjs';
+import {createGateway} from '../src/inference/llm-gateway.mjs';
+import {liveAllocation} from '../src/inference/gpu-control.mjs';
 
 // Explicit opt-in: this test changes the desired state of the enrolled allocation.
 test('native GPU: browser switch, experiment handoff, fallback, local resumption',

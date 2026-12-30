@@ -5,7 +5,7 @@ import {operations} from '../src/mcp-operations.mjs';
 
 test('every API route and evidence operation has a named MCP binding',async()=>{
   const read=name=>readFile(new URL('../src/'+name,import.meta.url),'utf8');
-  const [api,evidence,mcp]=await Promise.all(['server.mjs','evidence.mjs','evidence-mcp.mjs'].map(read));
+  const [api,evidence,mcp]=await Promise.all(['server.mjs','search/evidence.mjs','evidence-mcp.mjs'].map(read));
   const routes=new Set([...api.matchAll(/["']\/api\/([a-z-]+)\??["']/g)].map(m=>m[1]));
   assert.deepEqual(new Set(operations.map(o=>o[3])),routes);
   const drive=operations.filter(o=>o[3]==='drive');

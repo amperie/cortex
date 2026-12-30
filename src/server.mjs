@@ -1,40 +1,43 @@
-import {routingList,saveTaskRouting} from './task-routing.mjs';
+import {manualState,queueManual} from './ingestion/manual-ingest.mjs';
+import {connectionStore} from './investigation/connection-store.mjs';
+import {permitsProject,searchScopes,unassigned} from './search/account-scope.mjs';
+import {routingList,saveTaskRouting} from './inference/task-routing.mjs';
 import {config,catalog} from './config.mjs';
-import { digest,refreshDigest,skipReason } from "./research.mjs";
-import {markdownRequest} from './markdown-source.mjs';
-import {folderFields,saveFolder} from "./watched-folders.mjs";
+import { digest,refreshDigest,skipReason } from "./ingestion/research.mjs";
+import {markdownRequest} from './ingestion/markdown-source.mjs';
+import {folderFields,saveFolder} from "./ingestion/watched-folders.mjs";
 import http from "node:http";
 import {open} from "node:fs/promises";
 import {log} from './logging.mjs';
-import {gpuStatus,setGpu} from "./gpu-control.mjs";
-import {evidenceRequest,investigateNext} from "./evidence.mjs";
-import {explainSelection} from "./evidence-model.mjs";
-import {groupImportedChat} from './durable-groups.mjs';
-import {deleteIngest} from './delete-ingest.mjs';
-import {classifyBatch} from "./selective-import.mjs";
+import {gpuStatus,setGpu} from "./inference/gpu-control.mjs";
+import {evidenceRequest,investigateNext} from "./search/evidence.mjs";
+import {explainSelection} from "./search/evidence-model.mjs";
+import {groupImportedChat} from './ingestion/durable-groups.mjs';
+import {deleteIngest} from './maintenance/delete-ingest.mjs';
+import {classifyBatch} from "./ingestion/selective-import.mjs";
 import {validate as validateLlmConfig} from "./llm-config.mjs";
 import { readFile,writeFile } from "node:fs/promises";
 import { createHash,timingSafeEqual } from "node:crypto";
-import {importDocument} from "./document-import.mjs";
-import {inventory,importControl} from "./import-inventory.mjs";
-import {driveConnector} from './drive-oauth.mjs';
+import {importDocument} from "./ingestion/document-import.mjs";
+import {inventory,importControl} from "./ingestion/import-inventory.mjs";
+import {driveConnector} from './ingestion/drive-oauth.mjs';
 import pg from "pg";
-import {databaseUrl,ingestName,canBrowse} from "./ingest-databases.mjs";
+import {databaseUrl,ingestName,canBrowse} from "./maintenance/ingest-databases.mjs";
 import {syncCatalog} from "./hindsight-sync.mjs";
 import { recall } from "./hindsight.mjs";
 import { zipSync } from "fflate";
-import { reserve,storeOriginal,readOriginal,collectOrphans } from "./file-store.mjs";
+import { reserve,storeOriginal,readOriginal,collectOrphans } from "./ingestion/file-store.mjs";
 import { migrate } from "./migrate.mjs";
-import { graph, editLink } from "./knowledge.mjs";
-import {artifactFormat,extractArtifact} from './artifact-knowledge.mjs';
+import { graph, editLink } from "./ingestion/knowledge.mjs";
+import {artifactFormat,extractArtifact} from './ingestion/artifact-knowledge.mjs';
 import {acceptanceSnapshot} from './acceptance.mjs';
-import {topicRequest,linkSavedTopics} from './topics.mjs';
-import {actions,maintenanceStep} from './maintenance.mjs';
-import {reviewRequest} from './maintenance-review.mjs';
-import {guidance} from './guidance-service.mjs';
-import {investigator,validateInvestigation} from './investigation.mjs';
-import {saveCandidate,arxivTools} from './investigation-external.mjs';
-import {entries,revise,parseBrief} from './guidance.mjs';
+import {topicRequest,linkSavedTopics} from './search/topics.mjs';
+import {actions,maintenanceStep} from './maintenance/maintenance.mjs';
+import {reviewRequest} from './maintenance/maintenance-review.mjs';
+import {guidance} from './guidance/guidance-service.mjs';
+import {investigator,validateInvestigation} from './investigation/investigation.mjs';
+import {saveCandidate,arxivTools} from './investigation/investigation-external.mjs';
+import {entries,revise,parseBrief} from './guidance/guidance.mjs';
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
 if (!DATABASE_URL || !ADMIN_TOKEN || (!WORKERS && !config.workerGrants))
@@ -137,11 +140,11 @@ if (process.env.CORTEX_HINDSIGHT_READ_ONLY!=='1') {
 if(maintenanceScopes.length && process.env.CORTEX_MAINTENANCE_SCHEDULE==='1')void scheduleMaintenance();
 const openUi = process.env.CORTEX_OPEN_UI_ORIGIN ? new URL(process.env.CORTEX_OPEN_UI_ORIGIN) : null;
 const lanUi = process.env.CORTEX_LAN_UI_ORIGIN ? new URL(process.env.CORTEX_LAN_UI_ORIGIN) : null;
-const ui = (await readFile(new URL("./ui.html", import.meta.url),"utf8")).replace('data-open-ui="false"', 'data-open-ui="' + Boolean(openUi) + '"');
-const icon = await readFile(new URL("./cortex-icon.png", import.meta.url));
-const navigatorScript = await readFile(new URL("./navigator.js", import.meta.url));
-const evidenceScript = await readFile(new URL("./evidence-ui.js",import.meta.url));
-const inventoryPage=await readFile(new URL("./imports.html",import.meta.url));
+const ui = (await readFile(new URL("./web/ui.html", import.meta.url),"utf8")).replace('data-open-ui="false"', 'data-open-ui="' + Boolean(openUi) + '"');
+const icon = await readFile(new URL("./web/cortex-icon.png", import.meta.url));
+const navigatorScript = await readFile(new URL("./web/navigator.js", import.meta.url));
+const evidenceScript = await readFile(new URL("./web/evidence-ui.js",import.meta.url));
+const inventoryPage=await readFile(new URL("./web/imports.html",import.meta.url));
 const extensionZip = zipSync(Object.fromEntries(await Promise.all(
   ["manifest.json","popup.html","popup.js","icon16.png","icon48.png","icon128.png"].map(async name=>[name,await readFile(new URL("../extension/"+name,import.meta.url))])
 )));
@@ -159,7 +162,7 @@ const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS 
  WHEN c.choice='include' OR p.choice='include' THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
-const apiRoutes=new Set(('topics drive watch health policy local-inference remote-inference model-routing databases replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
+const apiRoutes=new Set(('topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
   'maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
   'guidance-standards evidence/guidance evidence/guidance-passage evidence/guidance-record evidence/query-read evidence/save-candidate evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
@@ -182,7 +185,7 @@ http
       });
       res.end(JSON.stringify(data));
     };
-    let db, scopedPool, bank, bankStarted, pool=controlPool, profiles=analysisProfiles;
+    let db, scopedPool, manualWriter=false, bank, bankStarted, pool=controlPool, profiles=analysisProfiles;
     try {
       const url=new URL(req.url,"http://localhost");
       const path=["/","/imports","/original-viewer"].includes(url.pathname)?url.pathname:req.url;
@@ -192,15 +195,15 @@ http
       const browserOrigin = configuredOrigin ?? (req.headers["sec-fetch-site"]==="same-origin" ? new URL(url.pathname,"http://"+req.headers.host) : null);
       if(req.method==='GET'&&path==='/guidance'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
-        return res.end(await readFile(new URL('./guidance.html',import.meta.url)));
+        return res.end(await readFile(new URL('./web/guidance.html',import.meta.url)));
       }
-      if(req.method==='GET' && ['/query-methods.mjs','/query-lab.js','/topics-ui.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/model-routing.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
+      if(req.method==='GET' && ['/manual-ingest.js','/query-methods.mjs','/query-lab.js','/topics-ui.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/model-routing.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
         res.writeHead(200,{'Content-Type':'text/javascript'});
-        return res.end(await readFile(new URL('.'+path,import.meta.url)));
+        return res.end(await readFile(new URL('./web'+path,import.meta.url)));
       }
       if(req.method==='GET' && path==='/original-viewer'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'});
-        return res.end(await readFile(new URL('./original-viewer.html',import.meta.url)));
+        return res.end(await readFile(new URL('./web/original-viewer.html',import.meta.url)));
       }
       if(req.method==='GET' && path==='/imports'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
@@ -238,10 +241,10 @@ http
         res.writeHead(303,{Location:'/imports','Cache-Control':'no-store'});return res.end();
       }
       const openBrowser = browserOrigin && req.headers.host === browserOrigin.host && (
-        (req.method === "GET" && ["/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/model-routing","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
+        (req.method === "GET" && ["/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/model-routing","/api/manual-ingest","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
          (!req.headers.origin || req.headers.origin===browserOrigin.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
         (req.method === "POST" && (path==='/api/guidance-standards' || path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
-         ["/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference","/api/model-routing",
+         ["/api/manual-ingest","/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference","/api/model-routing",
           "/api/topics","/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === browserOrigin.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
@@ -251,9 +254,9 @@ http
       );
       const selected=req.headers['x-cortex-database'];
       if(selected && ['/api/drive','/api/watched-folders'].includes(route))fail(403);
-      if(selected && !['/api/databases','/api/delete-ingest','/api/replay','/api/replay-status','/api/local-inference','/api/remote-inference','/api/model-routing'].includes(path)){
+      if(selected && !['/api/manual-ingest','/api/databases','/api/delete-ingest','/api/replay','/api/replay-status','/api/local-inference','/api/remote-inference','/api/model-routing'].includes(path)){
         if(!ingestName.test(selected) || (!admin && !auth.startsWith('Bearer ')))fail(403);
-        const {rows:[run]}=await controlPool.query('SELECT account,status,writer_hash,started::text FROM ingest_runs WHERE name=$1',[selected]);
+        const {rows:[run]}=await controlPool.query('SELECT account,status,manual_request IS NOT NULL AS manual,writer_hash,started::text FROM ingest_runs WHERE name=$1',[selected]);
         if(!run || run.status==='deleting')fail(404);
         if(route.startsWith('/api/evidence/guidance')&&run.status!=='ready')fail(409);
         const secret=req.headers['x-cortex-run-key']||auth.slice(7);
@@ -262,8 +265,10 @@ http
         const conversation=req.method==='POST' && ['/api/evidence/select','/api/evidence/ask'].includes(route);
         const maintenance=route==='/api/maintenance' && admin && req.method==='POST' && run.status==='ready';
         if(!writer && !conversation && !maintenance && !canBrowse(req.method,route))fail(403);
-        if(writer && !admin)device=['ingest-worker',{accounts:[run.account]}];
-        const readBase=route.startsWith('/api/evidence/guidance')&&process.env.CORTEX_INGEST_READ_DSN;
+        manualWriter=writer && run.manual && !!device;
+        if(writer && run.manual && !manualWriter)fail(403);
+        if(writer && !admin && !manualWriter)device=['ingest-worker',{accounts:[run.account]}];
+        const readBase=(route.startsWith('/api/evidence/guidance')||['/api/topics','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
         const opts={connectionString:databaseUrl(readBase||DATABASE_URL,selected),max:4};
         if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
         pool=scopedPool=new pg.Pool(opts);
@@ -280,6 +285,7 @@ http
         return send(200,{runs:rows});
       }
       const replayDir=process.env.CORTEX_REPLAY_CONTROL;
+      if(req.method==='GET' && path==='/api/manual-ingest' && admin)return send(200,await manualState(replayDir));
       if(req.method==='GET' && path==='/api/replay-status' && admin){
         if(!replayDir)return send(200,{phase:'Unavailable'});
         try{return send(200,JSON.parse(await readFile(replayDir+'/status.json','utf8')));}
@@ -354,6 +360,17 @@ http
       } catch {
         fail(400);
       }
+      if(path==='/api/manual-ingest' && req.method==='POST'){
+        if(!admin)fail(403);
+        if(!b || typeof b!=='object')fail(400);
+        if(b.action==='refresh'){
+          if(!replayDir)fail(503);
+          await writeFile(replayDir+'/manual-refresh','');
+          return send(202,{phase:'Refreshing sources'});
+        }
+        if(b.destination==='new' && (await controlPool.query('SELECT 1 FROM pg_database WHERE datname=$1',[b.name])).rowCount)return send(409,{error:'A database with this name already exists. Choose another name.'});
+        return send(202,await queueManual(replayDir,b));
+      }
       if(path==='/api/watched-folders'){
         if(!admin)fail(403);
         const saved=await saveFolder(pool,devices,b);
@@ -421,7 +438,7 @@ http
       if (!b || !str(b.account)) fail(400);
       if(path==='/api/guidance-standards'){
         if(!admin||selected)fail(403);
-        if(b.action==='list')return send(200,await entries(pool,b.account,config.guidanceLibraries?.[b.account]?.pabloStandards));
+        if(b.action==='list')return send(200,await entries(pool,b.account,config.accounts?.[b.account]?.pabloStandards));
         if(b.action!=='revise')fail(400);
         return send(200,await revise(pool,b.account,b));
       }
@@ -471,10 +488,17 @@ http
       }
       if(path.startsWith('/api/evidence/')){
         if(!admin) fail(403);
+        if(b.project==null||b.project==='')b.project=unassigned;
         const operation=path.slice('/api/evidence/'.length);
         const investigationEnv=()=> ({config:config.investigation,models:llmConfig,control:controlPool,
-            library:config.guidanceLibraries?.[b.account],policy:query,profiles,bank,started:bankStarted,
-            external:config.investigation?.enabled?arxivTools(controlPool,b,config.investigation,fetch,config.guidanceLibraries?.[b.account]?.projects?.[b.project]?.externalDestinations):undefined});
+            settings:config.accounts?.[b.account],policy:query,profiles,bank,started:bankStarted,
+            external:config.investigation?.enabled?arxivTools(controlPool,b,config.investigation,fetch,config.accounts?.[b.account]?.projects?.[b.project]?.externalDestinations):undefined});
+        if(operation==='connection-feedback')return send(200,await connectionStore(pool,controlPool,b,config.accounts?.[b.account],bank,undefined,config.investigation?.connections?.candidateTtlHours).feedback());
+        if(operation==='connections'){
+          if(!str(b.task,2000)||!str(b.project)||b.provider&&!['local','openai','anthropic'].includes(b.provider))fail(400);
+          if(b.anchor&&(!str(b.anchor.project)||!!b.anchor.passage===!!b.anchor.version||!/^\d{1,18}$/.test(b.anchor.passage||b.anchor.version)))fail(400);
+          return send(200,await investigator(pool,{...parseBrief({...b,project_brief:b.project_brief||b.task}),project_brief:b.project_brief,account:b.account,project:b.project,anchor:b.anchor},{...investigationEnv(),connections:true}));
+        }
         if(operation==='query-read'){
           if(!str(b.account)||!str(b.project)||!str(b.tool,80)||!b.args||typeof b.args!=='object'||Array.isArray(b.args))fail(400);
           if(b.public_query!==undefined&&!str(b.public_query,512))fail(400);
@@ -484,14 +508,12 @@ http
         }
         if(operation==='guidance-record'){
           if(!str(b.project)||!str(b.source_project))fail(400);
-          const grants=config.guidanceLibraries?.[b.account]?.projects?.[b.project]?.readProjects??[];
-          if(b.source_project!==b.project&&!grants.includes(b.source_project)&&!grants.includes('*'))fail(403);
+          if(!permitsProject(config.accounts?.[b.account],b.project,b.source_project))fail(403);
           return send(200,await evidenceRequest(pool,'get',{account:b.account,project:b.source_project,version:b.version},bank));
         }
         if(operation==='guidance-passage'){
           if(!str(b.project)||!str(b.source_project))fail(400);
-          const grants=config.guidanceLibraries?.[b.account]?.projects?.[b.project]?.readProjects??[];
-          if(b.source_project!==b.project&&!grants.includes(b.source_project)&&!grants.includes('*'))fail(403);
+          if(!permitsProject(config.accounts?.[b.account],b.project,b.source_project))fail(403);
           const p=await evidenceRequest(pool,'passage',{account:b.account,project:b.source_project,passage:b.passage});
           if(!p.current)fail(404);
           return send(200,p);
@@ -499,7 +521,7 @@ http
         if(operation==='save-candidate'){
           if(!config.investigation?.enabled)fail(409);
           if(selected)fail(403);
-          return send(200,await saveCandidate(controlPool,b,config.investigation,config.guidanceLibraries?.[b.account]?.projects?.[b.project]?.writeProjects));
+          return send(200,await saveCandidate(controlPool,b,config.investigation,config.accounts?.[b.account]?.projects?.[b.project]?.writeProjects));
         }
         if(operation==='guidance'&&b.mode==='configured')b.mode=config.investigation?.defaultMode||'search';
         if(operation==='guidance'&&b.mode==='auto'){
@@ -507,7 +529,8 @@ http
           b.mode=b.auto?'investigate':'search';
         }
         if(operation==='guidance' && b.mode==='search'){
-          return send(200,await evidenceRequest(pool,'passages',{account:b.account,project:b.project,query:b.task},bank));
+          const scopes=await searchScopes(pool,b.account,b.project,config.accounts?.[b.account],b.project_filter);
+          return send(200,await evidenceRequest(pool,'passages',{account:b.account,project:b.project,query:b.task},bank,scopes));
         }
         if(operation==='guidance' && b.mode==='investigate'){
           if(!str(b.project)||!str(b.account)||!str(b.task,2000)||b.project_brief!=null&&!str(b.project_brief,6000)||b.provider && !['local','openai','anthropic'].includes(b.provider))fail(400);
@@ -520,9 +543,18 @@ http
         }
         if(operation==='guidance'){
           if(!str(b.project))fail(400);
-          return send(200,await guidance(pool,b,{config:llmConfig,control:controlPool,library:config.guidanceLibraries?.[b.account],profiles,snapshot:selected}));
+          return send(200,await guidance(pool,b,{config:llmConfig,control:controlPool,settings:config.accounts?.[b.account],profiles,snapshot:selected}));
         }
-        const result=await evidenceRequest(pool,operation,b,bank);
+        if(operation==='passage'&&!b.source_project&&/^[1-9]\d{0,17}$/.test(b.passage)){
+          const {rows}=await pool.query('SELECT project FROM hydrated_passages WHERE account=$1 AND passage=$2',[b.account,b.passage]);
+          b.source_project=rows[0]?.project;
+        }
+        if(operation==='passage'&&b.source_project){
+          if(!permitsProject(config.accounts?.[b.account],b.project,b.source_project))fail(403);
+          b.project=b.source_project;
+        }
+        const scopes=operation==='passages'?await searchScopes(pool,b.account,b.project,config.accounts?.[b.account],b.project_filter):undefined;
+        const result=await evidenceRequest(pool,operation,b,bank,scopes);
         if(operation==='ask'||(operation==='result' && ['queued','synthesizing'].includes(result.state))) void runInvestigations(bank);
         return send(operation==='ask'?202:200,result);
       }
@@ -692,7 +724,19 @@ http
           )
         ).rows[0];
       } else if (path === "/api/discover" && device) {
+        if(b.project==null||b.project==='')b.project=unassigned;
         if (!str(b.id) || !str(b.project) || !str(b.title, 1024)) fail(400);
+        if(manualWriter){
+          // Inherit the live policies only for records actually encountered by the selected collector.
+          const [project,chat,profile]=await Promise.all([
+            controlPool.query('SELECT choice FROM projects WHERE account=$1 AND project=$2',[b.account,b.project]),
+            controlPool.query('SELECT choice,erased FROM chats WHERE account=$1 AND id=$2',[b.account,b.id]),
+            controlPool.query('SELECT mode FROM research_import_profiles WHERE account=$1 AND project=$2',[b.account,b.project])
+          ]);
+          await db.query('INSERT INTO projects(account,project,choice) VALUES($1,$2,$3) ON CONFLICT(account,project) DO UPDATE SET choice=excluded.choice',[b.account,b.project,project.rowCount?project.rows[0].choice:'include']);
+          await db.query('INSERT INTO research_import_profiles VALUES($1,$2,$3) ON CONFLICT(account,project) DO UPDATE SET mode=excluded.mode',[b.account,b.project,profile.rows[0]?.mode??'research']);
+          if(chat.rowCount)await db.query("INSERT INTO chats(account,id,project,title,choice,erased) VALUES($1,$2,$3,'',$4,$5) ON CONFLICT(account,id) DO UPDATE SET choice=excluded.choice,erased=excluded.erased",[b.account,b.id,b.project,chat.rows[0].choice,chat.rows[0].erased]);
+        }
         await db.query(
           `INSERT INTO chats(account,id,project,title,project_name,feed_kind) VALUES($1,$2,$3,$4,$5,$6)
  ON CONFLICT(account,id) DO UPDATE SET observed=now(),feed_kind=coalesce(excluded.feed_kind,chats.feed_kind), title=CASE WHEN chats.erased THEN '' ELSE excluded.title END,
@@ -792,13 +836,13 @@ http
         if (b.ack === undefined) {
           if(!selected && b.inbox===true)result.folders=(await db.query('SELECT id::text,kind,folder FROM watched_folders WHERE device=$1 AND account=$2 AND enabled ORDER BY id',[device[0],b.account])).rows;
           result.chats = (
-            await db.query(
+            await (manualWriter?controlPool:db).query(
               "SELECT id,choice FROM chats WHERE account=$1 AND choice IS NOT NULL",
               [b.account],
             )
           ).rows;
           result.projects = (
-            await db.query(
+            await (manualWriter?controlPool:db).query(
               "SELECT project,choice FROM projects WHERE account=$1",
               [b.account],
             )

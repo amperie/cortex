@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
-import {createGateway} from '../src/llm-gateway.mjs';
+import {createGateway} from '../src/inference/llm-gateway.mjs';
 import {readConfig,catalog} from '../src/config.mjs';
 import {migrate} from '../src/migrate.mjs';
 

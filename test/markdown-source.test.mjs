@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {migrate} from '../src/migrate.mjs';
-import {markdownRequest,matchNotes,syncMarkdown} from '../src/markdown-source.mjs';
+import {markdownRequest,matchNotes,syncMarkdown} from '../src/ingestion/markdown-source.mjs';
 
 test('recursive manifests preserve identity across a folder rename and text edit',async t=>{
   const root=await mkdtemp(join(tmpdir(),'cortex-notes-'));

@@ -5,8 +5,8 @@ legacy="$HOME/.config/systemd/user"
 units=/etc/systemd/system
 here=$(cd "$(dirname "$0")" && pwd -P)
 core=(cortex-stack.service cortex-local-model.service cortex-passage-encoder.service)
-jobs=(cortex-import-worker cortex-source-sync cortex-passage-index cortex-replay)
-triggers=(cortex-import-worker.timer cortex-source-sync.timer cortex-passage-index.timer cortex-replay.path)
+jobs=(cortex-manual-ingest cortex-import-worker cortex-source-sync cortex-passage-index cortex-replay)
+triggers=(cortex-manual-ingest.path cortex-import-worker.timer cortex-source-sync.timer cortex-passage-index.timer cortex-replay.path)
 ctl() { sudo systemctl "$@"; }
 userctl() {
   XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus" systemctl --user "$@"
@@ -105,7 +105,7 @@ sed '/^CORTEX_TAG=/d' "$base/$SERVICE_SECRETS" > "$envtmp"
 printf '\nCORTEX_TAG=%s\n' "$tag" >> "$envtmp"
 mv "$envtmp" "$base/$SERVICE_SECRETS"
 
-for name in stack local-model passage-encoder import-worker source-sync passage-index replay; do
+for name in manual-ingest stack local-model passage-encoder import-worker source-sync passage-index replay; do
   unit="cortex-$name.service"
   dropin="$units/$unit.d/10-migrated-environment.conf"
   if [[ -f "$dropin" ]]; then
@@ -115,7 +115,7 @@ for name in stack local-model passage-encoder import-worker source-sync passage-
   {
     printf '[Unit]\nDescription=Cortex %s\nAfter=network-online.target\nWants=network-online.target\nRequiresMountsFor=%s\n' "$name" "$base"
     if [[ $name == stack ]]; then
-      printf 'Wants=cortex-local-model.service cortex-passage-encoder.service\n'
+      printf 'Wants=cortex-manual-ingest.path cortex-local-model.service cortex-passage-encoder.service\n'
     else
       printf 'PartOf=cortex-stack.service\nAfter=cortex-stack.service\nRequisite=cortex-stack.service\n'
     fi
@@ -137,6 +137,7 @@ for item in $SERVICE_SCHEDULES; do
   printf '[Unit]\nDescription=Cortex %s schedule\nPartOf=cortex-stack.service\nAfter=cortex-stack.service\nRequisite=cortex-stack.service\n[Timer]\nOnActiveSec=%s\nOnUnitInactiveSec=%s\n[Install]\nWantedBy=cortex-stack.service\n' "$name" "$interval" "$interval" > "$tmp/cortex-$name.timer"
 done
 printf '[Unit]\nDescription=Cortex replay requests\nPartOf=cortex-stack.service\nAfter=cortex-stack.service\nRequisite=cortex-stack.service\n[Path]\nPathExists=%s/replay-control/request\n[Install]\nWantedBy=cortex-stack.service\n' "$base" > "$tmp/cortex-replay.path"
+printf '[Unit]\nDescription=Cortex manual ingest requests\nPartOf=cortex-stack.service\nAfter=cortex-stack.service\nRequisite=cortex-stack.service\n[Path]\nPathExists=%s/replay-control/manual-request\nPathExists=%s/replay-control/manual-refresh\n' "$base" "$base" > "$tmp/cortex-manual-ingest.path"
 for unit in "${all[@]}"; do sudo install -m 0644 "$tmp/$unit" "$units/$unit"; done
 for unit in "${retired[@]}"; do
   for path in "$units/$unit" "$units/$unit.d"; do

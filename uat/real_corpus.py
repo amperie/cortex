@@ -3,7 +3,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import requests
 
 def prepare(root,account,api,loading=False):
     projects=set();counts={};hashes={};feeds=[]
@@ -25,17 +24,19 @@ def prepare(root,account,api,loading=False):
     if manifest.exists() and json.loads(manifest.read_bytes())!=hashes:raise ValueError("Real corpus changed")
     manifest.write_text(json.dumps(hashes,sort_keys=True));(root/"expected.json").write_text(json.dumps(counts))
     if loading:
+        import requests
         headers={"Authorization":"Bearer "+os.environ["ADMIN_TOKEN"],"X-Cortex-Database":os.environ["CORTEX_DATABASE"],"X-Cortex-Run-Key":os.environ["CORTEX_RUN_KEY"]}
         for p in sorted(projects):
             for op,params in [("rule",dict(id=p,scope="project",action="include")),("import-mode",dict(project=p,mode="research"))]:
                 r=requests.post(api+"/api/"+op,json=dict(account=account,**params),headers=headers,timeout=30);r.raise_for_status()
         (root/"worker.json").write_text(json.dumps({"url":api,"database":os.environ["CORTEX_DATABASE"],"checkpoint":"/state/checkpoint.json","feeds":feeds}))
     return counts
-def register_sources(db,root,account,originals):
+def register_sources(db,root,account,originals,selected=None,project=""):
     originals.mkdir(exist_ok=True)
     total=0
-    for path in sorted((root/"real").glob("*/*.jsonl")):
+    for path in sorted(selected.glob("rollout-*.jsonl") if selected else (root/"real").glob("*/*.jsonl")):
         raw=path.read_bytes();lines=raw.splitlines();meta=json.loads(lines[0])["payload"]
+        if selected and (project and meta["cwd"]!=project or not db.execute("SELECT 1 FROM chats WHERE account=%s AND id=%s AND imported IS NOT NULL AND NOT erased",(account,meta["id"])).fetchone()):continue
         sha=hashlib.sha256(raw).hexdigest();target=originals/sha
         try:os.link(path,target)
         except FileExistsError:pass

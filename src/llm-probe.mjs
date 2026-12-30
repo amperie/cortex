@@ -3,9 +3,9 @@ import {config as appConfig,catalog} from './config.mjs';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
-import {createGateway} from './llm-gateway.mjs';
+import {createGateway} from './inference/llm-gateway.mjs';
 import {migrate} from './migrate.mjs';
-import {liveAllocation} from './gpu-control.mjs';
+import {liveAllocation} from './inference/gpu-control.mjs';
 
 const env=process.env;
 if (!env.DATABASE_URL) throw Error('Set DATABASE_URL to the qualification database');

@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {config as appConfig,catalog} from './config.mjs';
 import pg from 'pg';
-import {importGateway} from './selective-import.mjs';
+import {importGateway} from './ingestion/selective-import.mjs';
 import {analysisPrompt,decisionFor} from './shadow.mjs';
 const workspace=process.argv[2];
 if(!workspace)throw Error('A corpus account is required');

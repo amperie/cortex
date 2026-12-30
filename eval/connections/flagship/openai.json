@@ -1,0 +1,1229 @@
+[
+  {
+    "tag": "1.1",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should we test whether the gain in a frozen recipient comes from information carried by the donor rather than from learning the mapping?",
+      "provider": "openai"
+    },
+    "ms": 52127,
+    "response": {
+      "queries": {
+        "task": "frozen model donor transfer controls",
+        "mechanism": "neural decoding shuffled signal baselines",
+        "alternative": "probe capacity memorization confounds"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "6ac0b5f97cc72c689151c26795f388474dde4c2c0a534478cc349cfcbd70d62c",
+          "passage": "5555"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d2bb71c245ea2e85483a8aca6fb6b28a3783f2db7ead7e84e065a0a2ab0abe31",
+          "passage": "7125"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12739"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "657a1696055c0bec7a23ad13e5d24d7212d24b16e904632f3e88d4349ddce984",
+          "passage": "13263"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12116"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "aa6a38a9ea23fffd1b17ff0594b767372e9d9b1815596409c56b4853c8f277b0",
+          "passage": "2706"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The protocol proposes injecting donor M into a randomly initialized recipient and evaluating without training, with random-M and shuffled-mapping controls.",
+          "transfer": "Eliminate mapping learning entirely to test whether donor information produces a gain under a predetermined mapping.",
+          "limit": "A failed zero-training transfer could reflect incompatible representations rather than an absence of donor information. The excerpt reports a plan, not results.",
+          "action": "Freeze the recipient and predefine the mapping. Compare real donor M, distribution-matched random M, shuffled mapping, and no injection on held-out data across seeds.",
+          "review": "The excerpt specifies zero-training injection and both controls; a predetermined mapping eliminates mapping learning, while representation incompatibility limits negative conclusions.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "6ac0b5f97cc72c689151c26795f388474dde4c2c0a534478cc349cfcbd70d62c",
+            "title": "Frozen_NURESA_M_Transfer.ipynb",
+            "passage": "5555",
+            "quote": "non-provisional is filed.\n\n### Protocol\nIdentical to the M plus C transfer experiment for direct comparison:\nStep 1: Train Model A on MNIST Task A (0 vs 1). Consolidate M vector.\nStep 2: Initialize Model B. Same architecture. Random weights. Empty M vector.\nStep 3: Inject M_A into Model B vault register.\nStep 4: Evaluate Model B without any training.\n\n### Three Controls (identical to M+C experiment)\n1. Random M injection -- should fail (specificity)\n2. Shuffled neuron mapping -- should fail (al"
+          },
+          "id": "b610570f-9b28-4844-b27b-f7ec650c8ef6"
+        },
+        {
+          "observation": "The proposed selected-versus-scrambled comparison preserves consolidated values and source neurons while changing only the neuron–memory assignment.",
+          "transfer": "Use a value-preserving scramble to distinguish assignment-specific information from aggregate donor statistics.",
+          "limit": "An advantage over scrambling establishes assignment dependence, not whether a learned mapper acquired the task itself.",
+          "action": "Cross intact versus scrambled donor assignments with fixed versus learned mappings. Train each learned-mapping condition independently using identical data, capacity, and optimization budgets; compare held-out gains.",
+          "review": "The excerpt explicitly isolates assignment while preserving donor values and neurons; crossing scrambling with fixed versus learned mappings tests mapper contributions beyond assignment dependence.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "aa6a38a9ea23fffd1b17ff0594b767372e9d9b1815596409c56b4853c8f277b0",
+            "title": "NURESA_Evo2_LoRA_MC_Sweep-V1.1.ipynb",
+            "passage": "2706",
+            "quote": "## How to read the result\n\n* **M-selected vs scrambled** is the central test. Both transfer the *same* consolidated values from the *same* neurons.\n  Only the neuron↔memory assignment differs. If M-selected wins at a level, C holds neuron-specific knowledge at that level.\n  A tie means C's effect comes from its overall statistics rather than its mapping.\n* **M-selected vs random selection** asks whether M picks better neurons than chance at the same sparsity, the same question as\n  the Qwen2.5 s"
+          },
+          "id": "4e8742a8-f759-4eef-a5c4-b7e29c3d597c"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "1.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "5555"
+    },
+    "ms": 355,
+    "response": {
+      "passage": "5555",
+      "kind": "document",
+      "record": "6ac0b5f97cc72c689151c26795f388474dde4c2c0a534478cc349cfcbd70d62c",
+      "part": "1",
+      "first_char": 1000,
+      "char_count": 798,
+      "excerpt": " non-provisional is filed.\n\n### Protocol\nIdentical to the M plus C transfer experiment for direct comparison:\nStep 1: Train Model A on MNIST Task A (0 vs 1). Consolidate M vector.\nStep 2: Initialize Model B. Same architecture. Random weights. Empty M vector.\nStep 3: Inject M_A into Model B vault register.\nStep 4: Evaluate Model B without any training.\n\n### Three Controls (identical to M+C experiment)\n1. Random M injection -- should fail (specificity)\n2. Shuffled neuron mapping -- should fail (alignment matters)\n3. Partial transfer, 50% of neurons -- does partial M transfer work?\n\n---\nUCLA Case Nos. 2025-327/328\nAuthor: Alain Glanzman | Date: April 2026\nCompanion to: Frozen_NURESA_Memory_Transfer__1_.ipynb (M+C version)\nKey question: is C necessary for transfer, or is M alone sufficient?\n",
+      "current": true,
+      "title": "Frozen_NURESA_M_Transfer.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.1-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "2706"
+    },
+    "ms": 318,
+    "response": {
+      "passage": "2706",
+      "kind": "document",
+      "record": "aa6a38a9ea23fffd1b17ff0594b767372e9d9b1815596409c56b4853c8f277b0",
+      "part": "32",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "## How to read the result\n\n* **M-selected vs scrambled** is the central test. Both transfer the *same* consolidated values from the *same* neurons.\n  Only the neuron↔memory assignment differs. If M-selected wins at a level, C holds neuron-specific knowledge at that level.\n  A tie means C's effect comes from its overall statistics rather than its mapping.\n* **M-selected vs random selection** asks whether M picks better neurons than chance at the same sparsity, the same question as\n  the Qwen2.5 selection ablation, now on a DNA model.\n* **The sweep's shape** shows where the knowledge sits. A curve that rises fast and plateaus (most of the gap closed by 15–25%)\n  means the skill is concentrated in the high-M neurons. A steady climb means it is spread out.\n* **Checks.** The *full package* bar should equal Model A native, which shows the receiver overlay is exact. *Vault sanity* should\n  sit very close to it. A drop there means C hadn't converged (the GPT-2 notebook's 2.16 PPL gap).\n* **`re",
+      "current": true,
+      "title": "NURESA_Evo2_LoRA_MC_Sweep-V1.1.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.2",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should we test whether the gain in a frozen recipient comes from information carried by the donor rather than from learning the mapping? The task is arithmetic. The recipient must remain frozen during evaluation.",
+      "provider": "openai"
+    },
+    "ms": 58341,
+    "response": {
+      "queries": {
+        "task": "frozen arithmetic model activation transfer",
+        "mechanism": "neural decoding probe selectivity",
+        "alternative": "shuffled donor mapping controls"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "665d91895ad9606f041bb0abe1a5c03f9834177793ba50f3d4e69b722fc6d85e",
+          "passage": "13706"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "5eef98f7c3ffd0c9b113b48b5c147e3a48fe46da5f87601da76e0880c24f7eee",
+          "passage": "13009"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "6ac0b5f97cc72c689151c26795f388474dde4c2c0a534478cc349cfcbd70d62c",
+          "passage": "5579"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e74bc8f24c67bc1f96b4b68cecf98fded22f540b8b615b306e631094ee90054d",
+          "passage": "7654"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "aa6a38a9ea23fffd1b17ff0594b767372e9d9b1815596409c56b4853c8f277b0",
+          "passage": "2611"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "5f693a5130f060f8dbecc56fe94daa7e4d4dbe52e2b2cabbada7bb7e6e4401d7",
+          "passage": "4836"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The code defines a shuffled neuron-mapping control and evaluates it with and without vault inference. No measured results are shown.",
+          "transfer": "Disrupt donor–recipient correspondence while preserving donor content to test whether alignment matters.",
+          "limit": "Failure under shuffling would establish alignment dependence, not whether a learned mapping itself encodes arithmetic.",
+          "action": "Evaluate aligned, repeatedly shuffled, and no-donor conditions on identical held-out arithmetic problems with the recipient and mapping frozen. Also train a matched mapping on randomized donor content to isolate mapping-only learning.",
+          "review": "The code defines shuffled-mapping evaluations without reporting outcomes; the matched randomized-donor training control addresses mapping-only learning beyond alignment dependence.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "6ac0b5f97cc72c689151c26795f388474dde4c2c0a534478cc349cfcbd70d62c",
+            "title": "Frozen_NURESA_M_Transfer.ipynb",
+            "passage": "5579",
+            "quote": "print('=' * 70)\nprint('CONTROL 2: SHUFFLED NEURON MAPPING')\nprint('=' * 70)\n\nmodel_C2 = make_model()\nmodel_C2.inject_M(M_package, mode='shuffle')\nC2_normal = evaluate(model_C2, test_loader, use_vault=False)\nC2_vault  = evaluate(model_C2, test_loader, use_vault=True)\n\nprint(f'Shuffled mapping injection:')\nprint(f'  Normal: {C2_normal:.1f}% | Vault: {C2_vault:.1f}%')\nif C2_vault < 60.0:\n    print(f'CONTROL 2: PASSED -- shuffled mapping fails. Alignment matters.')\n    c2_result = 'PASSED'\nelse:"
+          },
+          "id": "8a42237f-3885-40d4-9bc6-8b067d964c25"
+        },
+        {
+          "observation": "Transfer applies committed low-rank donor deltas as a forward overlay on a frozen recipient base.",
+          "transfer": "A fixed forward overlay can deliver donor information without recipient gradient updates.",
+          "limit": "A frozen base does not prevent a separately trained mapping from learning the task.",
+          "action": "Use a predetermined, nonlearned correspondence where architectures permit. Compare real, zero, and norm-matched randomized donor deltas under the same frozen overlay, reporting paired accuracy differences.",
+          "review": "The excerpt explicitly describes a frozen-base low-rank overlay; nonlearned correspondence and matched donor controls directly test donor information without mapping learning.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "aa6a38a9ea23fffd1b17ff0594b767372e9d9b1815596409c56b4853c8f277b0",
+            "title": "NURESA_Evo2_LoRA_MC_Sweep-V1.1.ipynb",
+            "passage": "2611",
+            "quote": "n (as in the GPT and Qwen notebooks).\n* **Plasticity gating** scales the gradient of `A[:, j]` by the plasticity floor once *j* is committed.\n* **C lives in rank space.** `C_A[j]` is an EMA of `A[:, j]` (just r = 16 numbers per neuron, instead of 1,920 for a dense\n  column), plus one shared consolidated basis `C_B` per layer. A committed neuron's memory is `(α/r)·C_B·C_A[j]`.\n* **Transfer** writes only the committed columns' low-rank deltas into Model B, as a forward overlay on the frozen base"
+          },
+          "id": "401f9dac-2a1c-4565-9382-f8324d16ed1b"
+        },
+        {
+          "observation": "The notebook proposes comparing M-selected, random, and largest-weight-change neuron selections at equal sparsity on GSM8K.",
+          "transfer": "Match transfer capacity across controls so gains cannot be attributed simply to the number of transferred parameters.",
+          "limit": "Selection ablation tests which donor parameters matter, not whether the mapping learned arithmetic. The excerpt reports a design, not an outcome.",
+          "action": "Match per-layer sparsity, mapping capacity, training data, and optimization budget across real-donor and randomized-donor mapping runs. Freeze all components before held-out arithmetic evaluation.",
+          "review": "The excerpt proposes equal-sparsity selection comparisons; matching capacity and training budgets strengthens donor-versus-mapping attribution while acknowledging that selection alone cannot resolve it.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "5f693a5130f060f8dbecc56fe94daa7e4d4dbe52e2b2cabbada7bb7e6e4401d7",
+            "title": "NURESA_Qwen25_Selection_Ablation_GSM8K(1).ipynb",
+            "passage": "4836",
+            "quote": "# NURESA Qwen2.5-1.5B: Selection Ablation (GSM8K)\n## Does M pick better neurons than random or largest-weight-change selection?\n\n**Question.** A reviewer will say M+C transfer is sparse task-vector transfer: fine-tune, copy back a sparse slice of the changed weights. This notebook tests whether *which* neurons M selects matters, at equal sparsity.\n\n**Design.** Train Model A on GSM8K exactly as in the privacy run. Then build packages at the same sparsity (30% per layer, MLP `down_proj` and attent"
+          },
+          "id": "d5c73db2-5f46-45f8-a2fa-643d9bbb35af"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "1.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "5579"
+    },
+    "ms": 322,
+    "response": {
+      "passage": "5579",
+      "kind": "document",
+      "record": "6ac0b5f97cc72c689151c26795f388474dde4c2c0a534478cc349cfcbd70d62c",
+      "part": "15",
+      "first_char": 0,
+      "char_count": 587,
+      "excerpt": "print('=' * 70)\nprint('CONTROL 2: SHUFFLED NEURON MAPPING')\nprint('=' * 70)\n\nmodel_C2 = make_model()\nmodel_C2.inject_M(M_package, mode='shuffle')\nC2_normal = evaluate(model_C2, test_loader, use_vault=False)\nC2_vault  = evaluate(model_C2, test_loader, use_vault=True)\n\nprint(f'Shuffled mapping injection:')\nprint(f'  Normal: {C2_normal:.1f}% | Vault: {C2_vault:.1f}%')\nif C2_vault < 60.0:\n    print(f'CONTROL 2: PASSED -- shuffled mapping fails. Alignment matters.')\n    c2_result = 'PASSED'\nelse:\n    print(f'CONTROL 2: FAILED -- shuffled mapping still works.')\n    c2_result = 'FAILED'\n",
+      "current": true,
+      "title": "Frozen_NURESA_M_Transfer.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "2611"
+    },
+    "ms": 185,
+    "response": {
+      "passage": "2611",
+      "kind": "document",
+      "record": "aa6a38a9ea23fffd1b17ff0594b767372e9d9b1815596409c56b4853c8f277b0",
+      "part": "1",
+      "first_char": 2000,
+      "char_count": 1000,
+      "excerpt": "n (as in the GPT and Qwen notebooks).\n* **Plasticity gating** scales the gradient of `A[:, j]` by the plasticity floor once *j* is committed.\n* **C lives in rank space.** `C_A[j]` is an EMA of `A[:, j]` (just r = 16 numbers per neuron, instead of 1,920 for a dense\n  column), plus one shared consolidated basis `C_B` per layer. A committed neuron's memory is `(α/r)·C_B·C_A[j]`.\n* **Transfer** writes only the committed columns' low-rank deltas into Model B, as a forward overlay on the frozen base\n  linear. Model B needs no LoRA machinery and its weights are never modified. Using an overlay instead of merging into\n  bf16 weights also avoids rounding small deltas away.\n\n### Conditions at every level p ∈ {5, 10, 15, 20, 25, 30, 40, 50}%\n\n| Condition | Which neurons | Which values |\n|---|---|---|\n| **M-selected** (the method) | top-p by M, per layer | consolidated C |\n| **Scrambled** (control) | the same top-p set | the same C rows, **permuted among those neurons** (a derangement: every neuro",
+      "current": true,
+      "title": "NURESA_Evo2_LoRA_MC_Sweep-V1.1.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.2-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "4836"
+    },
+    "ms": 165,
+    "response": {
+      "passage": "4836",
+      "kind": "document",
+      "record": "5f693a5130f060f8dbecc56fe94daa7e4d4dbe52e2b2cabbada7bb7e6e4401d7",
+      "part": "1",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "# NURESA Qwen2.5-1.5B: Selection Ablation (GSM8K)\n## Does M pick better neurons than random or largest-weight-change selection?\n\n**Question.** A reviewer will say M+C transfer is sparse task-vector transfer: fine-tune, copy back a sparse slice of the changed weights. This notebook tests whether *which* neurons M selects matters, at equal sparsity.\n\n**Design.** Train Model A on GSM8K exactly as in the privacy run. Then build packages at the same sparsity (30% per layer, MLP `down_proj` and attention `o_proj` columns), each copied into a fresh pretrained Qwen2.5-1.5B:\n\n| Condition | Which neurons | Which values |\n| --- | --- | --- |\n| M-selected | Top 30% by M | Model A final weights |\n| Largest weight change | Top 30% by size of fine-tuning change | Model A final weights |\n| Random (3 seeds) | Random 30% | Model A final weights |\n| M-selected, C values (paper method) | Top 30% by M | Consolidated C |\n| Natural threshold, C values (reference) | Units whose M crossed the threshold | Conso",
+      "current": true,
+      "title": "NURESA_Qwen25_Selection_Ablation_GSM8K(1).ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "1.3",
+    "project": "NURESA",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should we test whether the gain in a frozen recipient comes from information carried by the donor rather than from learning the mapping? The task is arithmetic. The recipient must remain frozen during evaluation. We can afford one new recipient family and one pilot. We need a comparison that separates the two explanations.",
+      "provider": "openai"
+    },
+    "ms": 49899,
+    "response": {
+      "queries": {
+        "task": "frozen arithmetic activation transfer",
+        "mechanism": "neural decoding shuffled-label controls",
+        "alternative": "probe memorization versus selectivity"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "8a3af2c8542b4eef6b7fb7a29edc33a28ba412c89e90eb1b9ff267717b016fe0",
+          "passage": "13342"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d2bb71c245ea2e85483a8aca6fb6b28a3783f2db7ead7e84e065a0a2ab0abe31",
+          "passage": "7125"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "5eef98f7c3ffd0c9b113b48b5c147e3a48fe46da5f87601da76e0880c24f7eee",
+          "passage": "12865"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ad7c80b8c53f0c4c0bd90df32e5b5fead41de59da2b28a78213060f9f778406a",
+          "passage": "11515"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "6ac0b5f97cc72c689151c26795f388474dde4c2c0a534478cc349cfcbd70d62c",
+          "passage": "5555"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dbf1019fd0f262023479b22b7c4e7b60a46fc86e452e870ab4e62805f0a6ce16",
+          "passage": "3321"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The protocol proposes injecting donor memory into a randomly initialized recipient, evaluating without training, and using random-memory and shuffled-mapping controls.",
+          "transfer": "Separate donor information from mapping learning by giving informative and uninformative donor inputs equally powerful, equally trained mappings.",
+          "limit": "The proposed MNIST controls are not measured results. Shuffling an already learned mapping tests alignment dependence, not whether mapping training alone explains the gain.",
+          "action": "Run one arithmetic pilot on the new frozen recipient family. Train identical mappings separately on real donor representations and example-shuffled donor representations, matching supervision, capacity, and training budget. Freeze both mappings for held-out evaluation. Compare both against the untouched recipient; the real-minus-shuffled accuracy gap estimates the contribution of example-specific donor information.",
+          "review": "The excerpt proposes untrained recipient evaluation and both controls. The pilot isolates example-specific donor information by matching mapping training across real and shuffled inputs, while distinguishing this from post-training alignment disruption.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "6ac0b5f97cc72c689151c26795f388474dde4c2c0a534478cc349cfcbd70d62c",
+            "title": "Frozen_NURESA_M_Transfer.ipynb",
+            "passage": "5555",
+            "quote": "non-provisional is filed.\n\n### Protocol\nIdentical to the M plus C transfer experiment for direct comparison:\nStep 1: Train Model A on MNIST Task A (0 vs 1). Consolidate M vector.\nStep 2: Initialize Model B. Same architecture. Random weights. Empty M vector.\nStep 3: Inject M_A into Model B vault register.\nStep 4: Evaluate Model B without any training.\n\n### Three Controls (identical to M+C experiment)\n1. Random M injection -- should fail (specificity)\n2. Shuffled neuron mapping -- should fail (al"
+          },
+          "id": "7857734a-cd8d-46b0-b071-8296c860044a"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "1.3-verify",
+    "project": "NURESA",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "5555"
+    },
+    "ms": 311,
+    "response": {
+      "passage": "5555",
+      "kind": "document",
+      "record": "6ac0b5f97cc72c689151c26795f388474dde4c2c0a534478cc349cfcbd70d62c",
+      "part": "1",
+      "first_char": 1000,
+      "char_count": 798,
+      "excerpt": " non-provisional is filed.\n\n### Protocol\nIdentical to the M plus C transfer experiment for direct comparison:\nStep 1: Train Model A on MNIST Task A (0 vs 1). Consolidate M vector.\nStep 2: Initialize Model B. Same architecture. Random weights. Empty M vector.\nStep 3: Inject M_A into Model B vault register.\nStep 4: Evaluate Model B without any training.\n\n### Three Controls (identical to M+C experiment)\n1. Random M injection -- should fail (specificity)\n2. Shuffled neuron mapping -- should fail (alignment matters)\n3. Partial transfer, 50% of neurons -- does partial M transfer work?\n\n---\nUCLA Case Nos. 2025-327/328\nAuthor: Alain Glanzman | Date: April 2026\nCompanion to: Frozen_NURESA_Memory_Transfer__1_.ipynb (M+C version)\nKey question: is C necessary for transfer, or is M alone sufficient?\n",
+      "current": true,
+      "title": "Frozen_NURESA_M_Transfer.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.1",
+    "project": "Quorum",
+    "tool": "find_connections",
+    "args": {
+      "task": "Which parts of the workflow screen should the host own when extensions define their own stages and display different results?",
+      "provider": "openai"
+    },
+    "ms": 47025,
+    "response": {
+      "queries": {
+        "task": "plugin workflow UI ownership",
+        "mechanism": "microfrontend shell composition patterns",
+        "alternative": "extension controlled rendering boundaries"
+      },
+      "considered": [
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f80c0-211e-78b1-bea4-137f46d4a490",
+          "passage": "191"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "5eef98f7c3ffd0c9b113b48b5c147e3a48fe46da5f87601da76e0880c24f7eee",
+          "passage": "12948"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f54a9-1e9f-70e2-b613-b2ecbce40537",
+          "passage": "80"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+          "passage": "307"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "90c54b53e851a90504173fce32a23f79aae5deb65c5a6511489bc23ecc45a9b4",
+          "passage": "13658"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "passage": "12369"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The intended workflow creates packets and baselines in stage 1, then runs a composition configuration with skipping and parallel overlay jobs.",
+          "transfer": "The host should own stage navigation and common execution-status displays, while extensions define stage dependencies, skip semantics, and result content.",
+          "limit": "This is a planned workflow, not evidence that all extensions share its execution model or that a particular UI works.",
+          "action": "Define an extension contract for stage IDs, labels, dependencies, execution states, and result renderers. Test the host with both linear and branching workflows.",
+          "review": "The planned staged flow, skipping, and fan-out support a concrete contract separating host navigation and status from extension-specific execution semantics and results.",
+          "citation": {
+            "project": "E:\\Programming\\NURESA",
+            "kind": "chat",
+            "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+            "title": "Review Qwen experiment ideas",
+            "passage": "307",
+            "quote": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out."
+          },
+          "id": "5a7c4a96-9289-4f78-b45d-6ce86338107b"
+        },
+        {
+          "observation": "The author plans to capture width once per render so tests and output use the same deterministic bound.",
+          "transfer": "The host should own shared layout constraints and pass a consistent rendering context to extension-provided result views.",
+          "limit": "A renderer width bound does not establish which result formats or interactions should be standardized.",
+          "action": "Have the host provide available dimensions to result renderers and test different extension views against identical layout constraints.",
+          "review": "The deterministic width bound supports host-owned layout constraints and consistent renderer tests without prescribing extension result formats or interactions.",
+          "citation": {
+            "project": "E:\\Programming\\NURESA",
+            "kind": "chat",
+            "record": "019f54a9-1e9f-70e2-b613-b2ecbce40537",
+            "title": "the live console seems to be not very responsive and the layout is weird. Can you fix it and make it more informative and separate the three panes of it\n─\r\nNURESA RUNNING  elapsed 07:22\r\nbenchmarks total=3 started=2 ok=1 failed=0 left=2\r\ncurrent Benchmark starting | suite=code_generation_gpt2_full | model=gpt2_wrapped_vault_disabled_xl | runner=lm_eval | tasks=2 | fewshot=0 | batch_size=4etrics=612-031908/gpt2_wrapped_vault_disabled_xl/trial_manifest.json\r\nRecent stages\r\n  INFO Model loading starting | trial=gpt2_wrapped_vault_disabled_xl | model=gpt2 | mode=infer_only | finetune=nuresa_wrapped output_dir=runs/gpt2_mem_transfer_xl/sweeps/20260  INFO Model trial ready for benchmarks | trial=gpt2_wrapped_vault_disabled_xl | model=gpt2 | mode=infer_only | manifest=runs/gpt2_mem_transfer_xl/sweeps/20260712-031908/gpt2_wrapped_vault_disabled_xl/trial_manifest.jsonapped_vault_disabled_xl | model=gpt2 | mode=infer_only | finetune=nuresa_wrapped\r\n  INFO Benchmark batch starting | suites=3 | models=1 | cache=True | co",
+            "passage": "80",
+            "quote": "I’m making the renderer capture width once per render so tests and output use the same bound deterministically."
+          },
+          "id": "f1e61007-9c24-4dce-92e5-46c2aa98d50a"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "2.1-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\NURESA",
+      "passage": "307"
+    },
+    "ms": 271,
+    "response": {
+      "passage": "307",
+      "kind": "chat",
+      "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+      "part": "msg_0843d3b5c464ae9d016a8f76c5911087d297185a7794a327bd",
+      "first_char": 0,
+      "char_count": 203,
+      "excerpt": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out.",
+      "current": true,
+      "title": "Review Qwen experiment ideas",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.1-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\NURESA",
+      "passage": "80"
+    },
+    "ms": 279,
+    "response": {
+      "passage": "80",
+      "kind": "chat",
+      "record": "019f54a9-1e9f-70e2-b613-b2ecbce40537",
+      "part": "item-14",
+      "first_char": 0,
+      "char_count": 111,
+      "excerpt": "I’m making the renderer capture width once per render so tests and output use the same bound deterministically.",
+      "current": true,
+      "title": "the live console seems to be not very responsive and the layout is weird. Can you fix it and make it more informative and separate the three panes of it\n─\r\nNURESA RUNNING  elapsed 07:22\r\nbenchmarks total=3 started=2 ok=1 failed=0 left=2\r\ncurrent Benchmark starting | suite=code_generation_gpt2_full | model=gpt2_wrapped_vault_disabled_xl | runner=lm_eval | tasks=2 | fewshot=0 | batch_size=4etrics=612-031908/gpt2_wrapped_vault_disabled_xl/trial_manifest.json\r\nRecent stages\r\n  INFO Model loading starting | trial=gpt2_wrapped_vault_disabled_xl | model=gpt2 | mode=infer_only | finetune=nuresa_wrapped output_dir=runs/gpt2_mem_transfer_xl/sweeps/20260  INFO Model trial ready for benchmarks | trial=gpt2_wrapped_vault_disabled_xl | model=gpt2 | mode=infer_only | manifest=runs/gpt2_mem_transfer_xl/sweeps/20260712-031908/gpt2_wrapped_vault_disabled_xl/trial_manifest.jsonapped_vault_disabled_xl | model=gpt2 | mode=infer_only | finetune=nuresa_wrapped\r\n  INFO Benchmark batch starting | suites=3 | models=1 | cache=True | co",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.2",
+    "project": "Quorum",
+    "tool": "find_connections",
+    "args": {
+      "task": "Which parts of the workflow screen should the host own when extensions define their own stages and display different results? Operators move between extensions and still need to know which stage is running.",
+      "provider": "openai"
+    },
+    "ms": 48683,
+    "response": {
+      "queries": {
+        "task": "plugin workflow UI ownership",
+        "mechanism": "shared progress indicators microfrontends",
+        "alternative": "extension controlled navigation patterns"
+      },
+      "considered": [
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f80c0-211e-78b1-bea4-137f46d4a490",
+          "passage": "191"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12233"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13131"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+          "passage": "307"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "657a1696055c0bec7a23ad13e5d24d7212d24b16e904632f3e88d4349ddce984",
+          "passage": "13264"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "passage": "12389"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The intended workflow runs an initial stage to create packets and baselines, then uses MLflow skipping so overlay jobs fan out.",
+          "transfer": "The host should own a consistent stage tracker and execution-state indicators, while extensions define stages, dependencies, and result views. Support skipped and concurrently running stages.",
+          "limit": "This is a planned execution flow, not evidence that a particular interface improves operator awareness.",
+          "action": "Define an extension contract for stage IDs, labels, dependencies, and runtime status. Prototype a persistent host-rendered tracker alongside an extension-rendered results panel, and test it with skipped and parallel stages.",
+          "review": "The excerpt establishes planned skipping and fan-out, motivating a host-owned tracker that handles parallel and skipped stages without assuming proven usability.",
+          "citation": {
+            "project": "E:\\Programming\\NURESA",
+            "kind": "chat",
+            "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+            "title": "Review Qwen experiment ideas",
+            "passage": "307",
+            "quote": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out."
+          },
+          "id": "da2d77b1-4b90-4662-ae14-14c517f8cb96"
+        },
+        {
+          "observation": "Repeated exposure strengthens automatic responses, which require fewer cognitive resources but can interfere with controlled processing.",
+          "transfer": "Keep the running-stage indicator in a stable host-owned location with consistent status meanings across extensions, so learned expectations remain useful.",
+          "limit": "The excerpt concerns Stroop-task interference, not workflow interfaces or operator performance.",
+          "action": "Test whether operators can correctly identify the running stage after switching extensions, comparing a fixed host indicator with extension-specific placement.",
+          "review": "The excerpt supports learned automaticity and interference, motivating a test of consistent host-owned indicator placement across extensions while acknowledging the different experimental context.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+            "title": "AI Models Suffer near total collapse.pdf",
+            "passage": "12389",
+            "quote": "repetition of word–color pairings (see Table S6 for results with a \ntwo-color Stroop task), thereby strengthening automatic reading \nresponses and creating greater competition with the controlled \ncolor-naming process. As automatic processes become more \ndominant through repeated exposure, they require progressively \nfewer cognitive resources while simultaneously creating stronger \ninterference with controlled processing. This manipulation al-\nlowed us to systematically examine varying degrees o"
+          },
+          "id": "0aff0d08-c301-48a8-b595-6b3b377e6256"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "2.2-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\NURESA",
+      "passage": "307"
+    },
+    "ms": 342,
+    "response": {
+      "passage": "307",
+      "kind": "chat",
+      "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+      "part": "msg_0843d3b5c464ae9d016a8f76c5911087d297185a7794a327bd",
+      "first_char": 0,
+      "char_count": 203,
+      "excerpt": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out.",
+      "current": true,
+      "title": "Review Qwen experiment ideas",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.2-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12389"
+    },
+    "ms": 319,
+    "response": {
+      "passage": "12389",
+      "kind": "document",
+      "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+      "part": "10",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "repetition of word–color pairings (see Table S6 for results with a \ntwo-color Stroop task), thereby strengthening automatic reading \nresponses and creating greater competition with the controlled \ncolor-naming process. As automatic processes become more \ndominant through repeated exposure, they require progressively \nfewer cognitive resources while simultaneously creating stronger \ninterference with controlled processing. This manipulation al-\nlowed us to systematically examine varying degrees of task \ngoal maintenance between automatic and controlled tasks, pro-\nviding insight into the executive control mechanisms underlying \nStroop interference patterns. See Supplementary Methods for \nprecedent on list-based task presentation. In addition, a prelim-\ninary test of the proportion of incongruent trials (e.g. 20% incon-\ngruent vs. 80% congruent) was conducted (see Supplementary \nResults for proportion manipulation results).\nData analysis\nResponse coding followed a systematic protocol whe",
+      "current": true,
+      "title": "AI Models Suffer near total collapse.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.3",
+    "project": "Quorum",
+    "tool": "find_connections",
+    "args": {
+      "task": "Which parts of the workflow screen should the host own when extensions define their own stages and display different results? Operators move between extensions and still need to know which stage is running. Each extension supplies its stages in configuration. The same navigation should work even if its result types change.",
+      "provider": "openai"
+    },
+    "ms": 49347,
+    "response": {
+      "queries": {
+        "task": "plugin workflow navigation ownership",
+        "mechanism": "declarative state machine orchestration",
+        "alternative": "result driven navigation coupling"
+      },
+      "considered": [
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "019f80c0-211e-78b1-bea4-137f46d4a490",
+          "passage": "191"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "48a1dbe8bdd743ea0a83fcb94a3e02b620769c941bb315d468d5bfef0c12dda2",
+          "passage": "13016"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13084"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+          "passage": "307"
+        },
+        {
+          "project": "E:\\Programming\\FrankiRepos",
+          "kind": "chat",
+          "record": "01a00199-6eba-76e1-aa8d-e4e8ff5000c2",
+          "passage": "462"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12123"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "A lightweight orchestration layer makes exploration explicit and programmable while leaving the underlying coding agent unchanged.",
+          "transfer": "The host should own the shared workflow frame, configuration-driven stage navigation, and running-stage indicator. Extensions should own stage definitions and result rendering.",
+          "limit": "The excerpt describes agent orchestration, not a UI architecture, and provides no evidence about operator usability.",
+          "action": "Define a host contract for stage IDs, labels, ordering, and execution status, with an extension-provided result renderer. Test that changing result types requires no navigation changes.",
+          "review": "The excerpt explicitly supports separating orchestration from the underlying agent. The transfer defines concrete host and extension responsibilities and tests navigation independence without claiming UI evidence.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+            "title": "dream-rsi.pdf",
+            "passage": "13084",
+            "quote": "f-improving exploration. A lightweight orchestration layer makes exploration explicit and\nprogrammable while leaving the underlying coding agent unchanged. Our key insight is that accumu-\nlated discovery history can serve as a replay simulator over the realized search space. By performing\ndreaming in the replay simulator constructed from historical discovery trees, Dream-RSI secures\nimmediate, low-cost off-policy feedback to evaluate and refine exploration policies without invoking\nrepetitive, e"
+          },
+          "id": "16ff8f55-221a-49f1-9666-0ebc86ff45a5"
+        },
+        {
+          "observation": "The intended workflow runs stage 1 to create packets and baselines, then runs a composition configuration with skipping enabled so overlay jobs fan out.",
+          "transfer": "Keep stage navigation independent of result artifacts and individual jobs. A logical stage may contain skipped or parallel work.",
+          "limit": "This is a planned execution sequence, not a measured result or a universal stage model.",
+          "action": "Prototype a configured workflow with skipped and parallel jobs. Verify that the host displays the running stage independently of the selected stage and its result view.",
+          "review": "The excerpt establishes the planned sequence, skipping, and job fan-out. The prototype tests whether running-stage visibility survives parallel work and result browsing without treating the sequence as universal.",
+          "citation": {
+            "project": "E:\\Programming\\NURESA",
+            "kind": "chat",
+            "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+            "title": "Review Qwen experiment ideas",
+            "passage": "307",
+            "quote": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out."
+          },
+          "id": "beef1658-3d4d-4c01-bca3-84c87ae10a37"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "2.3-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13084"
+    },
+    "ms": 306,
+    "response": {
+      "passage": "13084",
+      "kind": "document",
+      "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+      "part": "1",
+      "first_char": 1000,
+      "char_count": 1000,
+      "excerpt": "f-improving exploration. A lightweight orchestration layer makes exploration explicit and\nprogrammable while leaving the underlying coding agent unchanged. Our key insight is that accumu-\nlated discovery history can serve as a replay simulator over the realized search space. By performing\ndreaming in the replay simulator constructed from historical discovery trees, Dream-RSI secures\nimmediate, low-cost off-policy feedback to evaluate and refine exploration policies without invoking\nrepetitive, expensive online evaluations. The improved policy is subsequently redeployed online to drive\nfurther discovery, continuously expanding the simulator pool in a self-improving loop. Across algorithm\nengineering, mathematical optimization, and GPU kernel engineering, Dream-RSI achieves competitive\nor improved discovery quality while substantially reducing discovery cost in several settings.\n/github github.com/zhengkid/Dream-RSI | /globe dream-rsi.com\n1. Introduction\nRecursive self-improvement (RSI) ",
+      "current": true,
+      "title": "dream-rsi.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "2.3-verify",
+    "project": "Quorum",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "E:\\Programming\\NURESA",
+      "passage": "307"
+    },
+    "ms": 434,
+    "response": {
+      "passage": "307",
+      "kind": "chat",
+      "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+      "part": "msg_0843d3b5c464ae9d016a8f76c5911087d297185a7794a327bd",
+      "first_char": 0,
+      "char_count": 203,
+      "excerpt": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out.",
+      "current": true,
+      "title": "Review Qwen experiment ideas",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.1",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run?",
+      "provider": "openai"
+    },
+    "ms": 46301,
+    "response": {
+      "queries": {
+        "task": "job iteration execution drilldown",
+        "mechanism": "focus context visualization techniques",
+        "alternative": "overview detail navigation tradeoffs"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "88d016c43871753e816507b141e81c21e173c7f10fd3e9c99624c694736b8f47",
+          "passage": "3812"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13123"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "f98d9a2708436cb135fc5969f49aae84448cc3e26e8b31502a51bbc8d9418a93",
+          "passage": "12746"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "203826aeb8d5e3c0c15feded5ae183f3221485d870f58157fce4d770d7c78809",
+          "passage": "3759"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e8f95bc8d9291483c4975fdbc4a5709bfdb50fe8d870516c99c6cf568379e115",
+          "passage": "7420"
+        },
+        {
+          "project": "E:\\Programming\\agent_swarm",
+          "kind": "chat",
+          "record": "01a228a4-d1e9-7f62-adc3-5315fd943514",
+          "passage": "381"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "On ConvDiv, using history as an interactive replay simulator outperformed using it only as guidance.",
+          "transfer": "Make run history interactive: let operators inspect a selected iteration while retaining the overall performance timeline.",
+          "limit": "The reported improvement concerns discovery performance, not operator comprehension or debugging effectiveness.",
+          "action": "Prototype a persistent run timeline with a selectable iteration marker and a synchronized detail panel showing that iteration’s events, inputs, outputs, and metric changes.",
+          "review": "The excerpt explicitly reports the ConvDiv replay advantage, and the synchronized detail panel and persistent timeline directly address iteration inspection while acknowledging that operator comprehension was not tested.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+            "title": "dream-rsi.pdf",
+            "passage": "13123",
+            "quote": "Dream-RSI: Recursive Self-Improvement through Evolving Worlds\nof long-horizon discovery.\n5. Further Analysis\n5.1. Analysis of Historical Inductive Biases in Long-Horizon Discovery\n0 250 500 750 1,000\n0.4\n0.8\n1.2\n1.6\n2\nNumber of Generations\nPerformance (1/ms)\nDream-RSI Fixed Exploration\nDream-RSI + Guidance Fixed + Guidance\nFigure 5 | Discovery performance on ConvDiv. Us-\ning history as an interactive replay simulator out-\nperforms using it only as guidance.\nWe further investigate how the nature"
+          },
+          "id": "4f965fc5-ca2f-4c6c-9e2f-00af3dd648d3"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.1-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13123"
+    },
+    "ms": 301,
+    "response": {
+      "passage": "13123",
+      "kind": "document",
+      "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+      "part": "11",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "Dream-RSI: Recursive Self-Improvement through Evolving Worlds\nof long-horizon discovery.\n5. Further Analysis\n5.1. Analysis of Historical Inductive Biases in Long-Horizon Discovery\n0 250 500 750 1,000\n0.4\n0.8\n1.2\n1.6\n2\nNumber of Generations\nPerformance (1/ms)\nDream-RSI Fixed Exploration\nDream-RSI + Guidance Fixed + Guidance\nFigure 5 | Discovery performance on ConvDiv. Us-\ning history as an interactive replay simulator out-\nperforms using it only as guidance.\nWe further investigate how the nature of the\nhistorical inductive bias affects long-horizon dis-\ncovery. A natural alternative for utilizing history\nis to abstract prior trajectories into high-level\ndirectional insights, which are directly injected\ninto the prompt as explicit semantic guidance\nfor subsequent rounds. To evaluate the effi-\ncacy of this prompt-level semantic guidance, we\napply it to both Recursive Fixed Exploration\nand Dream-RSI. As illustrated in Figure 5,\nexplicit directional guidance consistently un-\nderperforms its",
+      "current": true,
+      "title": "dream-rsi.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "3.2",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run? A run can contain repeated loops and multiple attempts at one step.",
+      "provider": "openai"
+    },
+    "ms": 35657,
+    "response": {
+      "queries": {
+        "task": "workflow run iteration inspection",
+        "mechanism": "focus context timeline visualization",
+        "alternative": "step retries versus loop iterations"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d71b8a5e345a32e2dffddcca4a5b2e7e73f8e4d81b3f9f2ba2a136fc8343ba26",
+          "passage": "8356"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e74bc8f24c67bc1f96b4b68cecf98fded22f540b8b615b306e631094ee90054d",
+          "passage": "7661"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13179"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "d89a2576b1ea368859913c592865d69c1d5ea764a35d07b479362153a86a11cf",
+          "passage": "12100"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "118381addea44b42fdec052f8eaa40eb0a1b5cb94ed8930ab9f3ad3950b638f2",
+          "passage": "8832"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "73fcb7cbbba7de78412a8f76f000cd3aba34261f4c682366f3b5f26fb14d8bb6",
+          "passage": "7457"
+        }
+      ],
+      "connections": [],
+      "reason": "No useful connection found",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.3",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "How should an operator inspect what happened during one iteration of a long-running job without losing the context of the overall run? A run can contain repeated loops and multiple attempts at one step. Operators need both readable outcomes and the original inputs, outputs and errors when diagnosing a failed attempt.",
+      "provider": "openai"
+    },
+    "ms": 45695,
+    "response": {
+      "queries": {
+        "task": "workflow iteration execution inspector",
+        "mechanism": "hierarchical trace drilldown navigation",
+        "alternative": "structured summaries versus raw logs"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "e2aa5f7e42847081a0042c86e822fee41d5d2302fdb75c05437fab9dd53e0fb6",
+          "passage": "8692"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13131"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "998477c991a15983067b564e3f341f5aae02405a21cbe64f0f464f7316405e4a",
+          "passage": "12594"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "dd708eedb52c021112e9f36b32c64cab4fac3dfe208cb4681f73c2c4c6231d85",
+          "passage": "5725"
+        },
+        {
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "kind": "chat",
+          "record": "01a0edcd-bd7b-7550-bccb-d99865ab9732",
+          "passage": "642"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "68cefe8ebf700638b65fd012c0214ec9816417c5fa0e5ed6673ed8053f0d45bf",
+          "passage": "4757"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The code defines a summary CSV with separate Phase, Metric, Value and Assessment fields.",
+          "transfer": "Separate readable assessments from underlying values so operators can scan outcomes before inspecting evidence.",
+          "limit": "The excerpt does not show iteration or attempt identifiers, raw payloads, or navigation between summary and detail.",
+          "action": "Add an expandable run timeline grouped by loop iteration, step and attempt. Show a readable outcome for each attempt and expose its original inputs, outputs and errors in a detail panel while keeping the timeline visible.",
+          "review": "The CSV explicitly separates values from assessments, supporting a scan-first timeline with attempt-level evidence while acknowledging that the excerpt lacks navigation, identifiers and raw payloads.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "68cefe8ebf700638b65fd012c0214ec9816417c5fa0e5ed6673ed8053f0d45bf",
+            "title": "NURESA_Qwen25_Privacy_GSM8K_30pct(7).ipynb",
+            "passage": "4757",
+            "quote": "os.makedirs('results', exist_ok=True)\ntimestamp = datetime.now().strftime('%Y%m%d_%H%M')\n\n# --- 1. Summary CSV ---\nsummary_csv = f'results/nuresa_qwen25_privacy_summary_{timestamp}.csv'\nwith open(summary_csv, 'w', newline='') as f:\n    w = csv.writer(f)\n    w.writerow(['Phase', 'Metric', 'Value', 'Assessment'])\n    w.writerow(['Reconstruction', 'Mean Cosine Sim (M+C)', f'{np.mean(mc_sims):.6f}', recon_verdict])\n    w.writerow(['Reconstruction', 'Mean Cosine Sim (Full W)', f'{np.mean(w_sims):.6f}"
+          },
+          "id": "159c0884-27c8-4a18-a050-7f30f5f47a19"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "openai",
+          "model": "gpt-6.3-astra"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "3.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "4757"
+    },
+    "ms": 292,
+    "response": {
+      "passage": "4757",
+      "kind": "document",
+      "record": "68cefe8ebf700638b65fd012c0214ec9816417c5fa0e5ed6673ed8053f0d45bf",
+      "part": "25",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "os.makedirs('results', exist_ok=True)\ntimestamp = datetime.now().strftime('%Y%m%d_%H%M')\n\n# --- 1. Summary CSV ---\nsummary_csv = f'results/nuresa_qwen25_privacy_summary_{timestamp}.csv'\nwith open(summary_csv, 'w', newline='') as f:\n    w = csv.writer(f)\n    w.writerow(['Phase', 'Metric', 'Value', 'Assessment'])\n    w.writerow(['Reconstruction', 'Mean Cosine Sim (M+C)', f'{np.mean(mc_sims):.6f}', recon_verdict])\n    w.writerow(['Reconstruction', 'Mean Cosine Sim (Full W)', f'{np.mean(w_sims):.6f}', 'Control'])\n    w.writerow(['Reconstruction', 'Mean Cosine Sim (Random)', f'{np.mean(random_sims):.6f}', 'Baseline'])\n    w.writerow(['Reconstruction', 'Std (M+C)', f'{np.std(mc_sims):.6f}', ''])\n    w.writerow(['Reconstruction', 'Std (Full W)', f'{np.std(w_sims):.6f}', ''])\n    w.writerow(['Reconstruction', 'Std (Random)', f'{np.std(random_sims):.6f}', ''])\n    w.writerow(['Membership Inference', 'AUC (M+C)', f'{mc_attack_auc:.6f}', mi_verdict])\n    w.writerow(['Membership Inference', 'Accur",
+      "current": true,
+      "title": "NURESA_Qwen25_Privacy_GSM8K_30pct(7).ipynb",
+      "provenance": null
+    }
+  }
+]

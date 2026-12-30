@@ -33,8 +33,8 @@ export async function resolveHits(db,ids,account,project){
     LEFT JOIN chats c ON p.kind='chat' AND (c.account,c.id)=(p.account,p.record)
     LEFT JOIN turns t ON (t.account,t.id,t.turn)=(c.account,c.id,p.part)
     LEFT JOIN documents d ON p.kind IN ('document','document-info','folder-context') AND (d.account,d.id)=(p.account,p.record)
-    WHERE p.current AND p.account=$1 AND p.project=$2 AND h.document_id=ANY($3::text[])
-    ORDER BY array_position($3::text[],h.document_id)`,[account,project,ids])).rows;
+    WHERE p.current AND p.account=$1 AND p.project=ANY($2::text[]) AND h.document_id=ANY($3::text[])
+    ORDER BY array_position($3::text[],h.document_id)`,[account,Array.isArray(project)?project:[project],ids])).rows;
 }
 export async function recall(pool,query,bank,account,project){
   const ids=await recallDocumentIds(query,bank,account,project);
@@ -50,10 +50,11 @@ export async function recall(pool,query,bank,account,project){
   }catch(e){await db.query('ROLLBACK');throw e}finally{db.release()}
 }
 
-export async function reconcile(pool,bank,maxBatches=Infinity){
+export async function reconcile(pool,bank,maxBatches=Infinity,wait=false){
   const db=await pool.connect();
   try{
-    if(!(await db.query('SELECT pg_try_advisory_lock(119734,2) locked')).rows[0].locked)return;
+    if(wait)await db.query('SELECT pg_advisory_lock(119734,2)');
+    else if(!(await db.query('SELECT pg_try_advisory_lock(119734,2) locked')).rows[0].locked)return;
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     await db.query('CREATE TEMP TABLE hs_batch(document_id text PRIMARY KEY,passage bigint,account text,project text,body text)');
     await db.query('CREATE TEMP TABLE hs_extra(account text,kind text,record text,part text,PRIMARY KEY(account,kind,record,part)) ON COMMIT DROP');
@@ -98,7 +99,7 @@ export async function reconcile(pool,bank,maxBatches=Infinity){
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
- try{await reconcile(pool);}finally{await pool.end()}
+ try{await reconcile(pool,undefined,Infinity,process.argv.includes('--wait'));}finally{await pool.end()}
 }
 export async function removeRunBank(name){
   await request('',undefined,'DELETE',name);

@@ -7,6 +7,18 @@ Cortex turns imported chats, documents and experiment records into searchable pa
 
 [Technical architecture](memory-system-technical-architecture.md) · [Staged implementation plan](implementation-plan.md) · [Extension listing](store/listing.md) · [Extension privacy policy](store/privacy.md)
 
+## Running a one-time ingest
+
+Open **Ingest** and choose a destination. **New ingest database** starts with an editable timestamped name. **Live database** uses the existing archive and its chat import rules. A run never replaces a named database. The button queues one request on the host and shows its current source, destination and outcome. Periodic ingestion schedules keep their existing settings.
+
+**All available sources** selects the reachable, enabled inputs and leaves filters empty. Inspect the workspace and collection next to each checkbox. Narrow a chat feed to an exact project, a mounted Drive snapshot to a relative folder or file, or archived PDFs and web captures by title. MLflow runs, metric histories and Mongo publications are independently selectable. An unchecked structured enrollment marked **Enable for this run only** requires an explicit click. A disconnected Drive connection or a folder on another workstation identifies where access is needed.
+
+**Test projects and research reading sources** selects the available NURESA, agent_swarm, NeuralSignal and Franki frozen collections plus the research@nuresa.ai mounted Drive. It uses the configured corpus and displays actual item counts. The historical 51-chat run had 21 NURESA chats and ten from each other project. Choosing this preset against a newer corpus includes its additional matching chats. See the [acceptance baseline](acceptance-testing.md).
+
+**Pablo’s reading folders** selects the folders under `06 Reading Library` on the mounted `pablo.i.salanova@gmail.com` Drive. **All available sources** additionally selects the rest of his personal My Drive once a whole-Drive snapshot is available. Each path belongs to one selection. The existing expanded corpus supplies the reading snapshot when the active chat corpus contains only the research account.
+
+To refresh from W11, run `py -3 uat/publish-personal-drive.py --identity "$HOME/.ssh/codex_z440_ed25519"` in PowerShell, then click **Refresh sources**. Use `--reading-only` to publish just the reading library. The helper resolves the mounted account by volume label, sends new content by SSH, and publishes the manifest after all files have transferred. It does not install Cortex or launch ingestion.
+
 ## Manual Z440 installation
 
 Deliver changes by pushing the release commit to Git. Run the installer locally on the host from a clean checkout containing that commit on an origin remote-tracking branch. Use `./cortex.sh up` and `./cortex.sh down` to start and stop the stack through `cortex-stack.service`.

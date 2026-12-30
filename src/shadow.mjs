@@ -3,8 +3,8 @@ import {log} from './logging.mjs';
 import {config as appConfig,catalog} from './config.mjs';
 import {pathToFileURL} from 'node:url';
 import pg from 'pg';
-import {createGateway} from './llm-gateway.mjs';
-import {liveAllocation} from './gpu-control.mjs';
+import {createGateway} from './inference/llm-gateway.mjs';
+import {liveAllocation} from './inference/gpu-control.mjs';
 
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 

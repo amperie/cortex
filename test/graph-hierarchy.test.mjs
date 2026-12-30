@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {graphHierarchy} from '../src/graph-hierarchy.mjs';
+import {graphHierarchy} from '../src/web/graph-hierarchy.mjs';
 
 test('mixed folder and chat hierarchies have distinct levels and deduplicated child counts',()=>{
  const nodes='project chat group file folder doc orphan'.split(' ').map(id=>({id}));
@@ -21,7 +21,7 @@ test('shared children use minimum root depth and disconnected cycles remain disc
 });
 
 test('knowledge rollups preserve multi-chat categories and share exact evidence spans',async()=>{
- const {knowledgeHierarchy}=await import('../src/graph-hierarchy.mjs');
+ const {knowledgeHierarchy}=await import('../src/web/graph-hierarchy.mjs');
  const citation={chat:'c',turn:'1',start:0,end:4,excerpt:'text'};
  const records=['a','b'].map(id=>({id:'knowledge:'+id,label:id,metadata:{category:'Findings',citations:[citation]}}));
  records.push({id:'chat:c',metadata:{project:'research'}});
@@ -32,7 +32,7 @@ test('knowledge rollups preserve multi-chat categories and share exact evidence 
  assert.deepEqual(h.levels[3][0].metadata.citations,[citation]);
  assert.deepEqual(knowledgeHierarchy([],[]).levels,[]);
 });
-import {graphSlice} from '../src/graph-hierarchy.mjs';
+import {graphSlice} from '../src/web/graph-hierarchy.mjs';
 
 test('all relationships span every level and individual levels show connected context',()=>{
   const records=Array.from({length:70},(_,i)=>({id:String(i)}));

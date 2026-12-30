@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {migrate} from '../src/migrate.mjs';
-import {scopedTransaction,evidenceRequest,investigateNext} from '../src/evidence.mjs';
+import {scopedTransaction,evidenceRequest,investigateNext} from '../src/search/evidence.mjs';
 import {decisionFor} from '../src/shadow.mjs';
-import {checkReplication} from '../src/scientific-checks.mjs';
+import {checkReplication} from '../src/ingestion/scientific-checks.mjs';
 
 test('replication checks use exact control evidence and preserve missingness',()=>{
   const scope={metric:'accuracy',unit:'fraction',dataset:'protocol-A',split:'held-out'};

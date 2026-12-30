@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {documentVotes,rankBatch} from '../src/document-rank.mjs';
-import {groupChat} from '../src/group-chat.mjs';
+import {documentVotes,rankBatch} from '../src/web/document-rank.mjs';
+import {groupChat} from '../src/ingestion/group-chat.mjs';
 test('one vote per document per channel, unique in-batch citations, no containment or recursion',()=>{
   const hit=(record,passage)=>({kind:'document',record,passage});
   const documents=documentVotes(new Map([['fullText',[hit('x','1'),hit('x','2'),hit('y','3')]],['semantic',[hit('x','4')]]]));

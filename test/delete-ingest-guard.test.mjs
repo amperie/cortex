@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deleteIngest} from '../src/delete-ingest.mjs';
+import {deleteIngest} from '../src/maintenance/delete-ingest.mjs';
 
 test('delete refuses the live database, unregistered databases and active imports before cleanup',async()=>{
   const name='ingest_test';

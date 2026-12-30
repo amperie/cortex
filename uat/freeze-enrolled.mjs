@@ -1,7 +1,7 @@
 import {writeFile,readFile} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
-import {codex} from '../src/sources.mjs';
+import {codex} from '../src/ingestion/sources.mjs';
 
 // Freeze only already-enrolled, user-visible source turns before a destructive replay.
 const [path,destination]=process.argv.slice(2);

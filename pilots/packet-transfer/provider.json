@@ -1,0 +1,1 @@
+{"api":"researcher/1","command":["node","provider.mjs"],"methods":["recall","save","ask"],"timeout":300}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {driveConnector} from '../src/drive-oauth.mjs';
+import {driveConnector} from '../src/ingestion/drive-oauth.mjs';
 
 test('a delayed duplicate folder confirmation cannot reuse a completed Google sign-in',async()=>{
   let app,connections=0,release;

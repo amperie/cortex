@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {entries,parseBrief,resolveGuidance,revise} from '../src/guidance.mjs';
-import {observedTraits} from '../src/guidance-context.mjs';
+import {entries,parseBrief,resolveGuidance,revise} from '../src/guidance/guidance.mjs';
+import {observedTraits} from '../src/guidance/guidance-context.mjs';
 
 test('account enrollment, approval, exceptions and ambiguous overrides',async()=>{
   const db={query:async()=>({rows:[]})},rules=await entries(db,'owner',true);

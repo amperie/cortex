@@ -128,7 +128,7 @@ for unit in "$HOME/system-units"/cortex-*; do
   grep -qx 'Requisite=cortex-stack.service' "$unit"
 done
 grep -qx 'WantedBy=cortex-stack.service' "$HOME/system-units/cortex-source-sync.timer"
-grep -qx 'Wants=cortex-local-model.service cortex-passage-encoder.service' "$HOME/system-units/cortex-stack.service"
+grep -qx 'Wants=cortex-manual-ingest.path cortex-local-model.service cortex-passage-encoder.service' "$HOME/system-units/cortex-stack.service"
 grep -qx "User=$(id -un)" "$HOME/system-units/$encoder"
 grep -qx 'WantedBy=multi-user.target' "$HOME/system-units/cortex-stack.service"
 [[ ! -e "$HOME/system-units/$encoder.d/10-migrated-environment.conf" ]]
