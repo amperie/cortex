@@ -1,8 +1,20 @@
+import {resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {readFile,writeFile,link,unlink} from 'node:fs/promises';
+import {readFile,writeFile,link,unlink,readdir,realpath} from 'node:fs/promises';
 import {ingestName} from '../maintenance/ingest-databases.mjs';
 
 const reject=(code,message)=>{throw Object.assign(Error(message),{code})};
+const validFolder = p => typeof p==='string' && p.length<=2048 && !/[\\:\x00]/.test(p) && p.split('/').every(v=>v && v!=='.' && v!=='..');
+export async function browseDrive(mount,folder=''){
+  if(!mount)reject(503,'W11 Drive is unavailable');
+  if(folder!=='' && !validFolder(folder))reject(400,'Invalid Drive folder');
+  try{
+    const root=await realpath(mount),path=resolve(root,folder);
+    if(await realpath(path)!==path)reject(400,'Aliased Drive folder');
+    const entries=await readdir(path,{withFileTypes:true});
+    return {folders:entries.filter(e=>e.isDirectory() && !e.isSymbolicLink()).map(e=>folder?folder+'/'+e.name:e.name).sort()};
+  }catch(e){if(typeof e.code==='number')throw e;reject(503,'W11 Drive folder unavailable')}
+}
 export async function manualState(dir){
   if(!dir)return {sources:[],phase:'Manual ingest unavailable'};
   const read=async(name,fallback)=>{
@@ -24,7 +36,11 @@ export async function queueManual(dir,body){
     const {id,filter=''}=choice;
     const source=sources.find(s=>s.id===id && !s.unavailable);
     if(!source||(source.optIn && choice.enableOnce!==true)||ids.has(id)||typeof filter!=='string'||filter.length>512||filter.includes('\0')||(filter&&!source.filter))reject(400,'Invalid source selection');
-    ids.add(id);return {id,filter:filter.trim(),...(source.optIn&&{enableOnce:true})};
+    const folders=choice.folders;
+    if(source.kind==='w11-drive'){
+      if(!Array.isArray(folders)||!folders.length||folders.length>500||!folders.every(validFolder))reject(400,'Select valid Drive folders');
+    }else if(folders!==undefined)reject(400,'Unexpected Drive folders');
+    ids.add(id);return {id,filter:filter.trim(),...(folders && {folders:[...new Set(folders)]}),...(source.optIn&&{enableOnce:true})};
   });
   const job={id:randomUUID(),destination:body.destination,name:body.name||'',sources:selections};
   const tmp=dir+'/'+job.id+'.tmp';

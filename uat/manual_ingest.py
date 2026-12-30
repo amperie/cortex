@@ -17,7 +17,7 @@ import yaml
 release = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(release / "deploy"))
 from runtime_config import read_config
-from personal_drive import personal_scopes, publish_originals
+from personal_drive import capture_selected, publish_originals
 
 
 def save(path, value):
@@ -75,13 +75,16 @@ def catalog(db, config, home, corpus):
             if m["account"].casefold()==owner.casefold():continue
             add("mounted-drive",m["account"],m["account"],account,(root,m),"Relative folder or file")
     if owner:
-        library=personal["readingFolder"]
-        full,parts=personal_scopes(home,owner,library,personal["supplementalSnapshot"],corpus/"drive-sources")
-        for folder in [".",*sorted(k for k in parts if k!=".")]:
-            root,items=parts.get(folder,(home/"drive-sources",[]))
-            label=owner+" · "+("My Drive outside reading folders" if folder=="." else folder)
-            reason="" if folder!="." or full else "Full W11 mount snapshot has not been published"
-            add("mounted-drive",[owner,folder],label,account,(root,{"account":owner,"items":items}),"Relative folder or file",reason)
+        mount=Path(personal.get("mountPath","/mnt/cortex-w11-my-drive"))
+        try:
+            with os.scandir(mount) as entries:
+                available=next(entries,None) is not None
+        except OSError:
+            available=False
+        add("w11-drive",owner,owner+" · W11 My Drive",account,(mount,owner),
+            unavailable="" if available else "W11 Drive mount offline")
+        meta=next(reversed(sources.values()))[0]
+        meta["readingRoot"]=personal["readingFolder"]
     for ac,kind in db.execute("SELECT DISTINCT account,kind FROM documents WHERE import_enabled AND kind IN ('pdf','website') ORDER BY account,kind"):
         add("saved-"+kind,[ac,kind],"Archived PDFs and papers" if kind=="pdf" else "Captured web pages",ac,kind,"Title contains")
     for ac,folder,title,connected in db.execute("SELECT account,folder,title,credential IS NOT NULL FROM drive_connections"):
@@ -105,9 +108,7 @@ def catalog(db, config, home, corpus):
             meta["detail"]=data["mongo_db"]+"."+data["collection"]
         if meta["kind"]=="mounted-drive":
             meta["count"]=len(data[1]["items"])
-            folder=meta["label"].removeprefix(owner+" · ")
-            meta["readingFolder"]=bool(owner and data[1]["account"].casefold()==owner.casefold() and folder!="My Drive outside reading folders")
-            meta["testPreset"]=data[1]["account"].lower()=="research@nuresa.ai" or (meta["readingFolder"] and folder!=library+"/Books")
+            meta["testPreset"]=data[1]["account"].lower()=="research@nuresa.ai"
     return sources
 
 
@@ -123,6 +124,8 @@ def execute(job, sources, live, home, status):
         meta,data=sources[ident]
         if (meta["optIn"] and choice.get("enableOnce") is not True) or ident in seen or meta["unavailable"] or not isinstance(scope,str) or len(scope)>512 or (scope and not meta["filter"]):
             raise ValueError("Invalid or unavailable source")
+        if meta["kind"]=="w11-drive":
+            data=(*data,choice.get("folders"))
         seen.add(ident);selected.append((meta,data,scope))
     if not selected:raise ValueError("Select a source")
     # A metrics pass already enumerates runs. Submit all selected datasets
@@ -185,6 +188,12 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
     if kind.startswith(("mlflow-","mongo-")):
         from mlflow_mongo import sync
         sync({k:v for k,v in data.items() if k!="enabled"},db,meta["datasets"])
+    elif kind=="w11-drive":
+        from mounted_drive import ingest
+        mount,owner,folders=data
+        archive=home/"drive-sources"
+        manifest=capture_selected(mount,owner,folders,archive)
+        with db.transaction():ingest(db,archive,account,manifest)
     elif kind=="mounted-drive":
         from mounted_drive import ingest
         root,m=data

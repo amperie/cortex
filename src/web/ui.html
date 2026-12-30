@@ -125,8 +125,9 @@
           <label id="ingest-name-label">Database name <input name="databaseName" required pattern="ingest_[a-z0-9_]{1,56}" maxlength="63"></label>
         </fieldset>
         <fieldset><legend>Sources</legend>
-          <p>Available sources are selected by default. An empty filter includes the entire enrolled source.</p>
-          <label>Source preset <select id="ingest-preset"><option value="all">All available sources</option><option value="test">Test projects and research reading sources</option><option value="reading">Pablo’s reading folders</option><option value="custom" disabled>Custom selection</option></select></label>
+          <p>Select sources and Drive folders for this run. Selecting a folder includes its subfolders.</p>
+          <label>Source preset <select id="ingest-preset"><option value="all">All available sources</option><option value="test">Test projects and research reading sources</option><option value="reading" selected>Pablo’s reading folders</option><option value="custom" disabled>Custom selection</option></select></label>
+          <fieldset id="ingest-drive" hidden><legend>W11 My Drive</legend><div id="drive-picker"></div><p id="drive-selection" aria-live="polite"></p></fieldset>
           <div id="ingest-sources"></div>
           <button type="button" id="ingest-refresh">Refresh sources</button>
         </fieldset>

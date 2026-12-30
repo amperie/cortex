@@ -224,7 +224,16 @@ investigation:
     sources:
       arxiv: {endpoint: 'https://export.arxiv.org/api/query', allowedHosts: [export.arxiv.org], resultLimit: 5, timeoutSeconds: 15, minIntervalSeconds: 3, concurrency: 1, retries: 1, content: metadata_and_abstract}
     save: {enabled: true, trigger: explicit_user_action, destination: user_selected_project, defaultContent: metadata_and_abstract, revisionPolicy: append, curation: existing_ingestion}
-analysisProfiles: []
+analysisProfiles:
+  - account: codex-w11
+    project: Unassigned
+    selectionModel:
+      route: guidance-openai
+      documents:
+        - ef2c26915f9ecbd08b2f190a9349c94dbc6d625df5ecfee146e0904a4e908fe3
+        - 6fe5e585bda490cce7ac40075274a9547e50e469773ed8c3526d1610d76a9796
+        - ac75c543fb39f3ea460d88648e5968cfe8f7315d40c58788a555d20f8dfbe0da
+        - a133155b8d8d845e89a5f084f72f805d06c4a9c41a98fb3ebb7132be96f7b36c
 maintenanceScopes: []
 # Empty settings use the service default or its deployment environment.
 settings:
@@ -283,6 +292,7 @@ logFiles: {}
 personalDrive:
   owner: pablo.i.salanova@gmail.com
   readingFolder: 06 Reading Library
+  mountPath: /mnt/cortex-w11-my-drive
   supplementalSnapshot: corpus-expanded-20261229/drive-sources
 syncSources:
   blind-6-2:
@@ -458,6 +468,7 @@ deployment:
             - ./logs:/var/log/cortex
             - ./chat-originals:/var/lib/cortex-chats:ro
             - ./drive-sources:/var/lib/cortex-drive:ro
+            - /mnt/cortex-w11-my-drive:/mnt/cortex-w11-my-drive:ro
             - ./replay-control:/var/lib/cortex-replay
         lan:
           image: caddy:2-alpine

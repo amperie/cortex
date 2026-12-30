@@ -1,5 +1,7 @@
 """Publish the W11 personal Google Drive for manual Cortex ingestion. Does not run an ingest."""
 import argparse
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -12,43 +14,104 @@ import tempfile
 OWNER = "pablo.i.salanova@gmail.com"
 
 
+NATIVE = {".gdoc", ".gsheet", ".gslides", ".gform", ".gdraw", ".gmap", ".gsite", ".gshortcut"}
+
+
+def read_entry(root, path):
+    row = {"path": path.relative_to(root).as_posix(), "kind": "file"}
+    if path.suffix.lower() == ".lnk" or path.is_symlink() or not path.resolve().is_relative_to(root):
+        return dict(row, state="shortcut"), None
+    before = path.stat()
+    native = path.suffix.lower() in NATIVE
+    spool = tempfile.TemporaryFile()
+    try:
+        digest = hashlib.sha256()
+        with path.open("rb") as src:
+            while chunk := src.read(1024*1024):
+                digest.update(chunk)
+                spool.write(chunk)
+        after = path.stat()
+        if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns) or spool.tell() != after.st_size:
+            raise RuntimeError(f"File changed during capture: {path}")
+        spool.seek(0)
+        return dict(row, size=after.st_size, sha256=digest.hexdigest(), state="native pointer" if native else "archived"), spool
+    except OSError as error:
+        spool.close()
+        if native and error.errno == 22:
+            return dict(row, size=before.st_size, state="native pointer"), None
+        raise OSError(f"Unable to read {path}") from error
+    except BaseException:
+        spool.close()
+        raise
+
+
 def capture(root, archive, known, folders):
+    root = root.resolve()
     items = []
+    pending = deque()
     def abort(error):
         raise error
-    for folder in folders:
-        for parent, dirs, files in os.walk(root/folder, onerror=abort, followlinks=False):
-            parent = Path(parent)
-            items.append({"path":parent.relative_to(root).as_posix(),"kind":"folder"})
-            dirs[:] = sorted(d for d in dirs if not (parent/d).is_symlink())
-            for name in sorted(files):
-                path = parent/name
-                row = {"path":path.relative_to(root).as_posix(),"kind":"file"}
-                items.append(row)
-                if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
-                    row["state"]="shortcut"
-                    continue
-                before = path.stat()
-                with tempfile.TemporaryFile() as spool, path.open("rb") as src:
-                    sha = hashlib.sha256()
-                    try:
-                        while chunk := src.read(1024*1024):
-                            sha.update(chunk); spool.write(chunk)
-                    except OSError as error:
-                        if path.suffix.lower().startswith(".g") and error.errno == 22 and path.suffix.lower() in {".gdoc",".gsheet",".gslides",".gform",".gdraw",".gmap",".gsite",".gshortcut"}:
-                            row.update(size=before.st_size,state="native pointer")
-                            continue
-                        raise OSError(f"Unable to read {path}") from error
-                    after = path.stat()
-                    if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns) or spool.tell()!=after.st_size:
-                        raise RuntimeError(f"File changed during capture: {row['path']}")
-                    digest=sha.hexdigest()
-                    if digest not in known:
-                        entry=tarfile.TarInfo("blobs/"+digest)
-                        entry.size=after.st_size;spool.seek(0);archive.addfile(entry,spool)
-                        known.add(digest)
-                    row.update(size=after.st_size,sha256=digest,state="native pointer" if path.suffix.lower() in (".gdoc",".gsheet",".gslides") else "archived")
+    def collect():
+        row, spool = pending.popleft().result()
+        items.append(row)
+        if spool:
+            with spool:
+                digest = row["sha256"]
+                if digest not in known:
+                    entry = tarfile.TarInfo("blobs/"+digest)
+                    entry.size = row["size"]
+                    archive.addfile(entry, spool)
+                    known.add(digest)
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        for folder in folders:
+            for parent, dirs, files in os.walk(root/folder, onerror=abort, followlinks=False):
+                parent = Path(parent)
+                items.append({"path":parent.relative_to(root).as_posix(),"kind":"folder"})
+                dirs[:] = sorted(d for d in dirs if not (parent/d).is_symlink() and not getattr(os.path, "isjunction", lambda _: False)(parent/d))
+                for name in sorted(files):
+                    if len(pending) >= 24:
+                        collect()
+                    pending.append(pool.submit(read_entry, root, parent/name))
+        while pending:
+            collect()
     return {"account":OWNER,"folders":folders,"items":items}
+
+
+# A retry can reuse every fully received, verified blob. Only the manifest makes
+# a snapshot visible. It arrives last and is published atomically.
+RECEIVER = r"""
+import hashlib, os, re, sys, tarfile, tempfile
+from pathlib import Path
+base = Path.home()/"cortex"/"drive-sources"
+manifest = None
+with tempfile.TemporaryDirectory(dir=base) as tmp:
+    staging = Path(tmp)/"entry"
+    with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as archive:
+        for member in archive:
+            if not member.isfile() or manifest:
+                raise ValueError("Unexpected snapshot entry")
+            is_manifest = member.name == "manifest.json"
+            if not is_manifest and not re.fullmatch(r"blobs/[0-9a-f]{64}", member.name):
+                raise ValueError("Invalid snapshot entry")
+            digest = hashlib.sha256()
+            with archive.extractfile(member) as src, staging.open("wb") as dest:
+                while chunk := src.read(1024*1024):
+                    dest.write(chunk)
+                    digest.update(chunk)
+            if is_manifest:
+                manifest = staging
+            else:
+                if digest.hexdigest() != member.name[6:]:
+                    raise ValueError("Blob hash mismatch")
+                try:
+                    os.link(staging, base/member.name)
+                except FileExistsError:
+                    pass
+                staging.unlink()
+    if not manifest:
+        raise ValueError("Incomplete snapshot")
+    os.replace(manifest, base/"personal"/sys.argv[1])
+"""
 
 
 def main():
@@ -66,18 +129,8 @@ def main():
     ssh=["ssh","-o","BatchMode=yes"]+(["-i",str(args.identity)] if args.identity else [])+[args.host]
     listing=subprocess.check_output([*ssh,'cd "$HOME/cortex/drive-sources" && mkdir -p blobs personal && find blobs -maxdepth 1 -type f -printf "%f\n"'],text=True)
     # Only publish the manifest after the complete stream has arrived.
-    receiver="""set -eu
-cd "$HOME/cortex/drive-sources"
-stage=$(mktemp -d .personal.XXXXXXXX)
-trap 'rm -rf -- "$stage"' EXIT
-tar -xf - -C "$stage"
-test -f "$stage/manifest.json"
-touch "$stage/manifest.json"
-if test -d "$stage/blobs"; then
-  find "$stage/blobs" -type f -exec cp -ln -t blobs -- {} +
-fi
-mv "$stage/manifest.json" personal/""" + ("reading.json" if args.reading_only else "manifest.json")
-    with subprocess.Popen([*ssh,"bash -c "+shlex.quote(receiver)],stdin=subprocess.PIPE) as remote:
+    filename = "reading.json" if args.reading_only else "manifest.json"
+    with subprocess.Popen([*ssh, "python3 -c "+shlex.quote(RECEIVER)+" "+filename], stdin=subprocess.PIPE) as remote:
         try:
             with tarfile.open(fileobj=remote.stdin,mode="w|") as tar:
                 manifest=capture(root,tar,set(listing.splitlines()),folders)

@@ -24,7 +24,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
   if (!Number.isSafeInteger(attemptTimeoutMs) || attemptTimeoutMs < 1) throw Error('Invalid attempt deadline');
   const revision = digest(config);
   const cooling = new Map();
-  return async function dispatch({workspace,id,task,prompt,sourceVersion,accept,commit,responseSchema,provider}) {
+  return async function dispatch({workspace,id,task,prompt,sourceVersion,accept,commit,responseSchema,provider,selectionRoute}) {
     if (!Object.hasOwn(config.tasks,task) || ![workspace,id,prompt,sourceVersion].every(x=>typeof x==='string' && x.length)
         || typeof accept!=='function' || typeof commit!=='function') throw Error('Incomplete inference job');
     const profile=config.tasks[task];
@@ -39,7 +39,9 @@ export function createGateway({pool, config, environment=process.env, localEndpo
       if (!routes.length || new Set(routes).size!==routes.length || routes.some(r=>!profile.routes.includes(r))
           || routes.some((r,i)=>i>0 && config.routes[r].provider==='local')) throw Error('Invalid task override');
       let attempts=0, reason='no eligible route', localUnavailable=false;
-      const selected=taskRoutes(config,task,override?.settings,override?.routes);
+      const selected=selectionRoute && task==='answer_synthesis' && override?.settings?.remote_enabled!==false
+        ? [selectionRoute] : taskRoutes(config,task,override?.settings,override?.routes);
+      if(selectionRoute && !selected.includes(selectionRoute))return ledger.defer('selection route disabled');
       if(!selected.length)return ledger.defer('task routing disabled or restricted');
       const queue=selected.filter(name=>!provider||config.routes[name].provider===provider);let repair=false;
       if(!queue.length)return ledger.defer('requested provider unavailable');

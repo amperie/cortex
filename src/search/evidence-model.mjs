@@ -28,10 +28,17 @@ async function* selectionRows(pool,job){
 }
 export async function explainSelection(pool,config,job,result,localEndpoint,control=pool,profile={}) {
   const db=await pool.connect();
-  let history;
+  let history,selectionRoute;
   try {
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     await db.query("SELECT set_config('cortex.account',$1,true),set_config('cortex.project',$2,true)",[job.account,job.project]);
+    const rule=profile.selectionModel;
+    if(job.inference!=='local' && job.filters?.passages?.length && rule?.documents?.length){
+      const {rows:[{allowed}]}=await db.query(`SELECT count(*)=$5 AND bool_and(current AND kind='document' AND record=ANY($4::text[])) AS allowed
+        FROM hydrated_passages WHERE account=$1 AND project=$2 AND passage=ANY($3::bigint[])`,
+        [job.account,job.project,job.filters.passages,rule.documents,job.filters.passages.length]);
+      if(allowed && config.routes[rule.route]?.provider==='openai')selectionRoute=rule.route;
+    }
     history=(await db.query("SELECT left(question,900) AS question,left(coalesce((result->'claims')::text,result->>'answer'),1200) AS answer FROM evidence_questions WHERE selection=$1 AND state='completed' AND created<(SELECT created FROM evidence_questions WHERE id=$2) ORDER BY created DESC LIMIT 64",[job.selection,job.id])).rows.reverse();
     await db.query('COMMIT');
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
@@ -54,12 +61,12 @@ export async function explainSelection(pool,config,job,result,localEndpoint,cont
       await client.query("SELECT set_config('cortex.account',$1,true),set_config('cortex.project',$2,true)",scope);
       const authorized=await available(client);
       await client.query('COMMIT');
-      const destinations=job.inference==='local'?[]:(profile.cloudDestinations??[]).filter(p=>['openai','anthropic'].includes(p));
+      const destinations=selectionRoute?['openai']:job.inference==='local'?[]:(profile.cloudDestinations??[]).filter(p=>['openai','anthropic'].includes(p));
       return {authorized,allocation:job.inference==='remote'?null:await liveAllocation(control,config.gpu),
         policies:[destinations],workspaceDailyUsd:destinations.length?config.tasks.answer_synthesis.dailyCloudUsd:0};
     }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
   };
-  const gateway=createGateway({config,pool:control,localEndpoint,readState,attemptTimeoutMs:30000,cloudCostBounds:{openai:0.05}});
+  const gateway=createGateway({config,pool:control,localEndpoint,readState,attemptTimeoutMs:30000,cloudCostBounds:{openai:0.05,...(selectionRoute&&{[selectionRoute]:config.routes[selectionRoute].adminReservationUsd})}});
   const builder=promptBuilder(job,result,history,config.tasks.answer_synthesis.maxInputTokens);
   let processed=0;
   async function* rows(){
@@ -73,7 +80,7 @@ export async function explainSelection(pool,config,job,result,localEndpoint,cont
       const pulse=await pool.query("UPDATE evidence_questions SET finished=now() WHERE id=$1 AND state='synthesizing'",[job.id]);
       if(!pulse.rowCount)throw Error('Investigation is no longer active');
       return gateway({workspace:job.account,task:'answer_synthesis',id:'selection:'+job.id+':'+sequence,
-        sourceVersion:job.selection,prompt,accept,commit:async()=>{}});
+        sourceVersion:job.selection,prompt,accept,selectionRoute,commit:async()=>{}});
     });
   }catch(e){if(e.receipt)return e.receipt;throw e;}
   if(processed!==expected)return {status:'pending',reason:'Selection membership changed'};

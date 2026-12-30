@@ -54,6 +54,7 @@ class ManualIngestBrowser(unittest.TestCase):
                 rows=[{"type":"session_meta","payload":{"id":cid,"cwd":"fixture-project","thread_name":cid}},
                       {"type":"event_msg","payload":{"type":"agent_message","message":"A disposable acceptance-test result."}}]
                 (chats/("rollout-"+cid+".jsonl")).write_text("\n".join(map(json.dumps,rows)))
+            config["personalDrive"]["mountPath"]=str(home/"w11-drive")
             (home/"config.yaml").write_text(yaml.safe_dump(config))
             (home/"app.yaml").write_text(yaml.safe_dump({"services":{"worker":{"environment":{"CORTEX_WORKER_ID":"fixture"},"volumes":["./inbox:/mnt/cortex-inbox:ro"]}}}))
             root=home/"drive-sources";(root/"blobs").mkdir(parents=True)
@@ -66,15 +67,16 @@ class ManualIngestBrowser(unittest.TestCase):
                 (root/"blobs"/sha).write_bytes(body)
                 items.append({"path":folder+"/report.md","sha256":sha,"state":"archived"})
             (root/"manifest.json").write_text(json.dumps({"account":"fixture-drive","items":items}))
-            personal=home/config["personalDrive"]["supplementalSnapshot"]
-            personal.mkdir(parents=True)
-            owner=config["personalDrive"]["owner"]
+            personal=home/"w11-drive"
             lib=config["personalDrive"]["readingFolder"]
+            owner=config["personalDrive"]["owner"]
             reading_body=b"Personal reading source fixture."
             reading_sha=hashlib.sha256(reading_body).hexdigest()
-            (personal/"blobs").mkdir();(personal/"blobs"/reading_sha).write_bytes(reading_body)
-            (personal/"manifest.json").write_text(json.dumps({"sources":[{"account":owner,"folders":[lib],"items":[
-                {"kind":"file","path":lib+"/AI Safety/paper.md","state":"archived","sha256":reading_sha},{"kind":"folder","path":lib+"/Flight Reading"}]}]}))
+            for folder in (lib+"/Books",lib+"/Flight Reading","Projects/Private"):
+                (personal/folder).mkdir(parents=True)
+            (personal/lib/"Books"/"paper.md").write_bytes(reading_body)
+            (personal/lib/"Flight Reading"/"skip.md").write_bytes(b"excluded reading file")
+            (personal/"Projects/Private/skip.md").write_bytes(b"excluded project")
             env=dict(DATABASE_URL=ds,CORTEX_PROVISION_DSN=ds,CORTEX_CONFIG=str(home/"config.yaml"),CORTEX_CORPUS=str(home/"corpus"),
                      CORTEX_CORPUS_ACCOUNT="fixture",CORTEX_EMBED_REVISION="fixture",HINDSIGHT_URL=up,ADMIN_TOKEN="manual-ingest-e2e-administrator",
                      WORKERS="{}",FIXTURE_WORKER="fixture-only-worker-token-for-browser-test",CORTEX_API_URL=origin,PORT=origin.rsplit(":",1)[1],HOST="127.0.0.1")
@@ -106,16 +108,18 @@ class ManualIngestBrowser(unittest.TestCase):
                         page.goto(origin+"/#ingest");page.locator("#ingest-refresh").click()
                         manual_ingest.process_request(home,control)
                         choice=page.locator("#ingest-sources input[type=checkbox]:enabled")
-                        choice.first.wait_for();self.assertEqual(page.locator("#ingest-sources input:checked").count(),6)
-                        self.assertEqual(page.locator("#ingest-sources input[data-opt-in=true]:checked").count(),0)
-                        self.assertTrue(page.locator("input[value=new]").is_checked())
-                        page.locator("#ingest-preset").select_option("test")
-                        self.assertEqual(page.locator("#ingest-sources input:checked").count(),3)
-                        page.locator("#ingest-preset").select_option("reading")
-                        self.assertEqual(page.locator("#ingest-sources input:checked").count(),2)
+                        choice.first.wait_for()
+                        books=page.locator("#drive-picker").get_by_role("checkbox",name="Books",exact=True)
+                        books.wait_for();self.assertTrue(books.is_checked())
+                        self.assertEqual(page.locator("#ingest-sources input:checked").count(),0)
+                        page.get_by_role("button",name="Up one folder").click()
+                        page.locator("#drive-picker div").filter(has_text="Projects").get_by_role("button").click()
+                        self.assertFalse(page.get_by_role("checkbox",name="Private",exact=True).is_checked())
+                        page.get_by_role("button",name="Up one folder").click()
+                        page.locator("#drive-picker div").filter(has_text=lib).get_by_role("button").click()
                         page.locator("#ingest-preset").select_option("all")
-                        page.get_by_role("checkbox",name=owner+" · "+lib+"/Flight Reading").uncheck()
-                        self.assertTrue(page.get_by_role("checkbox",name=owner+" · My Drive outside reading folders").is_disabled())
+                        page.get_by_role("checkbox",name="Flight Reading",exact=True).uncheck()
+                        self.assertFalse((root/"blobs"/reading_sha).exists())
                         page.get_by_role("checkbox",name="other-notes ·").uncheck()
                         for name in ("ingest_manual_e2e",""):
                             if name:page.locator('[name=databaseName]').fill(name)
@@ -127,9 +131,11 @@ class ManualIngestBrowser(unittest.TestCase):
                             manual_ingest.process_request(home,control)
                             page.wait_for_function("document.querySelector('#ingest-status').textContent.includes('Completed')")
                             with psycopg.connect(ds,**({"dbname":name} if name else {})) as db:
-                                self.assertEqual(db.execute("SELECT pages->>0 FROM documents WHERE kind='google-drive' ORDER BY 1").fetchall(),[("Experiment finding from selected",),("Personal reading source fixture.",)])
-                                self.assertEqual(db.execute("SELECT drive->>'owner',drive->>'path' FROM documents WHERE drive->>'sha256'=%s",(reading_sha,)).fetchone(),(owner,lib+"/AI Safety/paper.md"))
+                                self.assertEqual(db.execute("SELECT pages->>0 FROM documents WHERE kind='google-drive' AND jsonb_array_length(pages)>0 ORDER BY 1").fetchall(),[("Experiment finding from selected",),("Personal reading source fixture.",)])
+                                self.assertEqual(db.execute("SELECT drive->>'owner',drive->>'path' FROM documents WHERE drive->>'sha256'=%s",(reading_sha,)).fetchone(),(owner,lib+"/Books/paper.md"))
                                 self.assertEqual((root/"blobs"/reading_sha).read_bytes(),reading_body)
+                                for skipped in (b"excluded reading file",b"excluded project"):
+                                    self.assertFalse((root/"blobs"/hashlib.sha256(skipped).hexdigest()).exists())
                                 self.assertEqual(db.execute("SELECT pages->>0 FROM documents WHERE kind='markdown'").fetchall(),[("Durable finding from notes",)])
                                 self.assertEqual(db.execute("SELECT DISTINCT id FROM turns").fetchall(),[("approved-fixture",)])
                                 if name:self.assertTrue(db.execute("SELECT source_archive->>'sha256' FROM chats WHERE id='approved-fixture'").fetchone()[0])

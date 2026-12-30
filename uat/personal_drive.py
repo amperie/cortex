@@ -74,3 +74,62 @@ def publish_originals(root, archive, items):
                 temp.replace(dest)
             finally:
                 temp.unlink(missing_ok=True)
+
+def capture_selected(mount, owner, folders, archive):
+    """Archive descendants of explicitly selected folders, preserving Drive-relative paths."""
+    import hashlib
+    root = mount.resolve(strict=True)
+    if not isinstance(folders, list) or not 1 <= len(folders) <= 500:
+        raise ValueError("Select at least one Drive folder")
+    paths = set()
+    for folder in folders:
+        if not isinstance(folder, str) or "\\" in folder or any(p in ("", ".", "..") for p in folder.split("/")):
+            raise ValueError("Invalid Drive folder")
+        path = root/folder
+        if not path.is_relative_to(root) or path.resolve(strict=True) != path or not path.is_dir():
+            raise ValueError("Drive folder moved or unavailable")
+        paths.add(path)
+    blobs = archive/"blobs"
+    blobs.mkdir(parents=True, exist_ok=True)
+    items = []
+    def fail(error):
+        raise error
+    for path in sorted(paths):
+        if any(parent in paths for parent in path.parents):
+            continue
+        for parent, dirs, files in os.walk(path, followlinks=False, onerror=fail):
+            parent = Path(parent)
+            dirs[:] = [d for d in dirs if (parent/d).resolve() == parent/d]
+            items.append({"path":parent.relative_to(root).as_posix(),"kind":"folder"})
+            for name in files:
+                source = parent/name
+                row = {"path":source.relative_to(root).as_posix(),"kind":"file"}
+                items.append(row)
+                if source.resolve() != source or source.suffix.lower() in (".lnk",".gshortcut"):
+                    row["state"]="shortcut"
+                    continue
+                if source.suffix.lower() in (".gdoc",".gsheet",".gslides",".gdraw",".gform",".gmap",".gsite"):
+                    row["state"]="native pointer"
+                    continue
+                before = source.stat()
+                digest = hashlib.sha256()
+                with tempfile.NamedTemporaryFile(dir=blobs,delete=False) as tmp:
+                    temp = Path(tmp.name)
+                try:
+                    with source.open("rb") as inp, temp.open("wb") as out:
+                        while chunk := inp.read(1024*1024):
+                            digest.update(chunk)
+                            out.write(chunk)
+                    after=source.stat()
+                    if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns) or temp.stat().st_size!=after.st_size:
+                        raise ValueError("Drive file changed during copy: "+row["path"])
+                    key=digest.hexdigest()
+                    temp.chmod(0o644)
+                    try:
+                        os.link(temp,blobs/key)
+                    except FileExistsError:
+                        pass
+                    row.update(sha256=key,size=after.st_size,state="archived")
+                finally:
+                    temp.unlink(missing_ok=True)
+    return {"account":owner,"items":items}

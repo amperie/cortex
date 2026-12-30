@@ -2154,5 +2154,197 @@
       "title": "fine-tuning protein language models supplement.pdf",
       "provenance": null
     }
+  },
+  {
+    "tag": "5.3",
+    "project": "Researcher",
+    "tool": "find_connections",
+    "args": {
+      "task": "When should a cheap screening result earn a more expensive follow-up? Many candidates share data and the initial measurement can be noisy. We need an independent confirmation, a fixed compute budget and a record of candidates that failed to reproduce.",
+      "provider": "anthropic"
+    },
+    "ms": 49617,
+    "response": {
+      "queries": {
+        "task": "multi-fidelity candidate screening replication budget",
+        "mechanism": "two-stage adaptive enrichment trial design",
+        "alternative": "winner's curse selection bias shrinkage"
+      },
+      "considered": [
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "345fa4cb7f356b7fef0556cdcaad96c0f348da4be18cfd448bc84ddfdd561d51",
+          "passage": "13432"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "4fd54c95df49de0cb5227805e8225f69e04a717cfae887128585070803edf03e",
+          "passage": "12356"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "4374ea3543d88bd6a738a25b24c341e746f6e907172639b28d32f70047341d37",
+          "passage": "5132"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+          "passage": "12795"
+        },
+        {
+          "project": "Unassigned",
+          "kind": "document",
+          "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+          "passage": "13110"
+        },
+        {
+          "project": "E:\\Programming\\NURESA",
+          "kind": "chat",
+          "record": "01a04055-4d31-7510-8eb0-4fb32821281b",
+          "passage": "309"
+        }
+      ],
+      "connections": [
+        {
+          "observation": "The excerpt sets a minimum of 3 seeds per headline number (5 preferred), says a single-seed number is not a result, and requires baseline comparisons to use a matched, stated compute or data budget.",
+          "transfer": "Treat a cheap screening hit as a nomination, not a finding. Promotion buys a pre-budgeted multi-seed confirmation against a baseline at matched compute, tied to a specific claim that the run can falsify.",
+          "limit": "These are reporting standards, not a promotion rule: they do not say which candidates deserve follow-up. Extra seeds on the same shared data also do not provide independent confirmation or correct for selection among many candidates.",
+          "action": "Write a promotion template with fields for claim, skeptical objection, screening score, fresh confirmation split, at least 3 new seeds, compute cap and pass/fail rule. Log every promoted candidate's outcome, including failures to reproduce.",
+          "review": "The excerpt states the 3-seed minimum (5 preferred), the single-seed rule and matched, stated budgets; the promotion template adds a fresh split, compute cap and failure log, and the limit rightly notes that seeds on shared data are not independent confirmation.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+            "title": "NURESA_Knowledge_Transfer_Claude.pdf",
+            "passage": "12795",
+            "quote": "Organize\tbenchmarking\taround\tclaims,\tnot\taround\texperiments.\tEach\trun\tshould\texist\tto\tsupport\tor\tfalsify\ta\tspecific\tclaim,\tand\teach\tclaim\nshould\tcome\twith\tthe\tobjection\ta\tskeptical\treviewer\twould\traise\tand\tthe\tbenchmark\tthat\tanswers\tit.\n5.1\tReporting\tstandards\nMinimum\t3\tseeds\tper\theadline\tnumber\t(5\tpreferred).\tReport\tmean\tand\tstandard\tdeviation.\tA\tsingle-seed\tnumber\tis\tnot\ta\tresult.\nEvery\tbaseline\tcomparison\tmust\tuse\ta\tmatched\tcompute\tor\tmatched\tdata\tbudget.\tState\tthe\tbudget.\nReport\tvariance\tacr"
+          },
+          "id": "afb29053-ba62-43ae-b596-933b219cff8d"
+        },
+        {
+          "observation": "The code declares a win for M selection only if its math500 accuracy exceeds G's, p_mag is below 0.05, and it beats every available random selection with a McNemar p-value below 0.05.",
+          "transfer": "Gate on a conjunction of controls: a candidate must beat both the obvious heuristic and random picks on paired items, so that a noisy lead over one weak comparator does not earn expensive compute.",
+          "limit": "This is decision logic, not a reported outcome. The excerpt shows no held-out confirmation or correction for screening many candidates, and passing over missing random runs could weaken the gate. Requiring significance at a cheap stage may also reject real but small effects.",
+          "action": "Use a lenient ranking threshold for screening, then apply the conjunctive paired test once on untouched data. Fix the number of random controls, treat missing controls as incomplete, and correct for the number of candidates confirmed.",
+          "review": "The code shows the three-part conjunction, including McNemar tests against each available random run; the action turns it into a one-time gate on untouched data with multiplicity correction, and the limit flags the skipped missing controls.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "4374ea3543d88bd6a738a25b24c341e746f6e907172639b28d32f70047341d37",
+            "title": "NURESA_Qwen25_Selection_Ablation_MATH.ipynb",
+            "passage": "5132",
+            "quote": "ath500'])\n        m_acc, g_acc = M['math500'].mean(), G['math500'].mean()\n        r_accs = [x['math500'].mean() for x in R if x['math500'] is not None]\n        beats_all_random = all(\n            m_acc > ra and mcnemar(M['math500'], x['math500'])[2] < 0.05\n            for ra, x in zip(r_accs, R) if x['math500'] is not None\n        )\n        if m_acc > g_acc and p_mag < 0.05 and beats_all_random:\n            v = 'M SELECTION WINS ON MATH: M-selected beats both largest-change and random on MATH-50"
+          },
+          "id": "c7fbbaaf-ec91-48db-ada7-e7e6e9c1bde0"
+        },
+        {
+          "observation": "Discovery cost is quantified as the cumulative number of discovery-agent calls, with a Gemini-3.1 Pro round executing 10 parallel workspaces with up to 11 refinement steps, or 110 calls.",
+          "transfer": "Express the budget as one cumulative count of a common unit, breadth times maximum depth, so that screening and confirmation draw on the same visible ledger.",
+          "limit": "The excerpt measures discovery cost, not the reliability of discoveries, and does not describe a confirmation reserve. Call counts may also hide unequal cost when follow-ups are much larger than screens.",
+          "action": "Fix a total budget in compute-weighted units, ring-fence a confirmation share before screening starts, and derive the maximum number of promotions from that share divided by the cost of one full confirmation.",
+          "review": "The excerpt defines cost as cumulative discovery-agent calls and gives 10 × 11 = 110; the action derives a promotion cap from a ring-fenced confirmation share, directly serving the fixed budget, and the limit notes that calls can hide unequal costs and say nothing about reliability.",
+          "citation": {
+            "project": "Unassigned",
+            "kind": "document",
+            "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+            "title": "dream-rsi.pdf",
+            "passage": "13110",
+            "quote": "ry, subsequently deploying the updated\npolicy in each new round. The discovery cost is quantified by the total cumulative number of\ndiscovery-agent calls.\nSpecifically, we evaluate Gemini-3.1 Pro and Gemini-3.7-Flash across multiple recursive discovery\nrounds via the Gemini CLI 2. Under Recursive Fixed Exploration, each round for Gemini-3.1 Pro\nexecutes 10 parallel workspaces with up to 11 refinement steps (10 × 11 = 110 discovery-agent\ncalls), whereas Gemini-3.7-Flash operates 32 parallel works"
+          },
+          "id": "b28f1863-448a-4df4-a8b7-c2dc86a0a08c"
+        }
+      ],
+      "reason": "",
+      "receipts": [
+        {
+          "stage": "plan",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "answer",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        },
+        {
+          "stage": "quality",
+          "status": "completed",
+          "route": "claude",
+          "model": "claude-opus-5-6"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "5.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "12795"
+    },
+    "ms": 384,
+    "response": {
+      "passage": "12795",
+      "kind": "document",
+      "record": "9bcf3cadfd15f4c247ecff25ecf6662c0d86c084655c7aa2f16ae59f6930d25c",
+      "part": "4",
+      "first_char": 0,
+      "char_count": 1000,
+      "excerpt": "Organize\tbenchmarking\taround\tclaims,\tnot\taround\texperiments.\tEach\trun\tshould\texist\tto\tsupport\tor\tfalsify\ta\tspecific\tclaim,\tand\teach\tclaim\nshould\tcome\twith\tthe\tobjection\ta\tskeptical\treviewer\twould\traise\tand\tthe\tbenchmark\tthat\tanswers\tit.\n5.1\tReporting\tstandards\nMinimum\t3\tseeds\tper\theadline\tnumber\t(5\tpreferred).\tReport\tmean\tand\tstandard\tdeviation.\tA\tsingle-seed\tnumber\tis\tnot\ta\tresult.\nEvery\tbaseline\tcomparison\tmust\tuse\ta\tmatched\tcompute\tor\tmatched\tdata\tbudget.\tState\tthe\tbudget.\nReport\tvariance\tacross\trecipients\tfor\tany\tfleet\tor\tmulti-instance\tclaim.\nLog\truns,\tconfigs,\tseeds,\tand\toutputs\tso\tresults\tare\treproducible\tand\tdated.\n5.2\tBaselines\tthat\tactually\tmatter\nThe\tstrongest\tcriticism\tNURESA\twill\treceive\tis\t\"this\tis\tjust\tdistillation\tor\tparameter-efficient\tfine-tuning\trebranded.\"\tThe\tbenchmarks\tthat\nanswer\tit:\nKnowledge\tdistillation\t(source\tas\tteacher),\tmatched\tcompute.\nLoRA\t/\tparameter-efficient\tfine-tuning,\tmatched\tcompute.\nEWC\tand\tSynaptic\tIntelligence\tfor\tany\tcontinual-learning\tor\tforg",
+      "current": true,
+      "title": "NURESA_Knowledge_Transfer_Claude.pdf",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "5132"
+    },
+    "ms": 312,
+    "response": {
+      "passage": "5132",
+      "kind": "document",
+      "record": "4374ea3543d88bd6a738a25b24c341e746f6e907172639b28d32f70047341d37",
+      "part": "21",
+      "first_char": 2000,
+      "char_count": 1000,
+      "excerpt": "ath500'])\n        m_acc, g_acc = M['math500'].mean(), G['math500'].mean()\n        r_accs = [x['math500'].mean() for x in R if x['math500'] is not None]\n        beats_all_random = all(\n            m_acc > ra and mcnemar(M['math500'], x['math500'])[2] < 0.05\n            for ra, x in zip(r_accs, R) if x['math500'] is not None\n        )\n        if m_acc > g_acc and p_mag < 0.05 and beats_all_random:\n            v = 'M SELECTION WINS ON MATH: M-selected beats both largest-change and random on MATH-500 (p < 0.05). The selection mechanism generalizes beyond GSM8K.'\n        elif p_mag >= 0.05 and beats_all_random:\n            v = 'M TIES LARGEST-CHANGE ON MATH, BEATS RANDOM: M finds task-relevant neurons as well as the task-vector heuristic on a second domain.'\n        elif g_acc > m_acc and p_mag < 0.05:\n            v = 'LARGEST-CHANGE WINS ON MATH: task-vector selection beats M on MATH-500.'\n        else:\n            v = 'NO CLEAR DIFFERENCE ON MATH at this sparsity.'\n        verdicts.append",
+      "current": true,
+      "title": "NURESA_Qwen25_Selection_Ablation_MATH.ipynb",
+      "provenance": null
+    }
+  },
+  {
+    "tag": "5.3-verify",
+    "project": "Researcher",
+    "tool": "get_guidance_passage",
+    "args": {
+      "source_project": "Unassigned",
+      "passage": "13110"
+    },
+    "ms": 332,
+    "response": {
+      "passage": "13110",
+      "kind": "document",
+      "record": "ba903d94f521c8eb19481675e544003fa3c1338a4c47af1c90f33adaa684d965",
+      "part": "7",
+      "first_char": 1000,
+      "char_count": 1000,
+      "excerpt": "ry, subsequently deploying the updated\npolicy in each new round. The discovery cost is quantified by the total cumulative number of\ndiscovery-agent calls.\nSpecifically, we evaluate Gemini-3.1 Pro and Gemini-3.7-Flash across multiple recursive discovery\nrounds via the Gemini CLI 2. Under Recursive Fixed Exploration, each round for Gemini-3.1 Pro\nexecutes 10 parallel workspaces with up to 11 refinement steps (10 × 11 = 110 discovery-agent\ncalls), whereas Gemini-3.7-Flash operates 32 parallel workspaces with up to 20 refinement steps\n(32 × 20 = 640 calls). Dream-RSI maintains identical per-round budgets, aligning with the baseline\nin Round 1 while progressively updating its policy in subsequent rounds. Further details on recursive\nrounds, task setups, resource budgets, and evaluation protocols follow below.\n4.1. Algorithm Engineering\nIn this task, we considerLasso Regularization Path as our algorithm-engineering task, a fundamental\ncomputational primitive in high-dimensional statistics th",
+      "current": true,
+      "title": "dream-rsi.pdf",
+      "provenance": null
+    }
   }
 ]

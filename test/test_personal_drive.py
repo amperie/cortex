@@ -3,6 +3,9 @@ import io
 import json
 from pathlib import Path
 import sys
+import subprocess
+import os
+import hashlib
 import tarfile
 import tempfile
 import unittest
@@ -15,6 +18,29 @@ publisher=importlib.util.module_from_spec(spec);spec.loader.exec_module(publishe
 
 
 class PersonalDriveTest(unittest.TestCase):
+    def test_interrupted_stream_keeps_verified_blobs_and_old_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp)/"cortex"/"drive-sources"
+            (base/"personal").mkdir(parents=True)
+            (base/"blobs").mkdir()
+            target=base/"personal"/"manifest.json"
+            target.write_bytes(b"old")
+            digest=hashlib.sha256(b"file").hexdigest()
+            env=dict(os.environ, HOME=tmp, USERPROFILE=tmp)
+            for complete in [False,True]:
+                stream=io.BytesIO()
+                with tarfile.open(fileobj=stream,mode="w") as tar:
+                    entries=[("blobs/"+digest,b"file")]
+                    if complete:entries.append(("manifest.json",b"new"))
+                    for name,data in entries:
+                        entry=tarfile.TarInfo(name);entry.size=len(data)
+                        tar.addfile(entry,io.BytesIO(data))
+                result=subprocess.run([sys.executable,"-c",publisher.RECEIVER,"manifest.json"],
+                    input=stream.getvalue(),env=env,capture_output=True)
+                self.assertEqual(result.returncode==0,complete)
+                self.assertEqual(target.read_bytes(),b"new" if complete else b"old")
+                self.assertEqual((base/"blobs"/digest).read_bytes(),b"file")
+
     def test_capture_partition_dedup_and_subset_refresh(self):
         with tempfile.TemporaryDirectory() as tmp:
             home=Path(tmp);mount=home/"mount";archive=home/"drive-sources"

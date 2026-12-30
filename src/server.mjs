@@ -1,4 +1,4 @@
-import {manualState,queueManual} from './ingestion/manual-ingest.mjs';
+import {browseDrive,manualState,queueManual} from './ingestion/manual-ingest.mjs';
 import {connectionStore} from './investigation/connection-store.mjs';
 import {permitsProject,searchScopes,unassigned} from './search/account-scope.mjs';
 import {routingList,saveTaskRouting} from './inference/task-routing.mjs';
@@ -363,6 +363,7 @@ http
       if(path==='/api/manual-ingest' && req.method==='POST'){
         if(!admin)fail(403);
         if(!b || typeof b!=='object')fail(400);
+        if(b.action==='browse-drive')return send(200,await browseDrive(config.personalDrive?.mountPath,b.folder));
         if(b.action==='refresh'){
           if(!replayDir)fail(503);
           await writeFile(replayDir+'/manual-refresh','');

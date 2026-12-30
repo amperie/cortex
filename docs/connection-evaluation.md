@@ -45,6 +45,12 @@ On the largest ingest, all 66 citations reopened and 23 pointed to records absen
 
 ## Decision quality
 
+### Flagship model replay
+
+We repeated the 15 largest-ingest prompts with GPT-6.3 Astra at low reasoning effort and Claude Opus 5.6. The same MCP workflow retrieved evidence independently for each call. Astra returned suggestions on 14/15 calls, with 29 exact citation reopens and a median of 49.5 seconds. Opus returned suggestions on 15/15 calls, with 31 exact reopens and a median of 47.5 seconds. Cortex's old forced-tool format failed on Opus before this replay. The completed Opus run used native structured JSON. See the [Astra transcript](../eval/connections/flagship/openai.json) and [Opus transcript](../eval/connections/flagship/anthropic.json) for exact prompts, answers, stage receipts and evidence.
+
+On the richest donor-transfer brief, both flagships explicitly fitted a control mapping under the same budget. On the cache-reuse brief, both compared translated KV with native small-model prefill and included translation overhead. On screening, Astra split the data by shared dependency before confirmation and separated failed replications from candidates never tested. Opus specified a fresh confirmation split and a compute cap, although its suggested minimum of three seeds still needs justification. These are stronger decisions than the earlier responses on these briefs. They are experimental proposals, and the five related scenarios cannot establish a general provider ranking.
+
 | Decision | What ordinary search contributed | What reasoning added or missed | Assessment |
 |---|---|---|---|
 | Donor signal | Historical search found replication and reload hygiene. The largest ingest returned related composition experiments. | Historical OpenAI proposed an irrelevant donor under the same mapping-learning process. In the richest largest-corpus call GPT-4.1 abstained. Claude proposed an untrained baseline, and local proposed a scratch comparison. Both change more than donor information. | A genuine source and a frozen recipient still leave a confound. To answer this brief, fit both mappings under the same data, budget and protocol, changing donor information alone, then compare on held-out arithmetic. |
