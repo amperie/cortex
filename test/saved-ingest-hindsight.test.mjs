@@ -71,6 +71,14 @@ test('memory transfer resolves Hindsight receipts on first browse of an older sa
       assert.equal(result.channels.hindsight,1);
       assert.deepEqual(result.hits.map(hit=>[hit.excerpt,hit.matched]),[[excerpt,['hindsight']]]);
     }
-    await Promise.all([search(),search()]);
+    async function inspect(view){
+      const response=await fetch(origin+'/api/inspect',{method:'POST',
+        headers:{authorization:'Bearer '+token,'x-cortex-database':name,'content-type':'application/json'},
+        body:JSON.stringify({account,view})});
+      const snapshot=await response.json();
+      assert.equal(response.status,200,JSON.stringify(snapshot));
+      assert.ok(snapshot.records.some(r=>r.id==='chat:chat'));
+    }
+    await Promise.all([inspect('records'),inspect('graph'),search(),search()]);
     assert.equal((await saved.query("SELECT to_regclass('dated_passages')::text AS view")).rows[0].view,'dated_passages');
   });
