@@ -127,8 +127,11 @@ def catalog(db, config, home, corpus):
         elif meta["kind"]=="mongo-states":
             meta["detail"]=data["mongo_db"]+"."+data["collection"]
         if meta["kind"]=="mounted-drive":
-            meta["detail"]="Frozen Drive snapshot · "+", ".join(data[1].get("folders",[]))
-            meta["count"]=len(data[1]["items"])
+            items=data[1]["items"]
+            files=sum(i.get("state")=="archived" for i in items)
+            folders=sum(i.get("kind")=="folder" for i in items)
+            meta["detail"]=f"{files} archived files · {folders} folders · {len(items)-files-folders} metadata-only entries"
+            meta["count"]=len(items)
             meta["testPreset"]=data[1]["account"].lower()=="research@nuresa.ai"
             meta["readingFolder"]=data[1]["account"].casefold()==owner.casefold() and all(
                 item["path"].split("/")[0]==personal["readingFolder"] for item in data[1]["items"])
@@ -329,7 +332,7 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
             run_worker(tmp,root,credential,key if name else "")
         if name and root.parent==Path(os.environ["CORTEX_CORPUS"])/"real":
             from real_corpus import register_sources
-            with db.transaction():register_sources(db,root.parent.parent,account,home/"chat-originals",root,scope)
+            with db.transaction():register_sources(db,root.parent.parent,account,home/"chat-originals",root,scope,set(meta["chatIds"]))
 
 
 def run_worker(tmp,root,credential,key):

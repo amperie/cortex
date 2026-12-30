@@ -118,7 +118,7 @@
     <p id="msg" role="status"></p>
     <nav id="review-tabs" aria-label="Review views"><button data-view="overview">Overview</button> <button data-view="ingest">Ingest</button> <button data-view="explore">Explore</button> <button data-view="queries">Queries</button> <button data-view="compare">Compare</button> <button data-view="maintenance">Maintenance</button> <button data-view="admin">Admin</button></nav>
     <section id="ingest" hidden><h2>Import into Cortex</h2>
-      <style>#ingest .source-row{padding:.6rem 0;border-bottom:1px solid #8884}#ingest .source-row details{margin:.35rem 1.5rem}#ingest .source-row details label{display:block;margin:.2rem 0}#ingest-preview{line-height:1.6}</style>
+      <style>#ingest .source-row{padding:.6rem 0;border-bottom:1px solid #8884}#ingest .source-row details{margin:.35rem 1.5rem}#ingest .source-row details label:not([hidden]){display:block;margin:.2rem 0}#ingest-preview{line-height:1.6}</style>
       <form id="manual-ingest">
         <fieldset><legend>Destination</legend>
           <label><input type="radio" name="destination" value="new" checked> New ingest database</label>

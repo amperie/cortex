@@ -82,6 +82,8 @@
       label.append(c,' '+s.label+' · '+(meaning[s.kind]||s.kind)+(s.count!=null?' · '+s.count+(s.chats?' chats':' items'):''));row.append(label);
       if(s.chats?.length){
         const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Choose conversations';details.append(summary);
+        const search=document.createElement('input');search.type='search';search.placeholder='Find a conversation';
+        search.setAttribute('aria-label','Find a conversation in '+s.label);details.append(search);
         const boxes=[];
         for(const chat of s.chats){
           const item=document.createElement('label'),box=document.createElement('input');
@@ -89,6 +91,7 @@
           box.oninput=()=>{c.checked=boxes.some(b=>b.checked)};
           item.append(box,' '+chat.title+' · '+chat.turns+' messages');details.append(item);boxes.push(box);
         }
+        search.oninput=()=>{const q=search.value.trim().toLowerCase();for(const box of boxes)box.parentElement.hidden=!box.parentElement.textContent.toLowerCase().includes(q)};
         c.oninput=()=>boxes.forEach(b=>{b.checked=c.checked});row.append(details);
       }else if(s.filter&&!c.disabled){
         const f=document.createElement('input');f.type='search';f.placeholder=s.filter+' (all)';f.maxLength=512;
@@ -126,10 +129,10 @@
       c.checked=!c.disabled && c.dataset.optIn!=='true' && (preset.value==='all'||(preset.value==='test'&&c.dataset.test==='true')||(preset.value==='reading'&&c.dataset.reading==='true'));
       c.oninput?.();
     }
-    for(const f of list.querySelectorAll('input[type=search]'))f.value='';
+    for(const f of list.querySelectorAll('input[type=search]')){f.value='';f.oninput?.()}
     update();
   };
-  list.addEventListener('input',()=>{preset.value='custom'});
+  list.addEventListener('input',e=>{if(!e.target.closest('details')||e.target.type==='checkbox')preset.value='custom'});
   form.addEventListener('input',update);document.querySelector('#ingest-refresh').onclick=()=>{if(drive&&!drive.unavailable)void browse(current);void refresh()};
   form.onsubmit=async event=>{
     event.preventDefault();if(busy||requesting)return;

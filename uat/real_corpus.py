@@ -31,11 +31,12 @@ def prepare(root,account,api,loading=False):
                 r=requests.post(api+"/api/"+op,json=dict(account=account,**params),headers=headers,timeout=30);r.raise_for_status()
         (root/"worker.json").write_text(json.dumps({"url":api,"database":os.environ["CORTEX_DATABASE"],"checkpoint":"/state/checkpoint.json","feeds":feeds}))
     return counts
-def register_sources(db,root,account,originals,selected=None,project=""):
+def register_sources(db,root,account,originals,selected=None,project="",chat_ids=None):
     originals.mkdir(exist_ok=True)
     total=0
     for path in sorted(selected.glob("rollout-*.jsonl") if selected else (root/"real").glob("*/*.jsonl")):
         raw=path.read_bytes();lines=raw.splitlines();meta=json.loads(lines[0])["payload"]
+        if chat_ids is not None and meta["id"] not in chat_ids:continue
         if selected and (project and meta["cwd"]!=project or not db.execute("SELECT 1 FROM chats WHERE account=%s AND id=%s AND imported IS NOT NULL AND NOT erased",(account,meta["id"])).fetchone()):continue
         sha=hashlib.sha256(raw).hexdigest();target=originals/sha
         try:os.link(path,target)

@@ -187,6 +187,7 @@ async function cycle() {
   }
   for (const configured of feeds) {
     let feed=configured;
+    const processed=selected && new Set();
     let uploadedTurns=0, skippedTurns=0, chats = 0,
       turns = 0,
       errors = 0;
@@ -272,8 +273,10 @@ async function cycle() {
           const receipt=await upload(chat,feed.account,policy.revision,feed,policy);
           uploadedTurns+=receipt.uploaded;skippedTurns+=receipt.skipped;
           if(receipt.pending)pendingPaths.add(attachmentSource.source);
+          else processed?.add(chat.id);
         }catch(error){if(!error.analysisPending)throw error;if(!feed.folderId)await spoolChat(feed,chat);pendingPaths.add(attachmentSource.source);errors++;}
       }
+      if(processed && processed.size!==selected.size)throw Error('Some selected chats were unavailable or skipped');
     } catch (e) {
       errors++;
       log.warn('capture.feed_failed',{feed:feed.kind});
