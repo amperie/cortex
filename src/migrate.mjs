@@ -18,10 +18,15 @@ export async function migrate(pool) {
       const sql = (await readFile(new URL(name,dir),"utf8")).replace(/\r\n/g,"\n");
       const hash = createHash("sha256").update(sql).digest("hex");
       if (applied[i]) {
-        if (applied[i].sha256 !== hash) throw Error("Applied migration changed: "+name);
+        // 0056 replaces the original 0055 function on installations that already have it.
+        const originalClock = name === '0055_maintenance_source_time.sql' &&
+          hash === '8f930ba216f0fa984ec23b2a8907bdd29b215e09cbc40d36123ad6409437b7af' &&
+          applied[i].sha256 === '67a83a62efb792871cf45746455832435eaaf352a01c6d5e71cacc55d7893b0b';
+        if (applied[i].sha256 !== hash && !originalClock) throw Error("Applied migration changed: "+name);
         continue;
       }
-      await db.query(sql);
+      try { await db.query(sql); }
+      catch (error) { error.message = name + ': ' + error.message; throw error; }
       await db.query("INSERT INTO cortex_schema_migrations(name,sha256) VALUES($1,$2)",[name,hash]);
     }
     await db.query("COMMIT");
