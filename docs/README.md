@@ -32,7 +32,7 @@ git pull --ff-only origin main
 ./cortex.sh status
 ```
 
-The deployment environment file lives at `~/cortex/.env`. The installer keeps a pre-update copy at `~/cortex/rollback/before-<commit>.env`. Use `ls -l ~/cortex/.env` to check its presence from any checkout. During migration the installer contacts the old user manager through its standard socket, even from a shell with a stale bus address.
+Place credential files beside `cortex.sh` in the install checkout. The server and Compose use `.env`, the worker uses `worker.env`, and Hindsight uses `hindsight.env`. Connector and provisioning jobs use `connector.env` and `provision.env` when configured. Installed services continue reading these files from that checkout. The installer keeps a pre-update copy at `~/cortex/rollback/before-<commit>.env`. During migration the installer contacts the old user manager through its standard socket, even from a shell with a stale bus address.
 
 Install takes Cortex offline before building images or migrating the database. It stops schedules first, then jobs, inference, the encoder and both Cortex Compose projects. Every installation leaves ingestion timers, replay activation and ingestion jobs disabled. If a build or migration fails, fix the error and rerun install.
 

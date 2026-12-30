@@ -52,7 +52,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 export CORTEX_RELEASE="$release" CORTEX_TAG="$tag"
 python3 "$here/deploy/render-platform.py" "$here/config.yaml" "$tmp/platform" "$tag"
 . "$tmp/platform/native.env"
-[[ -r "$base/$SERVICE_SECRETS" ]] || fail "Missing service credentials: $base/$SERVICE_SECRETS"
+[[ -r "$SERVICE_SECRETS" ]] || fail "Missing service credentials: $SERVICE_SECRETS"
 # Both managers can own units after an interrupted migration. Quiesce all
 # triggers before stopping any jobs, and remove all legacy boot links.
 quiesce() {
@@ -89,21 +89,21 @@ if [[ ! -d "$release" ]]; then
   mv "$tmp/release" "$release"
 fi
 cd "$release"
-python3 deploy/render-platform.py config.yaml "$release/.platform" "$tag"
+python3 deploy/render-platform.py "$here/config.yaml" "$release/.platform" "$tag"
 npm ci --omit=dev --ignore-scripts
 docker build --target server -t "$SERVER_IMAGE" .
 docker build --target worker -t "$WORKER_IMAGE" .
 export CORTEX_TAG="$tag"
 # Same network, secrets and database as the actual server. No published ports.
-docker compose --project-directory "$base" --env-file "$base/$SERVICE_SECRETS" -f "$release/.platform/app.yaml" run --rm --no-deps -T server node src/migrate.mjs
+docker compose --project-directory "$base" --env-file "$SERVICE_SECRETS" -f "$release/.platform/app.yaml" run --rm --no-deps -T server node src/migrate.mjs
 
 if [[ ! -e "$base/rollback/before-$tag.env" ]]; then
-  cp -p "$base/$SERVICE_SECRETS" "$base/rollback/before-$tag.env"
+  cp -p "$SERVICE_SECRETS" "$base/rollback/before-$tag.env"
 fi
-envtmp=$(mktemp "$base/.env.XXXXXXXX")
-sed '/^CORTEX_TAG=/d' "$base/$SERVICE_SECRETS" > "$envtmp"
+envtmp=$(mktemp "${SERVICE_SECRETS}.XXXXXXXX")
+sed '/^CORTEX_TAG=/d' "$SERVICE_SECRETS" > "$envtmp"
 printf '\nCORTEX_TAG=%s\n' "$tag" >> "$envtmp"
-mv "$envtmp" "$base/$SERVICE_SECRETS"
+mv "$envtmp" "$SERVICE_SECRETS"
 
 for name in manual-ingest stack local-model passage-encoder import-worker source-sync passage-index replay; do
   unit="cortex-$name.service"

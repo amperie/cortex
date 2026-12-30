@@ -8,7 +8,7 @@ export CORTEX_RELEASE=${CORTEX_RELEASE:-$release} CORTEX_CONFIG="$platform/confi
 . "$platform/native.env"
 cd "$PLATFORM_HOME"
 app=(docker compose --project-directory "$PWD" --env-file "$SERVICE_SECRETS" -f "$platform/app.yaml")
-memory=(docker compose --project-directory "$PWD" -f "$platform/hindsight.yaml")
+memory=(docker compose --project-directory "$PWD" --env-file "$SERVICE_SECRETS" -f "$platform/hindsight.yaml")
 case "$1" in
   stack) "${memory[@]}" up -d; "${app[@]}" up -d ;;
   stop-stack)
@@ -18,7 +18,7 @@ case "$1" in
     exit "$status" ;;
   local-model|passage-index|source-sync|replay|manual-ingest)
     set -a
-    . "./$SERVICE_SECRETS"
+    . "$SERVICE_SECRETS"
     set +a
     . "$platform/native.env"
     case "$1" in
@@ -26,11 +26,11 @@ case "$1" in
       passage-index) exec node "$release/deploy/run-passage-index.mjs" ;;
       source-sync|replay|manual-ingest)
         set -a
-        if [[ -f $CONNECTOR_SECRETS ]]; then . "./$CONNECTOR_SECRETS"; fi
+        if [[ -f $CONNECTOR_SECRETS ]]; then . "$CONNECTOR_SECRETS"; fi
         set +a
         if [[ $1 == manual-ingest ]]; then
           set -a
-          if [[ -r $PROVISION_SECRETS ]]; then . "./$PROVISION_SECRETS"; fi
+          if [[ -r $PROVISION_SECRETS ]]; then . "$PROVISION_SECRETS"; fi
           set +a
           exec "$RESEARCH_PYTHON" "$release/uat/manual_ingest.py" run
         fi
