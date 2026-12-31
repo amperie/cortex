@@ -1,4 +1,4 @@
-import {browseDrive,manualState,queueManual} from './ingestion/manual-ingest.mjs';
+import {browseDrive,manualState,queueManual,savedChatProgress} from './ingestion/manual-ingest.mjs';
 import {uploadFolderFile} from './ingestion/folder-upload.mjs';
 import {agentDownload} from './agent/download.mjs';
 import {githubConnector} from './ingestion/github.mjs';
@@ -535,6 +535,10 @@ http
       if(path==='/api/manual-ingest' && req.method==='POST'){
         if(!admin)fail(403);
         if(!b || typeof b!=='object')fail(400);
+        if(b.action==='chat-progress'||b.action==='resume-chats'){
+          const open=name=>new pg.Pool({connectionString:databaseUrl(DATABASE_URL,name),max:1});
+          return send(b.action==='resume-chats'?202:200,await savedChatProgress(controlPool,open,replayDir,b.name,b.action==='resume-chats'));
+        }
         if(b.action==='rename-workspace'){
           if(typeof b.account!=='string'||!b.account||typeof b.displayName!=='string'||b.displayName.trim().length>100)fail(400);
           const known=Object.values(devices).some(d=>d.accounts?.includes(b.account)) ||

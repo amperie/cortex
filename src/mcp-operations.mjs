@@ -42,6 +42,8 @@ export const operations=[
   ['admin','browse_ingest_drive','POST','manual-ingest','List child folders on the mounted W11 Drive.',{action:z.literal('browse-drive'),folder:opt}],
   ['admin','refresh_ingest_sources','POST','manual-ingest','Refresh the manual source catalog.',{action:z.literal('refresh')}],
   ['admin','rename_workspace','POST','manual-ingest','Set a workspace display name. An empty name restores the account ID.',{action:z.literal('rename-workspace'),account:str,displayName:z.string().max(100)}],
+  ['admin','saved_chat_progress','POST','manual-ingest','Check the original chat selection against its saved database.',{action:z.literal('chat-progress'),name:str}],
+  ['admin','resume_saved_chats','POST','manual-ingest','Resume unfinished chats in their original database.',{action:z.literal('resume-chats'),name:str}],
   ['admin','run_ingest','POST','manual-ingest','Check or run selected sources into live or a new ingest database.',{destination:z.enum(['live','new']),name:opt,verifyOnly:z.boolean().optional(),sources:z.array(z.object({id:str,filter:opt,folders:z.array(str).optional(),chatIds:z.array(str).optional(),enableOnce:z.boolean().optional()}))}],
   ['admin','replay_status','GET','replay-status','Read the production replay status.',none],
   ['admin','replay','POST','replay','Create a new production ingest database from the enrolled corpus.',{confirm:z.literal('CREATE INGEST')}],

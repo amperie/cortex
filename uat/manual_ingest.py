@@ -322,7 +322,7 @@ def execute(job, sources, live, home, status, outcomes=None):
     acquired=None
     try:
         if existing:
-            acquired=live.execute("""UPDATE ingest_runs SET status='loading',writer_hash=%s,manual_request=manual_request||jsonb_build_object('retryOwner',%s::text)
+            acquired=live.execute("""UPDATE ingest_runs SET status='loading',writer_hash=%s,manual_request=manual_request||jsonb_build_object('retryOwner',%s::text,'resumeStarted',statement_timestamp())
                 WHERE name=%s AND status='ready' AND manual_request->>'id'=%s RETURNING name""",
                 (hashlib.sha256(key.encode()).hexdigest(),job["id"],name,job["rootId"])).fetchone()
             if not acquired:raise ValueError("Original ingest database is unavailable")
@@ -351,6 +351,11 @@ def execute(job, sources, live, home, status, outcomes=None):
         with psycopg.connect(dsn,autocommit=True) as target:
             for meta,data,scope in work:
                 ident=meta["id"]
+                if job.get("resumeChats"):
+                    if meta["kind"]!="worker-codex":raise ValueError("Unexpected resume source")
+                    finished={r[0] for r in target.execute("SELECT id FROM chats WHERE account=%s AND id=ANY(%s) AND imported IS NOT NULL AND NOT erased AND NOT replay_pending",(meta["account"],meta["chatIds"]))}
+                    meta=meta|{"chatIds":[cid for cid in meta["chatIds"] if cid not in finished]}
+                    if not meta["chatIds"]:continue
                 status("Waiting for Windows agent" if meta["kind"]=="worker-codex" else "Importing",meta["label"])
                 try:
                     result=import_one(target,meta|{"requestId":job["id"],"reportProgress":status},data,scope,home,name,key,dsn)
@@ -605,6 +610,9 @@ def process_request(home,control):
                 if last.get("id")==job["id"]:
                     live.execute("DELETE FROM worker_chat_requests WHERE request_id=%s",(job["id"],))
                     if last["phase"] in ("Failed","Completed","Completed with issues","Checks completed","Indexing incomplete"):return
+                    if job.get("resumeChats"):
+                        live.execute("UPDATE ingest_runs SET status='ready',writer_hash=NULL WHERE name=%s AND status='loading' AND manual_request->>'retryOwner'=%s",(job["name"],job["id"]))
+                        raise ValueError("Resume interrupted. Check saved chat progress before resuming again.")
                     row=live.execute("SELECT status FROM ingest_runs WHERE name=%s AND manual_request->>'id'=%s",(job["name"],job["id"])).fetchone()
                     if row==("ready",):
                         status("Completed");return

@@ -246,6 +246,28 @@
     catch(e){status.textContent=e.message}
     finally{button.disabled=false}
   };
+  const savedDb=document.querySelector('#resume-chat-db'),resumeChats=document.querySelector('#resume-chats'),savedStatus=document.querySelector('#saved-chat-progress');
+  let watching=false,checking=0,nextProgress=0;
+  async function checkProgress(){
+    const name=savedDb.value,version=++checking;
+    resumeChats.disabled=true;
+    if(!name){savedStatus.textContent='';return}
+    try{
+      const p=await api('manual-ingest',{action:'chat-progress',name});
+      if(version!==checking||name!==savedDb.value)return;
+      watching=p.status==='loading'||busy;
+      savedStatus.textContent=p.completed+' of '+p.total+' chats finished · '+p.remaining+' unfinished'+
+        (p.status==='loading'&&p.remaining?(p.etaSeconds==null?' · Estimating upload time':' · Estimated upload time remaining: '+Math.max(1,Math.ceil(p.etaSeconds/60))+' min'):'');
+      resumeChats.disabled=busy||p.status!=='ready'||!p.remaining;
+    }catch(e){if(version===checking)savedStatus.textContent=e.message}
+  }
+  savedDb.onchange=()=>{++checking;watching=false;nextProgress=0;resumeChats.disabled=true;savedStatus.textContent='';if(!tab.hidden && savedDb.value)void checkProgress()};
+  document.querySelector('#check-chat-progress').onclick=()=>{watching=true;nextProgress=Date.now()+5000;void checkProgress()};
+  resumeChats.onclick=async()=>{
+    resumeChats.disabled=true;
+    try{await api('manual-ingest',{action:'resume-chats',name:savedDb.value});busy=true;watching=true;nextProgress=0;await load()}
+    catch(e){savedStatus.textContent=e.message}
+  };
   function showOutcomes(state){
     retryItems.hidden=state.pending||!state.canRetryItems;
     receipt=state.id;retry.hidden=state.pending||state.phase!=='Indexing incomplete';
@@ -279,6 +301,8 @@
         accountPicker.onchange();
       }
       render(state.sources);busy=state.pending;showOutcomes(state);
+      if(busy)resumeChats.disabled=true;
+      if(watching && Date.now()>=nextProgress){nextProgress=Date.now()+5000;void checkProgress()}
       status.textContent=(state.queued?['Queued']:[...new Set([state.phase,state.database,state.detail])]).filter(Boolean).join(' · ') ||
         (state.sources.length?'Ready':'Waiting for source inventory');
     }catch(error){if(version===generation)status.textContent=error.message}
@@ -288,6 +312,7 @@
     try{await api('manual-ingest',{action:'refresh'});await load()}catch(error){status.textContent=error.message}
   }
   tab.addEventListener('ingest-open',()=>{
+    if(savedDb.value)void checkProgress();
     void loadAgents();
     clearInterval(poll);void refresh();
     poll=setInterval(()=>{if(tab.hidden)clearInterval(poll);else {void load();void updateStatus()}},3000);

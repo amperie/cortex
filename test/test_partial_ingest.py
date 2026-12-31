@@ -41,6 +41,50 @@ class PartialImport(unittest.TestCase):
             self.assertEqual(now,7)
             self.assertEqual([r["state"] for r in rows],["imported","imported","deferred"])
 
+    def test_reconcile_legacy_chats_and_resume_same_database(self):
+        db=os.environ["TEST_DATABASE_URL"]
+        name="ingest_"+uuid4().hex
+        ids=[str(i) for i in range(495)]
+        source=dict(id="w11",chatIds=ids,filter="")
+        recipe=dict(id=str(uuid4()),sources=[source],selected=[dict(kind="worker-codex",account="fixture")])
+        with tempfile.TemporaryDirectory() as tmp, psycopg.connect(db,autocommit=True) as live:
+            subprocess.run(["node","src/migrate.mjs"],cwd=ROOT,env=os.environ|{"DATABASE_URL":db},check=True)
+            live.execute("CREATE DATABASE "+name)
+            target=urlunsplit(urlsplit(db)._replace(path="/"+name))
+            script="""import pg from 'pg';import {savedChatProgress} from './src/ingestion/manual-ingest.mjs';
+                const control=new pg.Pool({connectionString:process.env.DATABASE_URL});
+                try{console.log(JSON.stringify(await savedChatProgress(control,()=>new pg.Pool({connectionString:process.env.TARGET}),process.env.CONTROL,process.env.NAME,process.argv[1]==='resume')))}finally{await control.end()}"""
+            def progress(action):
+                return json.loads(subprocess.check_output(["node","--input-type=module","-e",script,action],cwd=ROOT))
+            with patch.dict(os.environ,DATABASE_URL=db,TARGET=target,CONTROL=tmp,NAME=name,CORTEX_CORPUS=tmp):
+                try:
+                    subprocess.run(["node","src/migrate.mjs"],cwd=ROOT,env=os.environ|{"DATABASE_URL":target},check=True)
+                    live.execute("INSERT INTO ingest_runs(name,status,account,release,corpus_hash,manual_request) VALUES(%s,'ready','fixture','test','test',%s::jsonb)",(name,json.dumps(recipe)))
+                    with psycopg.connect(target) as conn:
+                        conn.execute("INSERT INTO chats(account,id,project,title,imported) SELECT 'fixture',i::text,'lab','sample',CASE WHEN i<77 THEN now() END FROM generate_series(0,77) i")
+                    counts=progress("check")
+                    self.assertEqual((counts["completed"],counts["remaining"]),(77,418))
+                    progress("resume")
+                    queued=json.loads(Path(tmp,"manual-request").read_bytes())
+                    self.assertEqual(queued["sources"][0]["chatIds"],ids[77:])
+                    catalog={"w11":(dict(kind="worker-codex",account="fixture",id="w11",label="W11",filter="",unavailable="",optIn=False,chats=[dict(id=k,project="lab") for k in ids]),("w11",))}
+                    def worker(conn,meta,*args):
+                        self.assertEqual(conn.execute("SELECT current_database()").fetchone()[0],name)
+                        self.assertEqual(meta["chatIds"],ids[77:])
+                        self.assertEqual(progress("check")["status"],"loading")
+                        conn.execute("UPDATE chats SET imported=now() WHERE account='fixture' AND id='77'")
+                        sample=progress("check")
+                        self.assertEqual(sample["remaining"],417)
+                        self.assertIsNotNone(sample["etaSeconds"])
+                        return [dict(state="imported",item="77")]
+                    with patch.object(ingest,"catalog",return_value=catalog),patch.object(ingest,"import_one",side_effect=worker),patch.object(ingest,"run_indexes"):
+                        ingest.process_request(Path(tmp),Path(tmp))
+                    self.assertEqual(progress("check")["status"],"ready")
+                    self.assertEqual(progress("check")["remaining"],417)
+                finally:
+                    live.execute("DELETE FROM ingest_runs WHERE name=%s",(name,))
+                    live.execute("DROP DATABASE "+name)
+
     def test_saved_retry_reuses_original_database(self):
         db=os.environ["TEST_DATABASE_URL"]
         name="ingest_"+uuid4().hex

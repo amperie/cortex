@@ -152,6 +152,12 @@
         <button type="button" id="retry-ingest-index" hidden>Retry indexing only</button>
         <div id="ingest-outcomes" aria-label="Import outcomes"></div>
       </form>
+      <fieldset><legend>Resume a saved chat ingest</legend>
+        <label>Saved database <select id="resume-chat-db"></select></label>
+        <button type="button" id="check-chat-progress">Check progress</button>
+        <button type="button" id="resume-chats" disabled>Resume unfinished chats</button>
+        <output id="saved-chat-progress" role="status"></output>
+      </fieldset>
       <details id="github-connection"><summary>Connect GitHub repositories</summary>
         <form><label>Cortex workspace <select name="account" required></select></label>
         

@@ -23,6 +23,13 @@ function updateDatabasePicker(runs,phase){
     document.querySelector('#reset-live').hidden=phase==='paused';
     document.querySelector('#live-reset-status').textContent=phase==='paused'?'Live imports are paused.':phase==='resetting'?'Reset unfinished. Retry to finish cleanup.':'';
   }
+  const saved=document.querySelector('#resume-chat-db'),previous=saved.value;
+  const names=runs.filter(r=>['ready','loading'].includes(r.status)).map(r=>r.name);
+  if(names.length!==saved.length||names.some((n,i)=>saved.options[i].value!==n)){
+    saved.replaceChildren(...names.map(n=>new Option(n,n)));
+    if(names.includes(previous||databaseSelection))saved.value=previous||databaseSelection;
+    if(saved.value!==previous)saved.dispatchEvent(new Event('change'));
+  }
   const picker=document.querySelector('#database-picker');
   const deletion=document.querySelector('#delete-ingest-panel');
   if(deletion)deletion.hidden=!runs.some(r=>r.name===databaseSelection && /^ingest_[a-z0-9_]{1,56}$/.test(r.name) && ['ready','failed','deleting'].includes(r.status));

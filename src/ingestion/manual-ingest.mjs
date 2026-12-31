@@ -78,6 +78,30 @@ export async function queueManual(dir,body){
   const job={id:randomUUID(),destination:body.destination,name:body.name||'',sources:selections,initialOutcomes,retryChoices,verifyOnly:body.verifyOnly===true};
   return enqueue(dir,job);
 }
+export async function savedChatProgress(control,open,dir,name,resume=false){
+  if(typeof name!=='string'||!ingestName.test(name))reject(400,'Choose a saved ingest database');
+  const {rows:[run]}=await control.query('SELECT status,manual_request FROM ingest_runs WHERE name=$1',[name]);
+  const recipe=run?.manual_request,source=recipe?.sources?.[0],account=recipe?.selected?.[0]?.account;
+  if(!account||recipe.sources.length!==1||recipe.selected.length!==1||recipe.selected[0].kind!=='worker-codex'||!Array.isArray(source.chatIds))
+    reject(400,'Choose a saved workstation chat ingest');
+  if(!['ready','loading'].includes(run.status))reject(409,'Database is unavailable');
+  const ids=[...new Set(source.chatIds)];
+  const db=open(name);
+  let rows;
+  try{
+    ({rows}=await db.query('SELECT id,imported FROM chats WHERE account=$1 AND id=ANY($2::text[]) AND imported IS NOT NULL AND NOT erased AND NOT replay_pending',[account,ids]));
+  }finally{await db.end()}
+  const finished=new Set(rows.map(r=>r.id)),chatIds=ids.filter(id=>!finished.has(id));
+  if(resume){
+    if(!dir)reject(503,'Manual ingest unavailable');
+    if(run.status!=='ready'||!chatIds.length)reject(409,'Nothing to resume or the database is busy');
+    return enqueue(dir,{id:randomUUID(),name,destination:'new',reuse:true,resumeChats:true,rootId:recipe.id,sources:[{...source,chatIds}]});
+  }
+  const since=Date.parse(recipe.resumeStarted),elapsed=(Date.now()-since)/1000;
+  const recent=rows.filter(r=>Number(r.imported)>=since).length;
+  const etaSeconds=run.status==='loading' && recent>0 && elapsed>0?Math.ceil(chatIds.length*elapsed/recent):null;
+  return {total:ids.length,completed:finished.size,remaining:chatIds.length,status:run.status,etaSeconds};
+}
 async function enqueue(dir,job){
   const tmp=dir+'/'+job.id+'.tmp';
   try{
