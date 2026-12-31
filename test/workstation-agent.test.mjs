@@ -188,6 +188,17 @@ test('Windows tray can close while the same silent agent keeps capturing', {skip
       const path=join(dir,name);await mkdir(dirname(path),{recursive:true});await writeFile(path,data);
     }
     await run(join(process.env.WINDIR,'Microsoft.NET/Framework/v4.0.30319/csc.exe'),['/nologo','/target:winexe','/out:'+app,'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',join(dir,'WindowsAgent.cs')]);
+    const version=Buffer.from(zip['VERSION.txt']).toString().trim();
+    assert.match(version,/^\d+\.\d+\.\d+\+[a-f0-9]{12}$/);
+    assert.ok(Buffer.from(zip['WindowsAgent.cs']).toString().includes('const string Version = "'+version+'"'));
+    // Exercise the installed script against a mocked scheduler, without touching the user's task.
+    await run('powershell.exe',['-NoProfile','-Command',`
+      $root=$env:CORTEX_TEST_AGENT
+      function Get-ScheduledTask { @{Actions=@(@{WorkingDirectory=$root})} }
+      function Unregister-ScheduledTask { param($TaskName,[switch]$Confirm) if($TaskName -ne 'Cortex Windows Agent'){throw 'Unexpected task'}; $global:removed=$true }
+      & (Join-Path $root 'windows-agent.ps1') unregister-tray
+      if(!$global:removed){throw 'Task not removed'}
+    `],{env:{...process.env,CORTEX_TEST_AGENT:dir}});
     const image=await readFile(app);
     assert.equal(image.readUInt16LE(image.readUInt32LE(0x3c)+24+68),2,'GUI subsystem');
     await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -209,6 +220,10 @@ test('Windows tray can close while the same silent agent keeps capturing', {skip
     await writeFile(join(dir,'notes','after-close.txt'),'second fixture');
     await until(()=>uploads.length===2);
     assert.equal(host.exitCode,null);
+    await writeFile(join(status,'stop-'+host.pid),'');
+    await until(()=>host.exitCode===0);
+    const worker=Number(await read('worker.pid'));
+    assert.throws(()=>process.kill(worker,0));
   }finally{
     if(host&&host.exitCode===null)await run('taskkill.exe',['/PID',String(host.pid),'/T','/F']).catch(()=>{});
     server.close();await rm(dir,{recursive:true,force:true,maxRetries:10,retryDelay:100});

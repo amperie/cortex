@@ -6,6 +6,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 internal static class WindowsAgent {
+    const string Version = "development-build";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string State = Path.Combine(Root, ".agent-status");
     static string Flag(string name) { return Path.Combine(State, name); }
@@ -13,7 +14,15 @@ internal static class WindowsAgent {
     [STAThread]
     static int Main(string[] args) {
         Directory.CreateDirectory(State);
-        if (args.Length == 1 && args[0] == "tray") { ShowTray(); return 0; }
+        if (args.Length == 2 && args[0] == "tray") {
+            int pid;
+            if (!Int32.TryParse(args[1], out pid)) return 2;
+            try { using (var host = Process.GetProcessById(pid)) {
+                if (!String.Equals(host.MainModule.FileName, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) return 2;
+                ShowTray(host);
+            }} catch (ArgumentException) {} catch (InvalidOperationException) {}
+            return 0;
+        }
         if (args.Length != 1) return 2;
         var worker = new ProcessStartInfo(args[0], "\"src\\worker.mjs\" \"worker.json\"") {
             WorkingDirectory = Root, UseShellExecute = false, CreateNoWindow = true
@@ -21,22 +30,34 @@ internal static class WindowsAgent {
         worker.EnvironmentVariables["CORTEX_AGENT_STATUS_DIR"] = State;
         using (var child = Process.Start(worker)) {
             File.WriteAllText(Flag("worker.pid"), child.Id.ToString());
-            try { Process.Start(Application.ExecutablePath, "tray").Dispose(); }
+            int pid = Process.GetCurrentProcess().Id;
+            string stop = Flag("stop-" + pid);
+            File.Delete(stop);
+            File.WriteAllText(Flag("host.pid"), pid.ToString());
+            try { Process.Start(Application.ExecutablePath, "tray " + pid).Dispose(); }
             catch (Exception ex) { File.AppendAllText(Flag("tray-error.log"), ex.Message + Environment.NewLine); }
-            child.WaitForExit();
+            while (!child.WaitForExit(500)) {
+                if (File.Exists(stop)) {
+                    File.Delete(stop);
+                    try { child.Kill(); } catch (InvalidOperationException) {}
+                    child.WaitForExit();
+                    return 0;
+                }
+            }
             return child.ExitCode;
         }
     }
 
-    static void ShowTray() {
+    static void ShowTray(Process host) {
         bool first;
-        using (var mutex = new Mutex(true, @"Local\CortexWindowsAgentTray-" + Root.ToUpperInvariant().GetHashCode(), out first)) {
+        using (var mutex = new Mutex(true, @"Local\CortexWindowsAgentTray-" + host.Id, out first)) {
             if (!first) return;
             File.WriteAllText(Flag("tray.pid"), Process.GetCurrentProcess().Id.ToString());
             using (var logo = new Icon(Path.Combine(Root, "cortex.ico"), SystemInformation.SmallIconSize))
             using (var icon = new NotifyIcon())
             using (var menu = new ContextMenuStrip())
             using (var timer = new System.Windows.Forms.Timer { Interval = 2000 }) {
+                menu.Items.Add("Cortex agent " + Version).Enabled = false;
                 var status = menu.Items.Add("Starting");
                 var last = menu.Items.Add("Last successful sync: none recorded");
                 status.Enabled = last.Enabled = false;
@@ -54,7 +75,23 @@ internal static class WindowsAgent {
                     Process.Start("explorer.exe", "\"" + dir + "\"");
                 });
                 menu.Items.Add("Close icon (keep capturing)", null, (s,e) => Application.ExitThread());
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add("Stop agent", null, (s,e) => File.WriteAllText(Flag("stop-" + host.Id), ""));
+                menu.Items.Add("Uninstall agent…", null, (s,e) => {
+                    if (MessageBox.Show("Stop the Cortex agent and remove its scheduled task? Downloaded files and settings will be kept.",
+                        "Uninstall Cortex agent", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    var cmd = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                        "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(Root,"windows-agent.ps1") + "\" unregister-tray") {
+                        WorkingDirectory = Root, UseShellExecute = false, CreateNoWindow = true
+                    };
+                    using (var helper = Process.Start(cmd)) {
+                        helper.WaitForExit();
+                        if (helper.ExitCode != 0) { MessageBox.Show("Could not remove this agent's scheduled task."); return; }
+                    }
+                    File.WriteAllText(Flag("stop-" + host.Id), "");
+                });
                 Action refresh = () => {
+                    if (host.HasExited) { Application.ExitThread(); return; }
                     try {
                         using (var child = Process.GetProcessById(Int32.Parse(File.ReadAllText(Flag("worker.pid"))))) {
                             if (child.HasExited) { Application.ExitThread(); return; }

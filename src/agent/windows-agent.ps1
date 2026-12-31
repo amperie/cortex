@@ -1,4 +1,4 @@
-param([ValidateSet('install','start','stop','status','tray','uninstall')][string]$Action='status')
+param([ValidateSet('install','start','stop','status','tray','uninstall','unregister-tray')][string]$Action='status')
 $ErrorActionPreference='Stop'
 $name='Cortex Windows Agent'
 if($Action -eq 'install'){
@@ -28,7 +28,14 @@ if($Action -eq 'install'){
 }elseif($Action -eq 'tray'){
     $task=Get-ScheduledTask -TaskName $name
     if($task.State -ne 'Running'){throw 'Start the agent before opening its tray icon.'}
-    Start-Process -FilePath $task.Actions[0].Execute -ArgumentList 'tray' -WorkingDirectory $PSScriptRoot
+    Start-Process -FilePath $task.Actions[0].Execute -ArgumentList @('tray',(Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '.agent-status/host.pid')).Trim()) -WorkingDirectory $PSScriptRoot
+}elseif($Action -eq 'unregister-tray'){
+    $task=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+    if ($task) {
+        if ($task.Actions[0].WorkingDirectory -ne $PSScriptRoot) {throw 'Another agent installation owns the scheduled task.'}
+        Unregister-ScheduledTask -TaskName $name -Confirm:$false
+    }
+    return
 }elseif($Action -eq 'start'){Start-ScheduledTask -TaskName $name}
 elseif($Action -eq 'stop'){Stop-ScheduledTask -TaskName $name}
 elseif($Action -eq 'uninstall'){
