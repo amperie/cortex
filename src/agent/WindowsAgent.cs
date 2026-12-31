@@ -33,6 +33,7 @@ internal static class WindowsAgent {
         using (var mutex = new Mutex(true, @"Local\CortexWindowsAgentTray-" + Root.ToUpperInvariant().GetHashCode(), out first)) {
             if (!first) return;
             File.WriteAllText(Flag("tray.pid"), Process.GetCurrentProcess().Id.ToString());
+            using (var logo = new Icon(Path.Combine(Root, "cortex.ico"), SystemInformation.SmallIconSize))
             using (var icon = new NotifyIcon())
             using (var menu = new ContextMenuStrip())
             using (var timer = new System.Windows.Forms.Timer { Interval = 2000 }) {
@@ -72,7 +73,7 @@ internal static class WindowsAgent {
                     icon.Text = tip.Substring(0, Math.Min(63, tip.Length));
                 };
                 timer.Tick += (s,e) => refresh(); menu.Opening += (s,e) => refresh();
-                icon.Icon = SystemIcons.Application; icon.ContextMenuStrip = menu;
+                icon.Icon = logo; icon.ContextMenuStrip = menu;
                 refresh(); icon.Visible = true; timer.Start(); Application.Run(); icon.Visible = false;
             }
         }

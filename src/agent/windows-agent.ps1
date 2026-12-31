@@ -9,11 +9,12 @@ if($Action -eq 'install'){
     $inbox=if($config.inboxRoot){$config.inboxRoot}else{Join-Path $env:USERPROFILE 'Cortex Inbox'}
     New-Item -ItemType Directory -Force -Path $inbox | Out-Null
     $source=Join-Path $PSScriptRoot 'WindowsAgent.cs'
-    $hostExe=Join-Path $PSScriptRoot ('CortexAgent-'+(Get-FileHash $source).Hash.Substring(0,12)+'.exe')
+    $icon=Join-Path $PSScriptRoot 'cortex.ico'
+    $hostExe=Join-Path $PSScriptRoot ('CortexAgent-'+(Get-FileHash $source).Hash.Substring(0,12)+'-'+(Get-FileHash $icon).Hash.Substring(0,12)+'.exe')
     if (!(Test-Path -LiteralPath $hostExe)) {
         $compiler=Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) 'csc.exe'
         if (!(Test-Path $compiler)) {$compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'}
-        & $compiler /nologo /target:winexe "/out:$hostExe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll $source
+        & $compiler /nologo /target:winexe "/win32icon:$icon" "/out:$hostExe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll $source
         if ($LASTEXITCODE) {throw 'Could not build the Windows agent launcher.'}
     }
     if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {Stop-ScheduledTask -TaskName $name}
