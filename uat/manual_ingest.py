@@ -198,6 +198,7 @@ def execute(job, sources, live, home, status):
             grouped[group].update(("mlflow-runs","mlflow-metrics") if meta["kind"]=="mlflow-experiment" else ("mongo-states",))
         else:work.append((meta,data,scope))
     checks=[]
+    skipped=[]
     for meta,data,scope in work:
         kind=meta["kind"]
         status("Checking source",meta["label"])
@@ -222,7 +223,10 @@ def execute(job, sources, live, home, status):
                     if chat["id"] in ids:
                         choices=(chats.get(chat["id"]),projects.get(chat["project"]))
                         if "skip" in choices or "include" not in choices:
-                            raise ValueError("Live import rules exclude "+chat["title"]+". Choose a new database or update its import rule.")
+                            ids.discard(chat["id"])
+                            skipped.append(chat["id"])
+                            print(f'Skipping {chat["title"]} ({chat["id"]}): excluded by live import rules.',flush=True)
+                meta["chatIds"]=[cid for cid in meta["chatIds"] if cid in ids]
             amount=f'{len(meta["chatIds"])} chats'
         elif kind=="mounted-drive":
             root,manifest=data
@@ -274,9 +278,13 @@ def execute(job, sources, live, home, status):
         with psycopg.connect(provision,connect_timeout=10) as admin:
             if not admin.execute("SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname=current_user").fetchone()[0]:
                 raise ValueError("Provisioning role cannot create databases")
+    work=[item for item in work if item[0].get("chatIds",True)]
+    summary=(f"{len(skipped)} chat(s) skipped by live import rules: "+", ".join(skipped[:3])+(" …" if len(skipped)>3 else "")) if skipped else ""
+    if summary:checks.append(summary)
     if job.get("verifyOnly"):
         status("Checks completed","; ".join(checks))
         return
+    if not work:return "Nothing to import. "+summary
     dsn=os.environ["DATABASE_URL"]
     key=secrets.token_hex(32)
     created=False
@@ -313,6 +321,7 @@ def execute(job, sources, live, home, status):
     except BaseException:
         if created:live.execute("UPDATE ingest_runs SET status='failed',finished=now(),writer_hash=NULL WHERE name=%s",(name,))
         raise
+    return " · ".join(filter(None,[f'{len(job["sources"])} source selections processed',summary]))
 
 
 def server(*args,env):
@@ -415,8 +424,8 @@ def process_request(home,control):
                     live.execute("UPDATE ingest_runs SET status='failed',writer_hash=NULL,finished=now() WHERE name=%s AND manual_request->>'id'=%s AND status='loading'",(job["name"],job["id"]))
                     raise ValueError("Interrupted run. Inspect the destination before resubmitting.")
                 status("Starting")
-                execute(job,sources,live,home,status)
-                if not job.get("verifyOnly"):status("Completed",f'{len(job["sources"])} source selections processed')
+                summary=execute(job,sources,live,home,status)
+                if not job.get("verifyOnly"):status("Completed",summary)
     except Exception as error:
         status("Failed",str(error) if isinstance(error,ValueError) else type(error).__name__+" · see cortex-manual-ingest.service journal")
         raise
