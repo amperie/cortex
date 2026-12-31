@@ -24,6 +24,94 @@ import manual_ingest as ingest
 
 @unittest.skipUnless(os.getenv("TEST_DATABASE_URL"),"requires disposable PostgreSQL")
 class PartialImport(unittest.TestCase):
+    def test_live_picker_previews_exclusions_and_grants_one_run(self):
+        db=os.environ["TEST_DATABASE_URL"]
+        account="picker-"+uuid4().hex
+        chats=[dict(id=key,title=key,project=project,archived=False) for key,project in
+               [("once","lab"),("omit","lab"),("excluded","lab"),("private","blocked-project"),("new-skip","lab")]]
+        source=dict(id="picker",kind="worker-codex",label="Local library",account=account,
+                    optIn=False,unavailable="",filter="",chats=chats)
+        with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
+            home=Path(tmp);control=home/"control";control.mkdir()
+            (home/"sessions").mkdir()
+            for chat in chats:
+                events=[dict(type="session_meta",payload=dict(id=chat["id"],cwd=chat["project"],thread_name=chat["title"])),
+                        dict(type="event_msg",payload=dict(type="user_message",message="Selected observation"))]
+                (home/"sessions"/("rollout-"+chat["id"]+".jsonl")).write_text("\n".join(map(json.dumps,events)))
+            sock.bind(("127.0.0.1",0));port=sock.getsockname()[1];sock.close()
+            url=f"http://127.0.0.1:{port}"
+            token=uuid4().hex
+            env=dict(DATABASE_URL=db,CORTEX_REPLAY_CONTROL=str(control),CORTEX_CORPUS=tmp,PORT=str(port),
+                     CORTEX_NO_AUTH="1",WORKERS=json.dumps({"w11":{"accounts":[account],"token":token}}),WORKER_TOKEN=token,
+                     CORTEX_LOG_FILE=str(home/"capture.log"))
+            conf=home/"agent.json"
+            conf.write_text(json.dumps(dict(url=url,device="w11",pickerAccount=account,codexHome=tmp,checkpoint=str(home/"checkpoint"),feeds=[])))
+            with patch.dict(os.environ,env), psycopg.connect(db,autocommit=True) as live:
+                subprocess.run(["node","src/migrate.mjs"],cwd=ROOT,check=True)
+                live.execute("INSERT INTO projects(account,project,choice) VALUES(%s,'blocked-project','skip')",(account,))
+                live.execute("INSERT INTO chats(account,id,title,project,choice) VALUES(%s,'excluded','excluded','lab','skip')",(account,))
+                ingest.save(control/"manual-sources.json",[source])
+                api=subprocess.Popen(["node","src/server.mjs"],cwd=ROOT)
+                try:
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch(executable_path=os.getenv("CORTEX_BROWSER"))
+                        page=browser.new_page()
+                        for _ in range(100):
+                            try:
+                                if page.request.get(url).ok:break
+                            except Exception:pass
+                            time.sleep(.1)
+                        page.goto(url+"/#ingest")
+                        page.locator("#manual-ingest input[value=live]").check()
+                        page.locator(".source").first.wait_for()
+                        page.locator("#ingest-preset").select_option("all")
+                        page.locator(".source-row input[value=omit]").evaluate("(e)=>e.click()")
+                        preview=page.locator("#ingest-preview")
+                        for label in ("2 to import","2 to skip","excluded (excluded) · Chat explicitly skipped",
+                                      "private (private) · Project explicitly skipped: blocked-project"):
+                            expect(preview).to_contain_text(label)
+                        with page.expect_response(lambda r:r.url.endswith("/api/manual-ingest") and r.status==202):
+                            page.locator("#ingest-run").click()
+                        with patch.object(ingest,"catalog",return_value={"picker":(source,("w11",))}),patch.object(ingest,"run_indexes"),ThreadPoolExecutor(1) as executor:
+                            runner=executor.submit(ingest.process_request,home,control)
+                            for _ in range(100):
+                                job=live.execute("SELECT id::text,chat_ids FROM worker_chat_requests WHERE account=%s",(account,)).fetchone()
+                                if job or runner.done():break
+                                time.sleep(.1)
+                            if not job:runner.result()
+                            self.assertCountEqual(job[1],["once","new-skip"])
+                            live.execute("INSERT INTO chats(account,id,title,project,choice) VALUES(%s,'new-skip','changed','lab','skip')",(account,))
+                            post=lambda op,b,headers={}:page.request.post(url+"/api/"+op,data=dict(account=account,**b),headers={"Authorization":"Bearer "+token,**headers})
+                            selection={"x-cortex-chat-selection":job[0]}
+                            self.assertEqual(post("discover",dict(id="omit",title="omit",project="lab"),selection).status,403)
+                            worker=subprocess.run(["node","src/worker.mjs",str(conf),"--once"],cwd=ROOT,capture_output=True,text=True,timeout=30)
+                            self.assertEqual(worker.returncode,0,worker.stderr)
+                            runner.result(timeout=15)
+                        expect(page.locator("#ingest-status")).to_contain_text("Completed",timeout=10000)
+                        rows=live.execute("SELECT id,choice FROM chats WHERE account=%s AND imported IS NOT NULL",(account,)).fetchall()
+                        self.assertEqual(rows,[("once",None)])
+                        self.assertEqual(live.execute("SELECT excerpt FROM hydrated_passages WHERE account=%s AND record='once'",(account,)).fetchall(),[("Selected observation",)])
+                        data=dict(id="once",title="once",project="lab")
+                        self.assertEqual(post("discover",data,selection).status,403)
+                        self.assertEqual(post("discover",data).json()["effective"],"review")
+
+                        # Exercise the host-run collector with the same worker outside a container.
+                        (home/"replay-control").mkdir()
+                        def run_direct(tmp,root,credential,key):
+                            path=Path(tmp)/"worker.json"
+                            cfg=json.loads(path.read_text())
+                            cfg["checkpoint"]=str(Path(tmp)/"checkpoint.json")
+                            cfg["feeds"][0]["root"]=str(root)
+                            path.write_text(json.dumps(cfg))
+                            subprocess.run(["node","src/worker.mjs",str(path),"--once"],cwd=ROOT,check=True)
+                        direct=dict(kind="codex-local",account=account,requestId=str(uuid4()),chatIds=["omit"])
+                        with patch.dict(os.environ,CORTEX_API_URL=url),patch.object(ingest,"run_worker",side_effect=run_direct):
+                            result=ingest.import_one(live,direct,("w11",home,dict(kind="codex-local",account=account,sessionLibrary=True)),"",home,"","",db)
+                        self.assertEqual([(r["item"],r["state"]) for r in result],[("omit","imported")])
+                        self.assertFalse(live.execute("SELECT 1 FROM worker_chat_requests WHERE account=%s",(account,)).fetchone())
+                        browser.close()
+                finally:api.terminate();api.wait(timeout=10)
+
     def test_picker_extends_idle_deadline_and_keeps_acknowledged_items(self):
         db=os.environ["TEST_DATABASE_URL"]
         request=str(uuid4())

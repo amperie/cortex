@@ -103,7 +103,7 @@ export async function graph(db,account) {
   }
   const eligible = `FROM chats c LEFT JOIN projects p USING(account,project)
     WHERE c.account=$1 AND NOT c.erased AND coalesce(c.choice,'') <> 'skip'
-    AND coalesce(p.choice,'') <> 'skip' AND (c.choice='include' OR p.choice='include')`;
+    AND coalesce(p.choice,'') <> 'skip' AND (c.selected_import OR c.choice='include' OR p.choice='include')`;
   for (const c of (await db.query("SELECT c.id,c.project,c.project_name,c.title "+eligible,[account])).rows) {
     node("chat:"+c.id,c.title || c.id);
     if (c.project !== "Unassigned") link(node("project:"+c.project,c.project_name || c.project),"contains","chat:"+c.id,"Source metadata",{source:c.id,text:"Assigned project: "+c.project});

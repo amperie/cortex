@@ -132,6 +132,13 @@
     name.disabled=live;document.querySelector('#ingest-name-label').hidden=live;
     const choices=values(),preview=document.querySelector('#ingest-preview');
     const labels=Array.from(checkedSources(),(c,i)=>c.dataset.label+(choices[i].chatIds?' · '+choices[i].chatIds.length+' chats':choices[i].filter?' · matching “'+choices[i].filter+'”':c.dataset.count?' · '+c.dataset.count+' items':' · all records'));
+    if(live)for(const [i,source] of Array.from(checkedSources()).entries()){
+      const boxes=Array.from(source.closest('.source-row').querySelectorAll('details input[type=checkbox]:checked'));
+      if(!boxes.length)continue;
+      const skips=boxes.filter(box=>box.dataset.skip);
+      labels[i]=source.dataset.label+' · '+(boxes.length-skips.length)+' to import · '+skips.length+' to skip';
+      for(const box of skips)labels[i]+='\n  '+box.dataset.title+' ('+box.value+') · '+box.dataset.skip;
+    }
     if(selected.size&&!drive?.unavailable)labels.push('My Drive · '+[...selected].join(', '));
     preview.textContent=labels.length?labels.join('\n'):'Choose a source to see what will be imported.';
     run.disabled=busy||requesting||!choices.length||choices.some(c=>c.chatIds&&!c.chatIds.length);
@@ -192,6 +199,7 @@
             parent=projects.get(key);
           }
           const item=document.createElement('label'),box=document.createElement('input');
+          box.dataset.title=chat.title||chat.id;box.dataset.skip=Object.hasOwn(s.liveSkips||{},chat.id)?s.liveSkips[chat.id]:'';
           box.type='checkbox';box.value=chat.id;box.checked=prior.has(s.id)?prior.get(s.id).chats.has(chat.id):c.checked;
           box.oninput=()=>{c.checked=boxes.some(b=>b.checked)};
           item.append(box,' '+chat.title+(chat.turns!=null?' · '+chat.turns+' messages':'')+(chat.archived?' · Archived':''));parent.append(item);boxes.push(box);

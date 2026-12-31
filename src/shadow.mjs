@@ -51,7 +51,7 @@ export function decisionFor(value,text) {
 export async function shadowChat({pool,config,account,chat,goals,localEndpoint}) {
   const eligible=`FROM chats c LEFT JOIN projects p USING(account,project)
     WHERE c.account=$1 AND c.id=$2 AND NOT c.erased AND coalesce(p.choice,'')<>'skip'
-    AND coalesce(c.choice,'')<>'skip' AND (p.choice='include' OR c.choice='include')`;
+    AND coalesce(c.choice,'')<>'skip' AND (c.selected_import OR p.choice='include' OR c.choice='include')`;
   const args=[account,chat];
   const selected=async db=>(await db.query('SELECT 1 '+eligible,args)).rowCount===1;
   if (!await selected(pool)) throw Error('Chat is outside selected scope');

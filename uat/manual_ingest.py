@@ -177,7 +177,7 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None):
     if outcomes is None:outcomes=[]
     outcomes.extend(job.get("initialOutcomes",[]))
     def record(state,item,reason="",key=None):
-        outcomes.append(dict(state=state,item=item,reason=reason,sourceId=ident,key=key))
+        outcomes.append(dict(state=state,item=item,reason=reason,sourceId=ident,source=sources[ident][0]["label"] if ident in sources else ident,key=key))
     selected=[]
     seen=set()
     for choice in job["sources"]:
@@ -219,31 +219,15 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None):
         kind=meta["kind"]
         status("Checking source",meta["label"])
         if "chatIds" in meta:
-            if kind=="worker-codex":
-                ac=meta["account"]
-                chats=dict(live.execute("SELECT id,choice FROM chats WHERE account=%s AND choice IS NOT NULL",(ac,)))
-                projects=dict(live.execute("SELECT project,choice FROM projects WHERE account=%s",(ac,)))
-            else:
-                import requests
-                grant=read_config()["workerGrants"][data[0]]
-                token=os.environ[grant["tokenEnv"]] if grant.get("tokenEnv") else json.loads(os.environ["WORKERS"])[data[0]]["token"]
-                policy=requests.post(os.environ["CORTEX_API_URL"]+"/api/policy",json={"account":meta["account"]},
-                                     headers={"Authorization":"Bearer "+token},timeout=15)
-                policy.raise_for_status()
-                rules=policy.json()
-                chats={c["id"]:c["choice"] for c in rules["chats"]}
-                projects={p["project"]:p["choice"] for p in rules["projects"]}
             if not name:
-                ids=set(meta["chatIds"])
-                for chat in meta["chats"]:
-                    if chat["id"] in ids:
-                        choices=(chats.get(chat["id"]),projects.get(chat["project"]))
-                        if "skip" in choices or "include" not in choices:
-                            ids.discard(chat["id"])
-                            skipped.append(chat["id"])
-                            record("skipped",chat["id"],"Excluded by live import rules")
-                            print(f'Skipping {chat["title"]} ({chat["id"]}): excluded by live import rules.',flush=True)
-                meta["chatIds"]=[cid for cid in meta["chatIds"] if cid in ids]
+                chosen=set(meta["chatIds"])
+                library=[c for c in meta["chats"] if c["id"] in chosen]
+                excluded=dict(live.execute("SELECT * FROM live_chat_skips(%s,%s::jsonb)",(meta["account"],json.dumps(library))))
+                for cid,reason in excluded.items():
+                    skipped.append(cid)
+                    record("skipped",cid,reason)
+                    print(f"Skipping {cid}: {reason}.",flush=True)
+                meta["chatIds"]=[cid for cid in meta["chatIds"] if cid not in excluded]
             amount=f'{len(meta["chatIds"])} chats'
         elif kind=="mounted-drive":
             root,manifest=data
@@ -530,11 +514,22 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
             conf={"manual":True,"project":scope,"url":os.environ["CORTEX_API_URL"],"database":name,
                   "checkpoint":"/state/checkpoint.json","feeds":[feed|{"root":"/chosen"}]}
             if "chatIds" in meta:conf["chatIds"]=meta["chatIds"]
-            Path(tmp,"worker.json").write_text(json.dumps(conf))
+            direct=not name and "chatIds" in meta
+            if direct:
+                conf["selection"]=str(uuid.uuid4())
+                conf["device"]=device
+                db.execute("INSERT INTO worker_chat_requests(id,request_id,device,account,database_name,chat_ids,writer_key,direct) VALUES(%s,%s,%s,%s,'',%s::jsonb,'',true)",(conf["selection"],meta["requestId"],device,account,json.dumps(meta["chatIds"])))
+                db.commit()
             report=Path(tmp)/"checkpoint.json.results"
-            try:run_worker(tmp,root,credential,key if name else "")
+            try:
+                Path(tmp,"worker.json").write_text(json.dumps(conf))
+                run_worker(tmp,root,credential,key if name else "")
             except subprocess.CalledProcessError:
                 if not report.exists():raise
+            finally:
+                if direct:
+                    db.execute("DELETE FROM worker_chat_requests WHERE id=%s",(conf["selection"],))
+                    db.commit()
             results=json.loads(report.read_bytes()) if report.exists() else None
         if name and root.parent==Path(os.environ["CORTEX_CORPUS"])/"real":
             from real_corpus import register_sources

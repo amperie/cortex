@@ -180,9 +180,9 @@ const fail = (code) => {
 };
 const str = (s, max = 512) =>
   typeof s === "string" && s.length > 0 && s.length <= max && !s.includes("\0");
-const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS import_mode,
+const chatQuery = (additional="false")=>`SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS import_mode,
  CASE WHEN c.erased OR p.choice='skip' OR c.choice='skip' THEN 'skip'
- WHEN c.choice='include' OR p.choice='include' THEN 'include' ELSE 'review' END AS effective
+ WHEN c.choice='include' OR p.choice='include' OR (${additional}) THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
 const apiRoutes=new Set(('topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
@@ -208,6 +208,7 @@ http
       });
       res.end(JSON.stringify(data));
     };
+    let query=chatQuery("c.selected_import");
     let db, scopedPool, manualWriter=false, bank, bankStarted, pool=controlPool, profiles=analysisProfiles;
     try {
       const url=new URL(req.url,"http://localhost");
@@ -299,7 +300,7 @@ http
         if(writer && run.manual && !manualWriter)fail(403);
         if(writer && !admin && !manualWriter)device=['ingest-worker',{accounts:[run.account]}];
         const readBase=(route.startsWith('/api/evidence/guidance')||['/api/catalog','/api/inspect','/api/topics','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
-        if(run.status==='ready')await ensureIngestSchema(selected,run.started);
+        if(run.status==='ready'||manualWriter)await ensureIngestSchema(selected,run.started);
         const opts={connectionString:databaseUrl(readBase||DATABASE_URL,selected),max:4};
         if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
         pool=scopedPool=new pg.Pool(opts);
@@ -341,7 +342,14 @@ http
         return send(200,{runs:rows,livePhase:(await controlPool.query('SELECT phase FROM live_ingest_gate WHERE id')).rows[0].phase});
       }
       const replayDir=process.env.CORTEX_REPLAY_CONTROL;
-      if(req.method==='GET' && path==='/api/manual-ingest' && admin)return send(200,{...await manualState(replayDir),workspaceNames:await workspaceNames(),accounts:[...new Set(Object.values(devices).flatMap(d=>d.accounts||[]))]});
+      if(req.method==='GET' && path==='/api/manual-ingest' && admin){
+        const state=await manualState(replayDir);
+        for(const source of state.sources.filter(s=>s.chats?.length)){
+          const {rows}=await pool.query('SELECT * FROM live_chat_skips($1,$2)',[source.account,JSON.stringify(source.chats.map(({id,project})=>({id,project})))]);
+          source.liveSkips=Object.fromEntries(rows.map(r=>[r.id,r.reason]));
+        }
+        return send(200,{...state,workspaceNames:await workspaceNames(),accounts:[...new Set(Object.values(devices).flatMap(d=>d.accounts||[]))]});
+      }
       if(req.method==='GET' && path==='/api/replay-status' && admin){
         if(!replayDir)return send(200,{phase:'Unavailable'});
         try{return send(200,JSON.parse(await readFile(replayDir+'/status.json','utf8')));}
@@ -349,7 +357,7 @@ http
       }
       if(req.method==='GET' && path.split('?')[0]==='/api/inventory'){
         if(!admin)fail(403);
-        return send(200,await inventory(pool,new URL(path,'http://localhost').searchParams,query));
+        return send(200,await inventory(pool,new URL(path,'http://localhost').searchParams,chatQuery()));
       }
       if(path==="/api/remote-inference" && req.method==="GET" && admin)return send(200,(await controlPool.query("SELECT enabled FROM llm_remote_setting WHERE singleton")).rows[0]);
       if(path==='/api/model-routing'){
@@ -389,7 +397,7 @@ http
       }
       if (req.method === "GET" && path === "/api/catalog" && admin) {
         return send(200, {
-          chats: (await pool.query("SELECT q.*, (SELECT count(*)::int FROM turns t WHERE t.account=q.account AND t.id=q.id) AS message_count FROM ("+query+") q ORDER BY account,project,id"))
+          chats: (await pool.query("SELECT q.*, (SELECT count(*)::int FROM turns t WHERE t.account=q.account AND t.id=q.id) AS message_count FROM ("+chatQuery()+") q ORDER BY account,project,id"))
             .rows,
           workers: (await pool.query("SELECT * FROM workers ORDER BY device"))
             .rows,
@@ -543,7 +551,7 @@ http
           const chats=b.chats.map(({id,title,project,archived,projectless})=>({id,title,project,archived,...(projectless===true&&{projectless:true})}));
           await pool.query('INSERT INTO worker_chat_libraries(device,account,chats) VALUES($1,$2,$3) ON CONFLICT(device,account) DO UPDATE SET chats=excluded.chats,seen=now()',[...scope,JSON.stringify(chats)]);
         }
-        const job=await pool.query('SELECT id,database_name AS database,chat_ids AS "chatIds",writer_key AS "writerKey" FROM worker_chat_requests WHERE device=$1 AND account=$2 AND outcome IS NULL ORDER BY created LIMIT 1',scope);
+        const job=await pool.query('SELECT id,database_name AS database,chat_ids AS "chatIds",writer_key AS "writerKey" FROM worker_chat_requests WHERE device=$1 AND account=$2 AND outcome IS NULL AND NOT direct ORDER BY created LIMIT 1',scope);
         return send(200,job.rowCount?{...job.rows[0],progressSupported:true,heartbeatSupported:true}:{});
       }
       if(path==='/api/manual-ingest' && req.method==='POST'){
@@ -670,7 +678,7 @@ http
         if(!admin)fail(403);
         if(['pdf','website'].includes(b.kind) && b.action==='replay' && str(b.id))
           return send(200,await importDocument(pool,{account:b.account},b.id));
-        const receipt=await importControl(pool,b,query);
+        const receipt=await importControl(pool,b,chatQuery());
         if(b.kind==='chat')for(const wake of waiters)wake();
         return send(200,receipt);
       }
@@ -848,6 +856,16 @@ http
         return send(200,{fixture:Boolean(selected && ["canopy-review","transit-review","estuary-review"].includes(b.id)),title:rows[0].title,archive,messages,count:messages.length,summary:saved.rows[0]?.points ?? digest(messages)});
       }
       if(path==="/api/document")return send(200,await importDocument(pool,b));
+      const capture=device && ['/api/discover','/api/import','/api/attachment'].includes(path);
+      const selection=capture && !selected && req.headers['x-cortex-chat-selection'];
+      if(capture){
+        query=chatQuery();
+        if(selection){
+          if(typeof selection!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selection)||!device[1].accounts.includes(b.account))fail(403);
+          const grant="SELECT 1 FROM worker_chat_requests g WHERE g.id="+pg.escapeLiteral(selection)+" AND g.device="+pg.escapeLiteral(device[0])+" AND g.database_name='' AND g.outcome IS NULL";
+          query=chatQuery("EXISTS ("+grant+" AND g.account=c.account AND g.chat_ids ? c.id)");
+        }
+      }
       const decisions=path==='/api/import' && device && Array.isArray(b.turns) && b.turns.length<=500 ?
         await classifyBatch(pool,llmConfig,profiles,b,query,controlPool,bank) : null;
       db = await pool.connect();
@@ -862,6 +880,7 @@ http
       const rev = (
         await db.query("SELECT revision FROM state WHERE id=1 FOR UPDATE")
       ).rows[0].revision;
+      if(selection && !(await db.query("SELECT 1 FROM worker_chat_requests WHERE id=$1 AND device=$2 AND account=$3 AND database_name='' AND outcome IS NULL AND chat_ids ? $4 FOR SHARE",[selection,device[0],b.account,b.id])).rowCount)fail(403);
       let groupProfile;
       let result = { revision: rev };
       if(['/api/markdown-start','/api/markdown-sync','/api/markdown-body'].includes(path) && device && !selected){
@@ -1040,8 +1059,8 @@ http
         }
         if (b.complete === true)
           await db.query(
-            "UPDATE chats SET imported=now(),replay_pending=false WHERE account=$1 AND id=$2",
-            [b.account, b.id],
+            "UPDATE chats SET imported=now(),replay_pending=false,selected_import=selected_import OR $3 WHERE account=$1 AND id=$2",
+            [b.account, b.id,Boolean(selection)],
           );
       } else if (path === "/api/health" && device) {
         const uploadErrors=b.uploadErrors??null;

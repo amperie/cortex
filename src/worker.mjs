@@ -67,6 +67,7 @@ async function api(path, body) {
     method: body ? "POST" : "GET",
     headers: {
       ...(!control && conf.manual && process.env.CORTEX_RUN_KEY && {'x-cortex-run-key':process.env.CORTEX_RUN_KEY}),
+      ...(!control && conf.selection && {'x-cortex-chat-selection':conf.selection}),
       ...(!control && conf.database && {"x-cortex-database":conf.database}),
       ...(process.env.WORKER_TOKEN && {Authorization:"Bearer "+process.env.WORKER_TOKEN}),
       ...((workerId||conf.device) && {'x-cortex-device':workerId||conf.device}),
@@ -246,7 +247,7 @@ async function servePicker(){
   const dir=await mkdtemp(join(tmpdir(),'cortex-picker-'));
   try{
     const path=join(dir,'job.json');
-    const options={manual:true,pickerJob:job.progressSupported?job.id:undefined,device:workerId||conf.device,url:conf.url,database:job.database,checkpoint:join(dir,'state'),chatIds:job.chatIds,feeds:[{...feed,chatIds:job.chatIds}]};
+    const options={manual:true,selection:job.database?undefined:job.id,pickerJob:job.progressSupported?job.id:undefined,device:workerId||conf.device,url:conf.url,database:job.database,checkpoint:join(dir,'state'),chatIds:job.chatIds,feeds:[{...feed,chatIds:job.chatIds}]};
     await writeFile(path,JSON.stringify(options),{mode:0o600});
     const env={...process.env,CORTEX_RUN_KEY:job.writerKey};
     delete env.CORTEX_WORKER_ID;
@@ -409,7 +410,7 @@ async function cycle() {
             policy.revision !== revision ||
             policy.effective !== "include" ||
             rules.includes("skip") ||
-            (!(conf.manual && conf.database) && !rules.includes("include"))
+            (!(conf.manual && (conf.database||conf.selection)) && !rules.includes("include"))
           ) {
             delete cache[key];
             if(selected)result(chat.id,'skipped','Policy excluded this chat or changed during capture');
