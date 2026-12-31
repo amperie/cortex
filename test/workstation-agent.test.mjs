@@ -30,7 +30,7 @@ test('idle agent polls without resending inventory and wakes for new files and a
     for(const folder of ['sessions','archived_sessions','notes'])await mkdir(join(dir,folder));
     const config={...packageConfig(agentDefaults('fixture','demo','http://127.0.0.1:'+server.address().port)),codexHome:dir,inboxRoot:dir,checkpoint:join(dir,'checkpoint')};
     const file=join(dir,'worker.json');await writeFile(file,JSON.stringify(config));
-    child=spawn(process.execPath,['src/worker.mjs',file],{stdio:'ignore'});
+    child=spawn(process.execPath,['src/worker.mjs',file],{stdio:'ignore',env:{...process.env,CORTEX_LOG_FILE:join(dir,'test.log')}});
     await until(()=>calls.filter(c=>c.body.poll).length>=3);
     assert.equal(calls.filter(c=>c.body.chats).length,1);
     assert.equal(calls.filter(c=>c.op==='health').length,1);
@@ -113,8 +113,11 @@ test('downloaded agent reports both libraries, imports selected IDs and watches 
     await writeFile(join(notes,'sub','sample.bin'),Buffer.from([0,255]));
     const conf={...packageConfig(defaults),url:'http://127.0.0.1:'+server.address().port,inboxRoot:dir,codexHome:dir,checkpoint:join(dir,'state')};
     await writeFile(join(dir,'worker.json'),JSON.stringify(conf));
-    const run=()=>promisify(execFile)(process.execPath,['upload-now.mjs'],{cwd:dir});
+    const run=()=>promisify(execFile)(process.execPath,['upload-now.mjs'],{cwd:dir,env:{...process.env,CORTEX_LOG_FILE:join(dir,'test.log')}});
     await run();await run();
+    const report=(await readFile(join(dir,'test.log'),'utf8')).trim().split(/\r?\n/).map(line=>JSON.parse(line)).find(row=>row.event==='capture.picker_report');
+    assert.deepEqual(report.counts,{failed:1,skipped:1,imported:1});
+    assert.ok(report.reasons.some(r=>r.reason==='HTTP 422 on /api/discover' && r.exampleChat==='active'));
     assert.deepEqual(calls.find(c=>c.body.chats).body.chats.map(c=>[c.id,c.archived]),[['active',false],['archived',true]]);
     assert.equal(calls.find(c=>c.body.chats).body.chats.find(c=>c.id==='archived').projectless,true);
     assert.deepEqual(calls.filter(c=>c.op==='import').map(c=>[c.body.id,c.headers['x-cortex-device'],c.headers['x-cortex-database']]),[['archived','w11','ingest_test']]);
@@ -206,7 +209,7 @@ test('Windows tray can close while the same silent agent keeps capturing', {skip
     await mkdir(join(dir,'notes'));await mkdir(join(dir,'sessions'));
     const config={...packageConfig(agentDefaults('fixture','demo','http://127.0.0.1:'+server.address().port)),codexHome:dir,inboxRoot:dir,checkpoint:join(dir,'checkpoint')};
     await writeFile(join(dir,'worker.json'),JSON.stringify(config));
-    host=spawn(app,[process.execPath],{cwd:dir,stdio:'ignore'});
+    host=spawn(app,[process.execPath],{cwd:dir,stdio:'ignore',env:{...process.env,CORTEX_LOG_FILE:join(dir,'test.log')}});
     await until(async()=>Boolean(tray=Number(await read('tray.pid'))));
     await until(async()=>await read('status')==='Running');
     await until(async()=>await read('ingest')==='Ingesting (79/495 items)');

@@ -70,7 +70,7 @@ async function api(path, body) {
   });
   if (!r.ok) {
     const detail=r.status===503 && path==='import' ? (await r.json().catch(()=>({}))).error : null;
-    throw Object.assign(Error("Server returned "+r.status),{analysisPending:['Awaiting import analysis','Import needs review'].includes(detail)});
+    throw Object.assign(Error("HTTP "+r.status+" on /api/"+path+(path==="worker-picker" && r.status===409?": ingest request is no longer active":"")),{analysisPending:['Awaiting import analysis','Import needs review'].includes(detail)});
   }
   return r.json();
 }
@@ -234,7 +234,8 @@ async function servePicker(){
     if(digest)lastCatalogHash=digest;
   }catch(e){changes.remove(key);throw e}
   if(!job.id)return;
-  log.info('capture.picker_started',{database:job.database,selected:job.chatIds.length});
+  const context={job:job.id,database:job.database||'live',device:workerId||conf.device,account,selected:job.chatIds.length};
+  log.info('capture.picker_started',context);
   const dir=await mkdtemp(join(tmpdir(),'cortex-picker-'));
   try{
     const path=join(dir,'job.json');
@@ -246,8 +247,19 @@ async function servePicker(){
     try{await promisify(execFile)(process.execPath,[fileURLToPath(import.meta.url),path,'--once'],{env,windowsHide:true})}
     catch{outcome='Selected conversations could not all be imported'}
     const results=await readFile(options.checkpoint+'.results','utf8').then(JSON.parse).catch(()=>undefined);
-    await api('worker-picker',{account,id:job.id,outcome,...(results&&{results})});
-    log.info('capture.picker_finished',{database:job.database,outcome,reported:results?.length});
+    const counts={},reasons=new Map();
+    for(const row of results??[]){
+      counts[row.state]=(counts[row.state]??0)+1;
+      if(row.reason){
+        const group=reasons.get(row.reason)??{reason:row.reason,count:0,exampleChat:row.item};
+        group.count++;reasons.set(row.reason,group);
+      }
+    }
+    log.info('capture.picker_report',{...context,counts,reported:results?.length??0,reasons:[...reasons.values()].sort((a,b)=>b.count-a.count).slice(0,8)});
+    await api('worker-picker',{account,id:job.id,outcome,...(results&&{results})}).catch(error=>{
+      throw Error('Final receipt for '+context.database+' (job '+job.id+'): '+error.message);
+    });
+    log.info('capture.picker_finished',{...context,outcome,reported:results?.length});
   }finally{await rm(dir,{recursive:true,force:true})}
 }
 async function cycle() {
@@ -396,7 +408,7 @@ async function cycle() {
     } catch (e) {
       errors++;
       if(selected)for(const id of selected)if(!itemResults.has(id))result(id,'failed','Source scan failed');
-      log.warn('capture.feed_failed',{feed:feed.kind});
+      log.warn('capture.feed_failed',{feed:feed.kind,account:feed.account,reason:e.message});
     }
     if (!probe && !feed.settingsOnly)
       try {
@@ -405,7 +417,7 @@ async function cycle() {
         errors++;
       }
     if(errors)passFailed=true;
-    log.info('capture.scan',{feed:feed.kind,chats,visibleMessages:turns,errors});
+    log.info('capture.scan',{feed:feed.kind,account:feed.account,database:conf.database||'live',job:conf.pickerJob,chats,visibleMessages:turns,uploadedTurns,skippedTurns,errors});
     if(probe || process.argv.includes('--once')) console.log(
       JSON.stringify({
         feed: feed.kind,
