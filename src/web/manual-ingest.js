@@ -73,34 +73,63 @@
       if(drive?.unavailable){picker.textContent=drive.unavailable;summary.textContent=''}
       else if(drive)void browse('',true);
     }
+    const sections=new Map();
+    const group=s=>s.kind.startsWith('mlflow-')?'MLflow experiments':s.kind==='mongo-states'?'MongoDB collections':
+      s.chats||/codex|export/.test(s.kind)?'Conversations':s.kind.startsWith('saved-')?'Cortex archive':
+      s.kind.includes('drive')?'Google Drive':'Worker folders';
     for(const s of sources){
       if(s.kind==='w11-drive')continue;
       const row=document.createElement('div'),label=document.createElement('label'),c=document.createElement('input');
       row.className='source-row';c.className='source';c.dataset.label=s.label;c.dataset.count=s.count??'';
       c.dataset.reading=String(s.readingFolder===true);c.dataset.test=String(s.testPreset===true);c.dataset.optIn=String(s.optIn===true);c.type='checkbox';c.value=s.id;c.disabled=!!s.unavailable;c.checked=!c.disabled && (prior.get(s.id)?.checked??(!s.optIn && (preset.value==='all'||(preset.value==='test'&&s.testPreset)||(preset.value==='reading'&&s.readingFolder))));
       const meaning={'codex-local':'Codex conversations','chatgpt-export':'ChatGPT export','claude-export':'Claude export','mounted-drive':'Frozen Drive snapshot','folder-markdown':'Markdown folder','mlflow-runs':'Experiment runs','mlflow-metrics':'Metric history','mongo-states':'Published research states','saved-website':'Saved web pages','saved-pdf':'Saved PDFs','drive-api':'Connected Drive folder'};
-      label.append(c,' '+s.label+' · '+(meaning[s.kind]||s.kind)+(s.count!=null?' · '+s.count+(s.chats?' chats':' items'):''));row.append(label);
+      const type=meaning[s.kind]||s.kind;
+      label.append(c,' '+s.label+(['mlflow-experiment','mongo-states'].includes(s.kind)?'':' · '+type)+(s.count!=null?' · '+s.count+(s.chats?' chats':' items'):''));row.append(label);
       if(s.chats?.length){
         const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Choose conversations';details.append(summary);
         const search=document.createElement('input');search.type='search';search.placeholder='Find a conversation';
         search.setAttribute('aria-label','Find a conversation in '+s.label);details.append(search);
-        const boxes=[];
-        for(const chat of s.chats){
+        const boxes=[],projects=new Map();
+        const library=s.chats.some(chat=>chat.archived!==undefined);
+        for(const chat of library?[...s.chats].sort((a,b)=>a.project.localeCompare(b.project)):s.chats){
+          let parent=details;
+          if(library){
+            if(!projects.has(chat.project)){
+              const project=document.createElement('details'),heading=document.createElement('summary');
+              heading.textContent=chat.project;project.append(heading);details.append(project);projects.set(chat.project,project);
+            }
+            parent=projects.get(chat.project);
+          }
           const item=document.createElement('label'),box=document.createElement('input');
           box.type='checkbox';box.value=chat.id;box.checked=prior.has(s.id)?prior.get(s.id).chats.has(chat.id):c.checked;
           box.oninput=()=>{c.checked=boxes.some(b=>b.checked)};
-          item.append(box,' '+chat.title+' · '+chat.turns+' messages');details.append(item);boxes.push(box);
+          item.append(box,' '+chat.title+(chat.turns!=null?' · '+chat.turns+' messages':'')+(chat.archived?' · Archived':''));parent.append(item);boxes.push(box);
         }
-        search.oninput=()=>{const q=search.value.trim().toLowerCase();for(const box of boxes)box.parentElement.hidden=!box.parentElement.textContent.toLowerCase().includes(q)};
+        search.oninput=()=>{
+          const q=search.value.trim().toLowerCase();
+          for(const box of boxes){
+            const item=box.parentElement,project=library?item.parentElement.firstChild.textContent:'';
+            item.hidden=!(project+' '+item.textContent).toLowerCase().includes(q);
+          }
+          for(const project of projects.values()){
+            project.hidden=!project.querySelector('label:not([hidden])');
+            if(q&&!project.hidden)project.open=true;
+          }
+        };
         c.oninput=()=>boxes.forEach(b=>{b.checked=c.checked});row.append(details);
       }else if(s.filter&&!c.disabled){
         const f=document.createElement('input');f.type='search';f.placeholder=s.filter+' (all)';f.maxLength=512;
         f.dataset.filter='';f.setAttribute('aria-label',s.filter+' for '+s.label);f.value=prior.get(s.id)?.filter||'';row.append(' ',f);
       }
       if(s.detail){const detail=document.createElement('small');detail.textContent=s.detail;row.append(detail)}
-      if(s.optIn)row.append(' · Enable for this run only');
       if(s.unavailable)row.append(' · '+s.unavailable);
-      (s.unavailable?offline:list).append(row);
+      if(s.unavailable){offline.append(row);continue}
+      const name=group(s);
+      if(!sections.has(name)){
+        const section=document.createElement('section'),heading=document.createElement('h3');
+        heading.textContent=name;section.append(heading);list.append(section);sections.set(name,section);
+      }
+      sections.get(name).append(row);
     }
     if(offline.children.length>1)list.append(offline);
   }

@@ -58,14 +58,41 @@ def catalog(db, config, home, corpus):
     grants=config.get("workerGrants",{})
     account=os.environ["CORTEX_CORPUS_ACCOUNT"]
     owner=next((k for k,v in grants.items() if account in v["accounts"]),None)
+    if mount:=config.get("localCodex",{}).get("mountPath"):
+        root=Path(mount)
+        available=any((root/d).is_dir() for d in ("sessions","archived_sessions"))
+        feed=dict(kind="codex-local",account=account,sessionLibrary=True,includeCompressed=True)
+        add("codex-local",str(root),"Local Codex chats",account,(owner,root,feed),
+            unavailable="Local Codex session folders offline" if not available else "" if owner else "Workspace has no worker grant")
     for root in sorted((corpus/"real").glob("*")):
         if root.is_dir():
             add("codex-local",str(root),"Frozen chats · "+root.name,account,(owner,root,dict(kind="codex-local",account=account)),
                 "Exact project","" if owner else "Workspace has no worker grant")
-    for name, source in config.get("syncSources",{}).items():
-        for dataset in ("mlflow-runs","mlflow-metrics","mongo-states"):
-            add(dataset,[name,dataset],name+" · "+source["project"],source["account"],source,
+    trackers={}
+    for name,source in config.get("syncSources",{}).items():
+        trackers.setdefault((source["account"],source["tracking_uri"]),{})[str(source["experiment_id"])]=source
+        if source.get("collection"):
+            add("mongo-states",[name,"mongo-states"],source["mongo_db"]+"."+source["collection"],source["account"],source,
                 opt_in=source.get("enabled") is not True)
+    for (ac,uri),enrolled in trackers.items():
+        origin=urlsplit(uri).hostname or ac
+        if urlsplit(uri).port:origin+=":"+str(urlsplit(uri).port)
+        try:
+            from mlflow import MlflowClient
+            from mlflow_mongo import paged
+            client=MlflowClient(tracking_uri=uri)
+            experiments=list(paged(lambda token:client.search_experiments(max_results=100,page_token=token)))
+        except Exception:
+            add("mlflow-experiment",[ac,uri],"MLflow on "+origin,ac,None,unavailable="Could not list experiments. Check the tracking server and refresh.")
+            continue
+        if not experiments:
+            add("mlflow-experiment",[ac,uri],"MLflow on "+origin,ac,None,unavailable="No active experiments")
+        for exp in sorted(experiments,key=lambda e:e.name.casefold()):
+            eid=str(exp.experiment_id)
+            source=enrolled.get(eid) or dict(account=ac,project=f"mlflow-{hashlib.sha256(uri.encode()).hexdigest()[:12]}-{eid}",
+                tracking_uri=uri,experiment_id=eid,experiment_name=exp.name)
+            add("mlflow-experiment",[ac,uri,eid],exp.name,ac,source,opt_in=True)
+            next(reversed(sources.values()))[0]["detail"]=f"{origin} · Experiment {eid} · Runs and metric history"
     personal=config.get("personalDrive",{})
     owner=personal.get("owner","")
     root=corpus/"drive-sources"
@@ -120,12 +147,8 @@ def catalog(db, config, home, corpus):
         if meta["kind"]=="codex-local" and meta["label"].startswith("Frozen chats"):
             folder=data[1]
             meta["testPreset"]=re.sub(r"[^a-z0-9]","",folder.name.lower()) in ("nuresa","agentswarm","neuralsignal","franki")
-        if meta["kind"]=="mlflow-runs":
-            meta["detail"]=f'Experiment {data["experiment_id"]} · {data["experiment_name"]}'
-        elif meta["kind"]=="mlflow-metrics":
-            meta["detail"]="Metrics: "+", ".join(data["metrics"])
-        elif meta["kind"]=="mongo-states":
-            meta["detail"]=data["mongo_db"]+"."+data["collection"]
+        if meta["kind"]=="mongo-states":
+            meta["detail"]="Published research states for "+data["project"]
         if meta["kind"]=="mounted-drive":
             items=data[1]["items"]
             files=sum(i.get("state")=="archived" for i in items)
@@ -165,12 +188,12 @@ def execute(job, sources, live, home, status):
     grouped={}
     work=[]
     for meta,data,scope in selected:
-        if meta["kind"] in ("mlflow-runs","mlflow-metrics","mongo-states"):
+        if meta["kind"] in ("mlflow-experiment","mongo-states"):
             group=json.dumps(data,sort_keys=True)
             if group not in grouped:
                 grouped[group]=set()
                 work.append((meta|{"datasets":grouped[group]},data,scope))
-            grouped[group].add(meta["kind"])
+            grouped[group].update(("mlflow-runs","mlflow-metrics") if meta["kind"]=="mlflow-experiment" else ("mongo-states",))
         else:work.append((meta,data,scope))
     checks=[]
     for meta,data,scope in work:
@@ -322,6 +345,7 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
             if root!=inbox.resolve(strict=True)/folder:raise ValueError("Aliased source folder")
             feed={"account":account,"kind":kind.removeprefix("folder-")}
         else:device,root,feed=data
+        if feed.get("sessionLibrary"):feed=feed|{"chatIds":meta["chatIds"]}
         grant=read_config().get("workerGrants",{}).get(device,{})
         credential=os.environ[grant["tokenEnv"]] if grant.get("tokenEnv") else json.loads(os.environ["WORKERS"])[device]["token"]
         with tempfile.TemporaryDirectory(dir=home/"replay-control") as tmp:

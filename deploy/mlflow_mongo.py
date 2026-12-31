@@ -51,8 +51,8 @@ def collect_mlflow(config, enabled):
         runs[info.run_id] = {
             "kind": "run", "title": info.run_name or info.run_id, "experiment": experiment.experiment_id,
             "status": info.status, "start": info.start_time, "end": info.end_time,
-            "params": {k: run.data.params[k] for k in config["params"] if k in run.data.params},
-            "metrics": {k: number(v) for k, v in run.data.metrics.items() if k in config["metrics"]},
+            "params": {k: run.data.params[k] for k in config.get("params",run.data.params) if k in run.data.params},
+            "metrics": {k: number(v) for k, v in run.data.metrics.items() if k in config.get("metrics",run.data.metrics)},
         }
     inventory = {"mlflow-runs":runs} if "mlflow-runs" in enabled else {}
     if "mlflow-metrics" not in enabled:
@@ -101,7 +101,9 @@ def sync(config, connection, sources=None):
             raise ValueError("Source enrollment changed; use a distinct project or migrate the existing enrollment")
         db.execute("INSERT INTO projects(account,project) VALUES(%s,%s) ON CONFLICT DO NOTHING",scope)
         cutoff = datetime.now(timezone.utc)
-        for source,label in [("mlflow-runs",config["experiment_name"]),("mlflow-metrics",config["experiment_name"]),("mongo-states",config["mongo_db"]+"."+config["collection"])]:
+        labels=[("mlflow-runs",config["experiment_name"]),("mlflow-metrics",config["experiment_name"])]
+        if config.get("collection"):labels.append(("mongo-states",config["mongo_db"]+"."+config["collection"]))
+        for source,label in labels:
             db.execute("""INSERT INTO source_import_settings(account,project,source,label) VALUES(%s,%s,%s,%s)
                 ON CONFLICT(account,project,source) DO UPDATE SET label=excluded.label
                 WHERE source_import_settings.label IS DISTINCT FROM excluded.label""",(*scope,source,label))

@@ -306,6 +306,8 @@ workers:
         root: /absolute/path/to/approved-chatgpt-exports
 encoder: {}
 logFiles: {}
+localCodex:
+  mountPath: /mnt/cortex-w11-codex
 personalDrive:
   owner: pablo.i.salanova@gmail.com
   readingFolder: 06 Reading Library

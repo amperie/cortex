@@ -153,13 +153,45 @@ export function exported(records, kind) {
     };
   });
 }
+async function* libraryFiles(root, accept) {
+  const entries=await readdir(root,{withFileTypes:true});
+  for(const name of ["sessions","archived_sessions"])
+    if(entries.some(entry=>entry.name===name && entry.isDirectory()))
+      for await(const path of files(join(root,name),accept)) yield {path,archived:name==="archived_sessions"};
+}
+export async function* localLibrary(feed) {
+  const titles=new Map();
+  try {
+    for(const line of (await readFile(join(feed.root,"session_index.jsonl"),"utf8")).split(/\r?\n/)){
+      if(!line.trim())continue;
+      try { const row=JSON.parse(line);titles.set(row.id,row.thread_name); } catch {}
+    }
+  } catch(e){if(e.code!=="ENOENT")throw e}
+  const seen=new Set();
+  for await(const entry of libraryFiles(feed.root,n=>/^rollout-.*\.jsonl(?:\.zst)?$/.test(n))){
+    const raw=createReadStream(entry.path);
+    const stream=entry.path.endsWith(".zst")?raw.pipe(createZstdDecompress()):raw;
+    try {
+      for await(const line of createInterface({input:stream,crlfDelay:Infinity})){
+        if(!line.trim())continue;
+        const {type,payload}=JSON.parse(line);
+        if(type!=="session_meta")continue;
+        if(payload?.id && !seen.has(payload.id) && payload.source?.subagent!=="guardian" && payload.source?.subagent?.other!=="guardian"){
+          seen.add(payload.id);
+          yield {...entry,id:payload.id,project:payload.cwd||"Unassigned",title:(titles.get(payload.id)||payload.thread_name||payload.title||"Codex session "+payload.id).slice(0,1024)};
+        }
+        break;
+      }
+    } finally {stream.destroy();raw.destroy()}
+  }
+}
 export async function* scan(feed, checkpoint) {
   const local = feed.kind === "codex-local";
   if (!local && !["claude-export", "chatgpt-export"].includes(feed.kind))
     throw Error("Unknown feed kind");
   const isExport = (n) => /^conversations(?:[-_]\d+)?\.json$/.test(n);
   const titles = new Map();
-  if (local) {
+  if (local && !feed.sessionLibrary) {
     const index = join(feed.codexHome || process.env.CODEX_HOME || join(homedir(), ".codex"), "session_index.jsonl");
     try {
       for (const line of (await readFile(index,"utf8")).split(/\r?\n/)) {
@@ -171,9 +203,12 @@ export async function* scan(feed, checkpoint) {
       }
     } catch (e) { if (e.code !== "ENOENT") throw e; }
   }
-  for await (const path of files(feed.root, (n) =>
-    local ? (/^rollout-.*\.jsonl$/.test(n)||(feed.includeCompressed && /^rollout-.*\.jsonl\.zst$/.test(n))) : isExport(n) || n.endsWith(".zip"),
-  )) {
+  const accept=n=>local ? (/^rollout-.*\.jsonl$/.test(n)||(feed.includeCompressed && /^rollout-.*\.jsonl\.zst$/.test(n))) : isExport(n) || n.endsWith(".zip");
+  const library=local && feed.sessionLibrary;
+  const selected=feed.sessionLibrary && feed.chatIds && new Set(feed.chatIds);
+  for await (const entry of library ? localLibrary(feed) : files(feed.root,accept)) {
+    if(selected && !selected.has(entry.id))continue;
+    const path=library?entry.path:entry;
     try {
       const info = await stat(path);
       const indexedTitle = local && titles.get(basename(path).match(/([a-f0-9-]{36})\.jsonl(?:\.zst)?$/i)?.[1]);
@@ -189,6 +224,10 @@ export async function* scan(feed, checkpoint) {
         if (!chat) {
           checkpoint?.complete(path, version);
           continue;
+        }
+        if(library){
+          chat.archived=entry.archived;
+          chat.title=entry.title;
         }
         chat.title = (titles.get(chat.id) || chat.title).slice(0,1024);
         chat.projectName = feed.projectNames?.[chat.project] || null;
