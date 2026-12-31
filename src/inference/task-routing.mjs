@@ -1,6 +1,7 @@
 const descriptions={
+  default:'Default LLM chain',
   import_relevance:'Import relevance and retention decisions',
-  chat_summary:'Summaries, topic naming and grouping related records',
+  chat_summary:'Summaries and grouping related records',
   query_plan:'Intent and query planning',
   answer_synthesis:'Evidence-based answers',
   search_assessment:'Search result assessments',
@@ -26,6 +27,7 @@ export function taskRoutes(config,task,saved,scope){
 export async function routingList(pool,config,investigation){
   const saved=(await pool.query('SELECT * FROM llm_task_routing')).rows;
   const uses=new Map(Object.keys(config.tasks).map(t=>[t,[]]));
+  uses.get('default')?.push('topic naming at every level');
   if(investigation){
     for(const [stage,s] of Object.entries(investigation.stages??{}))uses.get(s.task)?.push(stage);
     for(const [label,s] of [['automatic intent routing',investigation.autoRoute],['answer review',investigation.answerReview]])

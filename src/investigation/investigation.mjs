@@ -150,7 +150,7 @@ export async function investigator(pool,b,env){
       case 'evidence_paths':return graphSearch(pool,b.account,[...projects],a.from,a.to,r,dates);
       case 'topics_read':
         if(!r.actions.includes(a.action))fail('Topic action unavailable');
-        return topicRequest(pool,control,{...scope,...a},{config:models,policy,profile:b.provider==='local'?{cloudDestinations:[]}:profiles.find(p=>p.account===b.account&&p.project===project),bank,started});
+        return topicRequest(pool,control,{...scope,...a},{config:models,policy,localOnly:b.provider==='local',profile:profiles.find(p=>p.account===b.account&&p.project===project),bank,started});
       case 'passages':
         if(!r.strategies.includes(a.strategy))fail('Unavailable passage strategy');
         {const {hits,channels}=await read('passages',a);

@@ -56,6 +56,12 @@ export CORTEX_RELEASE="$release" CORTEX_TAG="$tag"
 python3 "$here/deploy/render-platform.py" "$here/config.yaml" "$tmp/platform" "$tag"
 . "$tmp/platform/native.env"
 [[ -r "$SERVICE_SECRETS" ]] || fail "Missing service credentials: $SERVICE_SECRETS"
+if [[ $MODEL_ENGINE == transformers ]] && ! "$MODEL_PYTHON" -c 'import torch, transformers, accelerate, bitsandbytes' 2>/dev/null; then
+  [[ $MODEL_PYTHON == "$base/runtime/model-env/bin/python" ]] || fail "Provision the configured model interpreter: $MODEL_PYTHON"
+  python3 -m venv "$base/runtime/model-env"
+  "$MODEL_PYTHON" -m pip install 'torch>=2.4,<3' 'transformers>=4.45,<5' 'accelerate>=1,<2' 'bitsandbytes>=0.44,<1'
+  "$MODEL_PYTHON" -c 'import torch, transformers, accelerate, bitsandbytes; assert torch.cuda.is_available(), "CUDA unavailable"'
+fi
 # Both managers can own units after an interrupted migration. Quiesce all
 # triggers before stopping any jobs, and remove all legacy boot links.
 quiesce() {

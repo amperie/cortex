@@ -25,6 +25,8 @@ def render(source, dest, tag):
         "PLATFORM_HOME": deploy["home"],
         "SERVICE_SECRETS": source.resolve().parent / ".env",
         "RESEARCH_PYTHON": deploy["python"]["researcher"],
+        "MODEL_PYTHON": config["localRuntime"]["modelPython"],
+        "MODEL_ENGINE": config["localRuntime"]["engine"],
         "ENCODER_PYTHON": deploy["python"]["encoder"],
         "RESTART_SECONDS": deploy["restartSeconds"],
         "START_TIMEOUT_SECONDS": deploy["startTimeoutSeconds"],

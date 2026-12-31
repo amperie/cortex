@@ -38,7 +38,7 @@ export function validate(config) {
     if(r.reasoningEffort!=null)check(['local','openai'].includes(r.provider)&&['low','medium','high'].includes(r.reasoningEffort),'Invalid reasoning effort');
     if(r.provider === "openrouter") check(list(r.downstream) && r.downstream.every(x=>/^[a-z0-9-]+$/.test(x)), "Explicit downstream destinations required");
   }
-  const expected=config.tasks.guidance?{...outputs,guidance:'cited_answer'}:outputs;
+  const expected={...outputs,...(config.tasks.guidance&&{guidance:'cited_answer'}),...(config.tasks.default&&{default:'cited_summary'})};
   check(Object.keys(config.tasks).length === Object.keys(expected).length, "Unexpected task count");
   for (const [name,output] of Object.entries(expected)) {
     const t=config.tasks[name];

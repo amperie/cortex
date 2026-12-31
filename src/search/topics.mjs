@@ -81,9 +81,9 @@ async function evidence(pool,account,project,policy,model,ids=null){
 }
 function stamp(m){return hash([m.id,m.source,m.label,m.evidence])}
 export function topicKey(scope,config,members){
-  return hash([brief,scope,config?.tasks?.chat_summary,config?.routes,members.map(stamp)]);
+  return hash([brief,scope,config?.tasks?.default,config?.routes,members.map(stamp)]);
 }
-export async function topicRequest(pool,control,b,{policy,config,profile,bank,started,embed=embedQuery,progress}){
+export async function topicRequest(pool,control,b,{policy,config,profile,bank,started,embed=embedQuery,progress,localOnly=false}){
   const {account,action='list'}=b,project=b.allProjects===true?null:b.project;
   const valid=v=>typeof v==='string'&&v.length&&v.length<=512;
   if(!valid(account)||(!b.allProjects&&!valid(project))||(b.allProjects!==undefined&&typeof b.allProjects!=='boolean')||!['list','hierarchy','saved','describe','curate','settings','set_threshold'].includes(action))throw error(400,'Select a project or all sources.');
@@ -138,7 +138,7 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
     .map(c=>({...c,id:topicKey(scope,config,c.members)}));
   const saved=await control.query('SELECT topic_key,name,summary FROM topic_descriptions WHERE topic_key=ANY($1::text[])',[clusters.map(c=>c.id)]);
   const descriptions=new Map(saved.rows.map(({topic_key,name,summary})=>[topic_key,{name,summary}]));
-  const naming={pool,control,account,project,policy,model,profile,config};
+  const naming={pool,control,account,project,policy,model,profile,config,localOnly};
   if(action==='hierarchy'){
     const graph={},levels=hierarchy(clusters.map(c=>({...c,name:descriptions.get(c.id)?.name})),b.thresholds,graph);
     const groups=new Map(clusters.map(c=>[c.id,c])),names=new Map();
@@ -169,7 +169,6 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
       }
       if(group.custom)description={...description,name:group.custom};
       if(description){names.set(node.id,description);node.label=description.name;node.summary=description.summary}
-      else node.label='Unnamed '+level+' topic';
       progress?.({level,id:node.id,label:node.label,summary:node.summary});
     }
     return {...tree,namingError};
@@ -193,16 +192,21 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
   return nameTopic(naming,topic);
 }
 
-async function nameTopic({pool,control,account,project,policy,model,profile,config},topic,instruction=brief,samples=representatives(topic.members)){
+async function nameTopic({pool,control,account,project,policy,model,profile,config,localOnly},topic,instruction=brief,samples=representatives(topic.members)){
   if(!config)throw error(503,'Configure the LLM gateway to name topics.');
   const allowed=async()=>{
     const current=new Set((await evidence(pool,account,project,policy,model,topic.members.map(m=>m.id))).map(stamp));
     return topic.members.every(m=>current.has(m.stamp));
   };
-  const gateway=importGateway(pool,config,allowed,project===null?{}:profile||{},control,true,30000);
-  const result=await gateway({workspace:account,id:'topic:'+topic.id,task:'chat_summary',sourceVersion:topic.id,
-    provider:project!==null && profile?.cloudDestinations?.some(p=>['openai','anthropic'].includes(p)) ? undefined : 'local',
-    prompt:instruction+'\n'+JSON.stringify(samples),accept:v=>!!copy(v),
+  const destinations=new Set(project===null?[]:profile?.cloudDestinations);
+  if(config.topicNaming?.openaiAccounts?.includes(account))destinations.add('openai');
+  const gateway=importGateway(pool,config,allowed,{cloudDestinations:[...destinations]},control,true,30000);
+  const selected=[...samples];
+  const prompt=()=>instruction+'\n'+JSON.stringify(selected);
+  while(selected.length>1 && Buffer.byteLength(prompt())+64>config.tasks.default.maxInputTokens)selected.pop();
+  const result=await gateway({workspace:account,id:'topic:'+topic.id,task:'default',sourceVersion:topic.id,
+    provider:localOnly || !destinations.size ? 'local' : undefined,
+    prompt:prompt(),accept:v=>!!copy(v),
     commit:async(db,v)=>{
       if(!await allowed())throw error(409,'Topic evidence changed.');
       const {name,summary}=copy(v);

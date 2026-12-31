@@ -57,7 +57,18 @@ routes:
   claude-sonnet: {<<: *anthropicRoute, model: claude-sonnet-4-6, adminReservationUsd: 0.25}
   claude-opus: {<<: *anthropicRoute, model: claude-opus-5-6, adminReservationUsd: 0.50}
   gpt-astra: {<<: *openaiRoute, model: gpt-6.3-astra, reasoningEffort: low, adminReservationUsd: 0.50}
+topicNaming:
+  openaiAccounts: [codex-w11, codex-personal, claude-personal, chatgpt-personal, z440-claude-export, z440-chatgpt-export, nuresa]
 tasks:
+  default:
+    output: cited_summary
+    routes: [local, gpt-astra]
+    timeoutSeconds: 90
+    maxAttempts: 2
+    concurrency: 1
+    maxInputTokens: 6144
+    maxOutputTokens: 1536
+    dailyCloudUsd: 3
   import_relevance:
     output: evidence_json
     routes:

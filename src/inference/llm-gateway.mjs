@@ -24,7 +24,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
   if (!Number.isSafeInteger(attemptTimeoutMs) || attemptTimeoutMs < 1) throw Error('Invalid attempt deadline');
   const revision = digest(config);
   const cooling = new Map();
-  return async function dispatch({workspace,id,task,prompt,sourceVersion,accept,commit,responseSchema,provider,selectionRoute}) {
+  return async function dispatch({workspace,id,task='default',prompt,sourceVersion,accept,commit,responseSchema,provider,selectionRoute}) {
     if (!Object.hasOwn(config.tasks,task) || ![workspace,id,prompt,sourceVersion].every(x=>typeof x==='string' && x.length)
         || typeof accept!=='function' || typeof commit!=='function') throw Error('Incomplete inference job');
     const profile=config.tasks[task];
@@ -67,7 +67,7 @@ export function createGateway({pool, config, environment=process.env, localEndpo
           if(classifier && local)return ledger.defer('local inference busy');
           reason='provider cooling down'; continue;
         }
-        const cost=local ? 0 : override?.settings?.fallback===name ? route.adminReservationUsd : cloudCostBounds[name];
+        const cost=local ? 0 : (override?.settings?.fallback===name || task==='default') ? route.adminReservationUsd : cloudCostBounds[name];
         if (!local && !(Number.isFinite(cost) && cost>0)) { reason='missing cost bound'; continue; }
         if (!await ledger.start(name,route.model,revision+':'+(override?.revision??0),cost,state.workspaceDailyUsd)) {
           reason='budget unavailable'; continue;
