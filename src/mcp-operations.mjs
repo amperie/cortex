@@ -19,6 +19,12 @@ const doc={content_date:opt,date_basis:z.enum(['source_date','publication','pape
 // Non-project APIs retain their native authorization and scope. Enable them only on
 // explicitly configured account-admin or worker MCP instances.
 export const operations=[
+  ['admin','github_status','GET','github','List GitHub connections and eligible accounts.',none],
+  ['admin','agent_settings','GET','agent-settings','List workstation agents and settings.',none],
+  ['admin','agent_package','GET','agent-package','Download the selected workstation agent ZIP as base64.',{device:str}],
+  ['worker','agent_config','POST','agent-config','Read configuration for this workstation.',none],
+  ['worker','worker_picker','POST','worker-picker','Poll for selected chats from the workstation catalog.',{poll:z.literal(true)}],
+  ['worker','folder_file','POST','folder-file','Upload one file from a configured watched folder.',{folderId:str,path:str,revision:str,base64:str,metadata:z.array(z.object({folderId:str,path:str,body:str})).optional()}],
   ['admin','guidance_standards','POST','guidance-standards','List or revise owner-managed guidance. Supply the last observed revision for edits.',{action:z.enum(['list','revise']),id:opt,revision:z.number().int().optional(),entry:z.record(z.unknown()).optional()}],
   ['admin','drive_status','GET','drive','Read Google Drive setup and enrollment status.',none],
   ['admin','drive_setup','POST','drive','Configure the Google OAuth web client for this Cortex origin.',{clientId:str,secret:str}],
@@ -92,7 +98,7 @@ export function registerOperations(server,profile,{url,token,account,project}){
       }
       if(path==='maintenance' && process.env.CORTEX_DATABASE)headers['x-cortex-database']=process.env.CORTEX_DATABASE;
       if(name==='watch')target.searchParams.set('revision',input.revision);
-      if(name==='inventory')for(const [key,value] of Object.entries(input))target.searchParams.set(key,String(value));
+      if(name==='inventory'||name==='agent_package')for(const [key,value] of Object.entries(input))target.searchParams.set(key,String(value));
       const response=await callApi('memory_'+name,target,{method,redirect:'error',signal:AbortSignal.timeout(name==='watch'?35000:60000),
         headers,body:method==='POST'?JSON.stringify(body):undefined});
       if(!response.ok)return {isError:true,content:[{type:'text',text:'API request failed ('+response.status+')'}]};
@@ -106,7 +112,7 @@ export function registerOperations(server,profile,{url,token,account,project}){
         const state=await response.json();
         return {content:[{type:'text',text:JSON.stringify({configured:state.configured,signInPage:new URL('/imports#drive-panel',state.callback||url).href})}]};
       }
-      const text=name==='original'?JSON.stringify({base64:Buffer.from(await response.arrayBuffer()).toString('base64')}):await response.text();
+      const text=(name==='original'||name==='agent_package')?JSON.stringify({base64:Buffer.from(await response.arrayBuffer()).toString('base64')}):await response.text();
       return {content:[{type:'text',text}]};
     });
   }

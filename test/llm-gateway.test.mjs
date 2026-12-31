@@ -46,8 +46,8 @@ test('private gateway: catalog → HTTP provider → durable PostgreSQL outcome'
     return {state,dispatch,job};
   };
   await t.test('local first, per-task fallbacks and downstream restriction',async()=>{
-    const {state,dispatch,job}=make();
     for (const task of Object.keys(config.tasks)) {
+      const {state,dispatch,job}=make();
       state.allocation.enabled=true;
       assert.equal((await dispatch(job(task))).route,'local');
       assert.equal(calls.at(-1).headers['x-cortex-lease'],state.allocation.lease);
