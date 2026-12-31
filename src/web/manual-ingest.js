@@ -142,6 +142,7 @@
     const key=JSON.stringify([sources,aliases]);if(key===signature)return;
     const prior=new Map(Array.from(list.querySelectorAll('.source'),c=>[c.value,{checked:c.checked,filter:c.closest('.source-row').querySelector('[data-filter]')?.value,
       chats:new Set(Array.from(c.closest('.source-row').querySelectorAll('details input:checked'),b=>b.value))}]));
+    const groups=new Map(Array.from(list.querySelectorAll('details[data-group]'),d=>[d.dataset.group,{open:d.open,query:d.querySelector('input').value}]));
     list.replaceChildren();signature=key;
     const offline=document.createElement('details'),caption=document.createElement('summary');
     const inlineStatus=s=>s.label==='Local Codex chats'||s.kind==='mlflow-experiment';
@@ -216,16 +217,23 @@
       if(s.unavailable&&!inlineStatus(s)){offline.append(row);continue}
       const name=group(s);
       if(!sections.has(name)){
-        const section=document.createElement('section'),heading=document.createElement('h3');
+        const collapsible=name==='MLflow experiments'||name==='GitHub repositories';
+        const section=document.createElement(collapsible?'details':'section'),heading=document.createElement(collapsible?'summary':'h3');
         heading.textContent=name;section.append(heading);list.append(section);sections.set(name,section);
-        if(name==='MLflow experiments'||name==='GitHub repositories'){
+        if(collapsible){
+          section.dataset.group=name;section.open=groups.get(name)?.open??false;
           const search=document.createElement('input');search.type='search';search.placeholder=name==='GitHub repositories'?'Find a GitHub repository':'Find an MLflow experiment';
           search.setAttribute('aria-label',search.placeholder);
+          search.value=groups.get(name)?.query??'';
           search.oninput=()=>{for(const item of section.querySelectorAll('.source-row'))item.hidden=!item.textContent.toLowerCase().includes(search.value.trim().toLowerCase())};
           section.append(search);
         }
       }
       sections.get(name).append(row);
+    }
+    for(const section of sections.values()){
+      const search=section.querySelector(':scope > input[type=search]');
+      if(search?.value)search.oninput();
     }
     if(offline.children.length>1)list.append(offline);
   }
