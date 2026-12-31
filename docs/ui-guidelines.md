@@ -234,6 +234,28 @@ Existing Cortex capture, knowledge, evidence, and admin UI: inventory functional
 
 ## 6. Visual design, accessibility and responsive behavior
 
+### 6.1 Approved Cortex visual reference
+
+Use the [dark investigation view](ui-reference/dark.png) as the default and the [light view](ui-reference/light.png) as its companion. Open the [interactive mockup](ui-reference/investigation.html) locally to compare themes and follow citations. It runs offline with fixed examples. Approval covers the visual direction and investigation layout. The example questions, navigation labels and simulated interactions do not establish product capabilities or prescribe a frontend stack.
+
+![Cortex investigation in dark mode](ui-reference/dark.png)
+
+Use the [Cortex icon](../src/web/cortex-icon.png) beside the wordmark and as the favicon. Keep the navy header in both themes, with a labeled theme switch at the right. Use blue for actions and selection, cyan for emphasis, and no green accents. Keep status meaning explicit in text.
+
+| Shared visual role | Dark (default) | Light |
+| --- | --- | --- |
+| Header | `#02033C` | `#02033C` |
+| Canvas | `#090F20` | `#F4F7FA` |
+| Answer surface | `#121E34` | `#FFFFFF` |
+| Question rail / source inspector | `#0E192E` | `#F9FBFD` / `#FBFCFE` |
+| Primary / secondary text | `#E3EBFC` / `#A4B6D1` | `#182F46` / `#546981` |
+| Primary button / link | `#174BEA` / `#77BDFF` | `#063FD4` / `#063FD4` |
+| Divider | `#293651` | `#DCE4EB` |
+
+On a wide investigation screen, group questions by project on the left, give the answer the most space in the center, and show the cited passage on the right. Keep scope, uncertainty and the next useful action visible with the answer. Selecting a citation highlights the exact excerpt without resetting the question or scroll position. On narrow screens, collapse the question list and provide a direct return from the excerpt to the citing control. Preserve the same reading order and selection across themes.
+
+### 6.2 Shared design and accessibility requirements
+
 Visually calm, task-first design. Use an approved consistent typography hierarchy, spacing scale, alignment, semantic colors and states, reusable controls, readable content widths and generous but purposeful whitespace. No decorative numbering, badges, filler labels, gradients, unnecessary animations or explanatory copy that repeats obvious controls. Avoid wrapping everything in cards. Use icons only with clear meaning and accessible names; text for less familiar commands. Keep status labels specific, not ambiguous colors.
 
 Desktop may support a main content column plus an evidence/selection inspector; on narrow screens use stack, drawer, or dedicated detail route with a clear return path. Keep the primary answer, scope and essential actions accessible. Avoid document-wide horizontal scrolling or clipping; allow genuinely wide tables to scroll within a labeled region while preserving usable headers/alternative. Support long source names/titles, multilingual text, large/small values and zoom. Don't hide necessary scientific data to make mobile screenshots look clean.
@@ -246,7 +268,7 @@ Target WCAG 2.2 AA. This is an engineering target, not a claim of certification.
 - Loading/progress/errors should be scoped, perceivable and not repeatedly announced on every poll. Inputs retain values on recoverable failures. Announce meaningful action results. Use native UI semantics before custom ARIA.
 - Test actual representative desktop/mobile widths (e.g. 1440, 1024, 768, 390 and 320 CSS pixels as appropriate), keyboard and automated axe scans. Manual assistive technology checks complement automated tests, which do not prove complete accessibility.
 
-Create a shared visual token and component catalog before implementing many independently styled views. Design is intentionally technology neutral. Select exact style and library via design/architecture approval informed by existing stack; do not create separate themes or visual libraries per source.
+Implement the approved palette through shared visual tokens and a component catalog. Choose the library through architecture review informed by the existing stack. Do not create separate themes or visual libraries per source.
 
 ## 7. Scope, privacy, provenance, resilience and performance
 
