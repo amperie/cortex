@@ -34,9 +34,9 @@ const probe = process.argv.includes("--probe");
 const trayDir=!probe&&!process.argv.includes('--once')&&process.env.CORTEX_AGENT_STATUS_DIR;
 const trayFlag=name=>join(trayDir,name);
 let traySync=false,passFailed=false;
-async function trayStatus(text){
-  await writeFile(trayFlag('status.tmp'),text);
-  await rename(trayFlag('status.tmp'),trayFlag('status'));
+async function trayStatus(text,dir=trayDir){
+  await writeFile(join(dir,'status.tmp'),text);
+  await rename(join(dir,'status.tmp'),join(dir,'status'));
 }
 const url = conf.url && new URL(conf.url);
 if (
@@ -74,7 +74,7 @@ async function api(path, body) {
   }
   return r.json();
 }
-let savedCheckpoint,lastProgress=0;
+let savedCheckpoint,lastProgress=0,lastBatchLog=0;
 async function save() {
   const data=JSON.stringify(cache),digest=hash(data);
   if(digest===savedCheckpoint)return;
@@ -155,6 +155,10 @@ async function upload(chat,account,revision,feed,policy){
       await api('worker-picker',{account,id:conf.pickerJob,progress:{item:chat.id}});
       lastProgress=Date.now();
     }
+    if(conf.pickerJob && Date.now()-lastBatchLog>=30000){
+      log.info('capture.picker_batch',{database:conf.database,chat:chat.id,batchTurns:batch.length});
+      lastBatchLog=Date.now();
+    }
     const omitted=new Set(receipt.skipped);
     for(const x of batch){
       state.turns[x.key]={signature:x.signature,body:x.body,omitted:omitted.has(x.turn.id)};
@@ -230,6 +234,7 @@ async function servePicker(){
     if(digest)lastCatalogHash=digest;
   }catch(e){changes.remove(key);throw e}
   if(!job.id)return;
+  log.info('capture.picker_started',{database:job.database,selected:job.chatIds.length});
   const dir=await mkdtemp(join(tmpdir(),'cortex-picker-'));
   try{
     const path=join(dir,'job.json');
@@ -242,6 +247,7 @@ async function servePicker(){
     catch{outcome='Selected conversations could not all be imported'}
     const results=await readFile(options.checkpoint+'.results','utf8').then(JSON.parse).catch(()=>undefined);
     await api('worker-picker',{account,id:job.id,outcome,...(results&&{results})});
+    log.info('capture.picker_finished',{database:job.database,outcome,reported:results?.length});
   }finally{await rm(dir,{recursive:true,force:true})}
 }
 async function cycle() {
@@ -425,6 +431,18 @@ async function cycle() {
     }
   }
   return revision;
+}
+if(trayDir && conf.pickerAccount){
+  async function updateProgress(){
+    try{
+      const p=await api('agent-config',{account:conf.pickerAccount,ingestProgress:true});
+      const label=Number.isInteger(p.completed)?(Number.isInteger(p.total)?`Ingesting (${p.completed}/${p.total} items)`:`Ingesting (${p.completed} items finished, counting total)`):'';
+      await writeFile(trayFlag('ingest.tmp'),label);
+      await rename(trayFlag('ingest.tmp'),trayFlag('ingest'));
+    }catch{}
+    setTimeout(updateProgress,5000).unref();
+  }
+  void updateProgress();
 }
 do {
   if(trayDir){

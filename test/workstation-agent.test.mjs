@@ -174,7 +174,7 @@ test('Windows tray can close while the same silent agent keeps capturing', {skip
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
     const body=JSON.parse(Buffer.concat(chunks));
     if(req.url==='/api/folder-file')uploads.push(body);
-    const result=req.url==='/api/agent-config'?{pollSeconds:1}:req.url==='/api/policy'?{revision:'1',folders:[{kind:'files',id:'1',folder:'notes'}]}:{};
+    const result=body.ingestProgress?{completed:79,total:495}:req.url==='/api/agent-config'?{pollSeconds:1}:req.url==='/api/policy'?{revision:'1',folders:[{kind:'files',id:'1',folder:'notes'}]}:{};
     res.end(JSON.stringify(result));
   });
   let host,tray;
@@ -209,6 +209,7 @@ test('Windows tray can close while the same silent agent keeps capturing', {skip
     host=spawn(app,[process.execPath],{cwd:dir,stdio:'ignore'});
     await until(async()=>Boolean(tray=Number(await read('tray.pid'))));
     await until(async()=>await read('status')==='Running');
+    await until(async()=>await read('ingest')==='Ingesting (79/495 items)');
     await writeFile(join(status,'paused'),'');await until(async()=>await read('status')==='Paused');
     await writeFile(join(dir,'notes','after-pause.txt'),'first fixture');
     await delay(1200);assert.equal(uploads.length,0);

@@ -457,6 +457,14 @@ http
       }
       if(path==='/api/agent-config'){
         if(selected||!device||!device[1].accounts.includes(b.account)||device[1].documentImport)fail(403);
+        if(b.ingestProgress===true){
+          if(!replayDir)return send(200,{});
+          try{
+            const progress=JSON.parse(await readFile(replayDir+'/job-progress.json','utf8'));
+            if(progress.accounts.includes(b.account))return send(200,{completed:progress.completed,total:progress.total});
+          }catch(error){if(error.code!=='ENOENT')throw error}
+          return send(200,{});
+        }
         let uploadRequest;
         if(b.acceptUploads===true){
           if(b.lastSuccess){
@@ -1060,6 +1068,9 @@ http
           );
       } else fail(404);
       await db.query("COMMIT");
+      if(manualWriter && selected && path==='/api/import'){
+        await controlPool.query("UPDATE worker_chat_requests SET progress_at=now() WHERE database_name=$1 AND device=$2 AND account=$3 AND outcome IS NULL AND chat_ids ? $4 AND (progress_at IS NULL OR progress_at<now()-interval '10 seconds')",[selected,device[0],b.account,b.id]).catch(()=>log.warn('capture.progress_pending'));
+      }
       if(groupProfile){db.release();db=null;await groupImportedChat(pool,controlPool,llmConfig,groupProfile,b,query,bank)}
       if (["/api/rule","/api/import-mode"].includes(path)) for (const wake of waiters) wake();
       send(200, result);

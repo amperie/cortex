@@ -256,8 +256,20 @@
       const p=await api('manual-ingest',{action:'chat-progress',name});
       if(version!==checking||name!==savedDb.value)return;
       watching=p.status==='loading'||busy;
-      savedStatus.textContent=p.completed+' of '+p.total+' chats finished · '+p.remaining+' unfinished'+
-        (p.status==='loading'&&p.remaining?(p.etaSeconds==null?' · Estimating upload time':' · Estimated upload time remaining: '+Math.max(1,Math.ceil(p.etaSeconds/60))+' min'):'');
+      const lines=[p.completed+' of '+p.total+' chats finished · '+p.remaining+' unfinished'];
+      if(p.status==='loading'){
+        lines.push(p.attemptCompleted+' completed during this attempt');
+        if(p.waitingForAgent)lines.push(!p.lastActivity?'Waiting for workstation activity':Date.now()-Date.parse(p.lastActivity)<120000?'Receiving workstation updates':'Waiting for the next workstation update');
+        if(p.lastActivity)lines.push('Last confirmed activity: '+new Date(p.lastActivity).toLocaleTimeString());
+        if(p.waitingForAgent){
+          if(p.etaSeconds==null)lines.push('Upload ETA pending a recent, sustained completion rate');
+          else{
+            const minutes=Math.max(1,Math.ceil(p.etaSeconds/60));
+            lines.push('Estimated upload time: '+(minutes>=60?Math.floor(minutes/60)+' h ':'')+(minutes%60)+' min');
+          }
+        }
+      }
+      savedStatus.textContent=lines.join('\n');
       resumeChats.disabled=busy||p.status!=='ready'||!p.remaining;
     }catch(e){if(version===checking)savedStatus.textContent=e.message}
   }

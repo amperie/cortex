@@ -169,7 +169,7 @@ def catalog(db, config, home, corpus):
     return sources
 
 
-def execute(job, sources, live, home, status, outcomes=None):
+def execute(job, sources, live, home, status, outcomes=None, progress=None):
     destination=job["destination"]
     name=job["name"]
     if destination not in ("live","new") or (destination=="new" and not re.fullmatch(r"ingest_[a-z0-9_]{1,56}",name)) or (destination=="live" and name):
@@ -349,16 +349,30 @@ def execute(job, sources, live, home, status, outcomes=None):
             server("node","src/migrate.mjs",env={"DATABASE_URL":dsn})
             with psycopg.connect(dsn) as db:db.execute((release/"deploy/passage-embeddings.sql").read_text())
         with psycopg.connect(dsn,autocommit=True) as target:
-            for meta,data,scope in work:
+            completed=sum(r["state"]=="imported" for r in outcomes)
+            if job.get("resumeChats"):
+                recipe=live.execute("SELECT manual_request FROM ingest_runs WHERE name=%s",(name,)).fetchone()[0]
+                ids=recipe["sources"][0]["chatIds"]
+                completed=target.execute("SELECT count(*) FROM chats WHERE account=%s AND id=ANY(%s) AND imported IS NOT NULL AND NOT erased AND NOT replay_pending",(work[0][0]["account"],ids)).fetchone()[0] if work else 0
+            processed=len(outcomes)
+            accounts=sorted({m["account"] for m,_,_ in selected})
+            for pos,(meta,data,scope) in enumerate(work):
                 ident=meta["id"]
                 if job.get("resumeChats"):
                     if meta["kind"]!="worker-codex":raise ValueError("Unexpected resume source")
                     finished={r[0] for r in target.execute("SELECT id FROM chats WHERE account=%s AND id=ANY(%s) AND imported IS NOT NULL AND NOT erased AND NOT replay_pending",(meta["account"],meta["chatIds"]))}
                     meta=meta|{"chatIds":[cid for cid in meta["chatIds"] if cid not in finished]}
                     if not meta["chatIds"]:continue
+                remaining=[meta]+[m for m,_,_ in work[pos+1:]]
+                total=processed+sum(len(m["chatIds"]) for m in remaining) if all("chatIds" in m for m in remaining) else None
+                if job.get("resumeChats"):total=len(set(ids))
+                def publish(n=0):
+                    if progress:progress(accounts,completed+n,total)
+                publish()
+                before=len(outcomes)
                 status("Waiting for Windows agent" if meta["kind"]=="worker-codex" else "Importing",meta["label"])
                 try:
-                    result=import_one(target,meta|{"requestId":job["id"],"reportProgress":status},data,scope,home,name,key,dsn)
+                    result=import_one(target,meta|{"requestId":job["id"],"reportProgress":status,"publishCount":publish},data,scope,home,name,key,dsn)
                     if isinstance(result,list):
                         for r in result:
                             outcomes.append(r|{"source":meta["label"],"sourceId":ident,"key":r.get("key",r["item"])})
@@ -366,6 +380,11 @@ def execute(job, sources, live, home, status, outcomes=None):
                             found={r.get("key",r["item"]) for r in result}
                             for missing in set(meta["retryKeys"])-found:
                                 if not (missing.endswith("/") and any(k.startswith(missing) for k in found)):record("skipped",missing,"Item no longer in scope",missing)
+                    elif isinstance(result,int):
+                        completed+=result
+                        processed+=result
+                        record("imported",meta["label"])
+                        before=len(outcomes)
                     else:record("imported",meta["label"])
                 except TimeoutError:
                     for item in meta.get("chatIds",[meta["label"]]):
@@ -373,6 +392,9 @@ def execute(job, sources, live, home, status, outcomes=None):
                 except Exception as exc:
                     target.execute("SELECT 1")
                     record("failed",meta["label"],failure_reason(exc))
+                completed+=sum(r["state"]=="imported" for r in outcomes[before:])
+                processed+=len(outcomes)-before
+            if progress:progress(accounts,completed,len(set(ids)) if job.get("resumeChats") else processed)
         status("Indexing",name or "Live database")
         outcomes[:]=[r for r in outcomes if not r.get("index")]
         run_indexes(dsn,name,outcomes)
@@ -450,6 +472,9 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
                     if current!=marker:
                         deadline=time.monotonic()+AGENT_WAIT_SECONDS
                         marker=current
+                        if meta.get("publishCount"):
+                            n=db.execute("SELECT count(*) FROM chats WHERE account=%s AND id=ANY(%s) AND imported IS NOT NULL AND NOT erased AND NOT replay_pending",(account,ids)).fetchone()[0]
+                            meta["publishCount"](n)
                         if stamp:meta["reportProgress"]("Importing",f'{meta["label"]}: {done} of {len(ids)} chats reported')
                     remaining=deadline-time.monotonic()
                     if remaining<=0:
@@ -462,7 +487,8 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
             finally:control.execute("DELETE FROM worker_chat_requests WHERE id=%s",(ident,))
     elif kind.startswith(("mlflow-","mongo-")):
         from mlflow_mongo import sync
-        sync({k:v for k,v in data.items() if k!="enabled"},db,meta["datasets"])
+        counts=sync({k:v for k,v in data.items() if k!="enabled"},db,meta["datasets"])
+        return counts.get("unchanged",0)+counts.get("published",0)
     elif kind=="w11-drive":
         from mounted_drive import ingest
         mount,owner,folders=data
@@ -619,7 +645,7 @@ def process_request(home,control):
                     live.execute("UPDATE ingest_runs SET status='failed',writer_hash=NULL,finished=now() WHERE name=%s AND manual_request->>'id'=%s AND status='loading'",(job["name"],job["id"]))
                     raise ValueError("Interrupted run. Inspect the destination before resubmitting.")
                 status("Starting")
-                summary=execute(job,sources,live,home,status,outcomes)
+                summary=execute(job,sources,live,home,status,outcomes,lambda accounts,done,total: save(control/"job-progress.json",dict(accounts=accounts,completed=done,total=total)))
                 if not job.get("verifyOnly"):
                     choices=retry_sources(job["sources"]+job.get("retryChoices",[]),outcomes)
                     can_retry=bool(choices)
@@ -630,7 +656,9 @@ def process_request(home,control):
         status("Failed",str(error) if isinstance(error,ValueError) else type(error).__name__+" · see cortex-manual-ingest.service journal")
         raise
     finally:
-        if has_request:request.unlink(missing_ok=True)
+        if has_request:
+            (control/"job-progress.json").unlink(missing_ok=True)
+            request.unlink(missing_ok=True)
 
 
 if __name__=="__main__":

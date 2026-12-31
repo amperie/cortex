@@ -75,7 +75,8 @@ class PartialImport(unittest.TestCase):
                         conn.execute("UPDATE chats SET imported=now() WHERE account='fixture' AND id='77'")
                         sample=progress("check")
                         self.assertEqual(sample["remaining"],417)
-                        self.assertIsNotNone(sample["etaSeconds"])
+                        self.assertEqual(sample["attemptCompleted"],1)
+                        self.assertIsNone(sample["etaSeconds"])
                         return [dict(state="imported",item="77")]
                     with patch.object(ingest,"catalog",return_value=catalog),patch.object(ingest,"import_one",side_effect=worker),patch.object(ingest,"run_indexes"):
                         ingest.process_request(Path(tmp),Path(tmp))

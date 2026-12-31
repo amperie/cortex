@@ -39,7 +39,12 @@ internal static class WindowsAgent {
             while (!child.WaitForExit(500)) {
                 if (File.Exists(stop)) {
                     File.Delete(stop);
-                    try { child.Kill(); } catch (InvalidOperationException) {}
+                    try {
+                        var stopTree = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), "/PID " + child.Id + " /T /F") {
+                            UseShellExecute = false, CreateNoWindow = true
+                        };
+                        using (var killer = Process.Start(stopTree)) killer.WaitForExit();
+                    } catch (InvalidOperationException) {}
                     child.WaitForExit();
                     return 0;
                 }
@@ -76,7 +81,7 @@ internal static class WindowsAgent {
                 });
                 menu.Items.Add("Close icon (keep capturing)", null, (s,e) => Application.ExitThread());
                 menu.Items.Add(new ToolStripSeparator());
-                menu.Items.Add("Stop agent", null, (s,e) => File.WriteAllText(Flag("stop-" + host.Id), ""));
+                menu.Items.Add("Quit agent (stop all agent processes)", null, (s,e) => File.WriteAllText(Flag("stop-" + host.Id), ""));
                 menu.Items.Add("Uninstall agent…", null, (s,e) => {
                     if (MessageBox.Show("Stop the Cortex agent and remove its scheduled task? Downloaded files and settings will be kept.",
                         "Uninstall Cortex agent", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
@@ -102,8 +107,15 @@ internal static class WindowsAgent {
                     bool paused = File.Exists(Flag("paused"));
                     string text = "Waiting for worker";
                     try { text = File.ReadAllText(Flag("status")).Trim(); } catch (IOException) {}
+                    try {
+                        var path = Flag("ingest");
+                        if (File.GetLastWriteTimeUtc(path) > DateTime.UtcNow.AddSeconds(-45)) {
+                            var progress = File.ReadAllText(path).Trim();
+                            if (progress.Length > 0) text = progress;
+                        }
+                    } catch (IOException) {}
                     if (paused && text != "Paused") text = "Pause requested";
-                    if (!paused && File.Exists(Flag("sync"))) text = "Sync queued";
+                    if (!paused && !text.StartsWith("Ingesting (") && File.Exists(Flag("sync"))) text = text == "Syncing" ? "Syncing (next scan queued)" : "Sync queued";
                     last.Text = "Last successful sync: " + (File.Exists(Flag("success")) ? File.GetLastWriteTime(Flag("success")).ToString("g") : "none recorded");
                     status.Text = text; pause.Text = paused ? "Resume" : "Pause"; sync.Enabled = !paused;
                     string tip = "Cortex: " + text + "\n" + last.Text;

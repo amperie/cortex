@@ -99,8 +99,11 @@ export async function savedChatProgress(control,open,dir,name,resume=false){
   }
   const since=Date.parse(recipe.resumeStarted),elapsed=(Date.now()-since)/1000;
   const recent=rows.filter(r=>Number(r.imported)>=since).length;
-  const etaSeconds=run.status==='loading' && recent>0 && elapsed>0?Math.ceil(chatIds.length*elapsed/recent):null;
-  return {total:ids.length,completed:finished.size,remaining:chatIds.length,status:run.status,etaSeconds};
+  const request=run.status==='loading'?(await control.query('SELECT progress_at FROM worker_chat_requests WHERE database_name=$1 AND account=$2 AND outcome IS NULL ORDER BY created DESC LIMIT 1',[name,account])).rows[0]:null;
+  const latest=rows.reduce((last,r)=>Number(r.imported)>=since?Math.max(last,Number(r.imported)):last,Number(request?.progress_at)||0);
+  const fresh=latest && Date.now()-latest<120000;
+  const etaSeconds=request && fresh && recent>=5 && elapsed>=60?Math.ceil(chatIds.length*elapsed/recent):null;
+  return {total:ids.length,completed:finished.size,remaining:chatIds.length,status:run.status,attemptCompleted:recent,lastActivity:latest?new Date(latest):null,waitingForAgent:!!request,etaSeconds};
 }
 async function enqueue(dir,job){
   const tmp=dir+'/'+job.id+'.tmp';

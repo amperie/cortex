@@ -11,7 +11,7 @@ Cortex turns imported chats, documents and experiment records into searchable pa
 
 ## Running a one-time ingest
 
-For a saved workstation chat ingest, select its database under **Resume a saved chat ingest** and click **Check progress**. Cortex counts completed chats against the original selection in that database. **Resume unfinished chats** opens the same database for writing, rechecks those markers, and sends the remaining IDs to the workstation. The progress display estimates remaining upload time from completions during this attempt. Indexing follows the upload.
+For a saved workstation chat ingest, select its database under **Resume a saved chat ingest** and click **Check progress**. Cortex counts completed chats against the original selection in that database. **Resume unfinished chats** opens the same database for writing, rechecks those markers, and sends the remaining IDs to the workstation. The progress display shows the last confirmed activity and estimates upload time after five chats have finished, at least a minute has elapsed, and the workstation is still reporting progress. In the Windows agent log, look for capture.picker_started, capture.picker_batch, and capture.picker_finished. Batch messages record successful writes at most once every 30 seconds. Indexing follows the upload.
 
 
 In **Ingest → Workspace name**, choose the source account, enter its display name, and select **Save name**. Cortex stores the name centrally for existing and future runs. Clear the field and save to restore the account ID. Source grants, project names and citation links continue to use their original identifiers.
