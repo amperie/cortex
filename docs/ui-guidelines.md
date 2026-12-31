@@ -91,6 +91,17 @@ Start Ask with a [visible question field](ui-reference/ask.png), scope or select
 
 Use [structural relationships](../src/web/graph-hierarchy.mjs) for parentage. Label the relationship when it is not obvious. Similarity, shared sources and suggestions belong in Connections, never as invented ancestors. Show supporting records for the focus, allow Add to context without traversing, respect access and scope, and distinguish an empty branch from a loading failure. Test deep navigation, multiple parents, cycles, leaf-to-source return and restoring the previous focus.
 
+**Explore design references.** Use the full workspace for the selected task. Keep the context bar, scope and subnavigation visible. Open source excerpts on demand and return to the same view. The [offline prototype](ui-reference/research.html#explore) uses fictional records and fixed suggestions for the ingestion example. Changing the task does not generate new suggestions.
+
+| View | User question | Interaction |
+| --- | --- | --- |
+| [Relevant](ui-reference/explore-relevant.png) | What can I reuse here? | Compare prior approaches, limitations and source links beside the working task. |
+| [Topics](ui-reference/explore-topics.png) | Which projects touch this subject? | Choose a theme by excerpt count, then browse its material grouped by project. Counts can overlap. |
+| [Library](ui-reference/explore-library.png) | Where is the original? | Filter the inventory by project, sort by source date and inspect the record. |
+| [Timeline](ui-reference/explore-timeline.png) | What happened before and after this? | Trace dated events in either direction and open the source at each step. |
+| [Connections](ui-reference/explore-connections.png) | Does the proposed relationship hold up? | Compare passages side by side, inspect the proposed link and add either or both originals to context. |
+| [Hierarchy](ui-reference/explore-hierarchy.png) | Where does this fit? | Traverse a three-level window, switch to a list and inspect material under the focused branch. |
+
 **Projects.** Show current state and freshness, decisions with rationale, open questions, changes since last visit, source material and related projects. Let users set the project as context, narrow to an area or task and prepare an inspectable context package for a coding agent. Include relevant prior implementations, constraints, guidance, preferences, mistakes and original references. Preview and edit before export or handoff. No automatic transmission.
 
 **Ideas.** Allow immediate capture without a project or source. Link highlighted passages, add personal notes, combine ideas and search for supporting and contradictory material. Preserve original wording, input revisions, later edits and the distinction between authored and generated content. Surface new evidence since last review. Track unfinished, developing, pursued, deferred and abandoned ideas with decision rationale. Saving an idea does not promote it to agent guidance.
