@@ -21,12 +21,21 @@ import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import { original } from "./ingestion/attachments.mjs";
 import {log} from './logging.mjs';
+import {existsSync} from 'node:fs';
+import {setTimeout as sleep} from 'node:timers/promises';
 const workerId=process.env.CORTEX_WORKER_ID;
 const conf=workerId?config.workers?.[workerId]:process.argv[2]&&!process.argv[2].startsWith('--')?readConfig(process.argv[2]):undefined;
 if(!conf)throw Error('Select a configured worker with CORTEX_WORKER_ID or supply a worker file');
 const uploadTurns=config.ingestion?.uploadTurns??12;
 if(!Number.isInteger(uploadTurns)||uploadTurns<1||uploadTurns>500)throw Error('ingestion.uploadTurns must be between 1 and 500');
 const probe = process.argv.includes("--probe");
+const trayDir=!probe&&!process.argv.includes('--once')&&process.env.CORTEX_AGENT_STATUS_DIR;
+const trayFlag=name=>join(trayDir,name);
+let traySync=false,passFailed=false;
+async function trayStatus(text){
+  await writeFile(trayFlag('status.tmp'),text);
+  await rename(trayFlag('status.tmp'),trayFlag('status'));
+}
 const url = conf.url && new URL(conf.url);
 if (
   !probe &&
@@ -191,7 +200,7 @@ let lastCatalogHash,lastAck,ackTime=0;
 let waitSeconds=0,uploadRequest,finishedUpload,supportsUploadWait=false;
 function needsScan(key,roots){
   activeScans.add(key);
-  return !conf.managed||process.argv.includes('--once')||changes.due(key,roots)||Boolean(uploadRequest);
+  return !conf.managed||process.argv.includes('--once')||changes.due(key,roots)||Boolean(uploadRequest)||traySync;
 }
 async function servePicker(){
   const account=conf.pickerAccount,root=conf.codexHome||process.env.CODEX_HOME||join(homedir(),'.codex');
@@ -239,7 +248,7 @@ async function cycle() {
       if(conf.enabled===false)return;
       supportsUploadWait=canWait;
       uploadRequest=requested;
-    }catch(error){log.warn('capture.settings_unavailable',{reason:error.message});if(process.argv.includes('--once'))process.exitCode=1;return}
+    }catch(error){passFailed=true;log.warn('capture.settings_unavailable',{reason:error.message});if(process.argv.includes('--once'))process.exitCode=1;return}
   }
   const selected=conf.manual && conf.chatIds ? new Set(conf.chatIds) : null;
   let revision,checkpointTouched=false;
@@ -247,7 +256,7 @@ async function cycle() {
   const staticFeeds=conf.feeds||[];
   const inboxRoot=conf.foldersEnabled!==false&&(conf.inboxRoot||process.env.CORTEX_INBOX_ROOT||(conf.pickerAccount?join(homedir(),'Cortex Inbox'):process.platform==='win32'?null:'/mnt/cortex-inbox'));
   if(conf.pickerAccount&&conf.pickerEnabled!==false&&!probe){
-    try{await servePicker()}catch(e){log.warn('capture.picker_failed',{reason:e.message});if(process.argv.includes('--once'))process.exitCode=1}
+    try{await servePicker()}catch(e){passFailed=true;log.warn('capture.picker_failed',{reason:e.message});if(process.argv.includes('--once'))process.exitCode=1}
   }
   const accounts=new Set([...(conf.inboxAccounts||[]),...staticFeeds.map(f=>f.account)]);
   const feeds=[...staticFeeds],scheduled=new Set();
@@ -267,7 +276,7 @@ async function cycle() {
         if(!needsScan(key,[{path:await inboxPath(inboxRoot,feed.files.folder),recursive:true}]))continue;
         checkpointTouched=true;
         errors=await syncFiles(inboxRoot,{...feed.files,account:feed.account},cache,body=>api('folder-file',{...body,account:feed.account,revision}));
-        if(errors)changes.remove(key);
+        if(errors){passFailed=true;changes.remove(key)}
         await api('health',{account:feed.account,kind:'files',errors,folderId:feed.files.id,revision});
         if(errors&&process.argv.includes('--once'))process.exitCode=1;
         continue;
@@ -279,7 +288,7 @@ async function cycle() {
         if(!needsScan(key,roots))continue;
         try{
           await syncMarkdown(inboxRoot,feed.markdown,(path,data)=>api(path,{...data,account:feed.account,revision}));
-        }catch(e){changes.remove(key);errors++;log.warn('capture.markdown_failed',{reason:e.message})}
+        }catch(e){passFailed=true;changes.remove(key);errors++;log.warn('capture.markdown_failed',{reason:e.message})}
         for(const f of feed.markdown)await api('health',{account:feed.account,kind:'markdown',errors,folderId:f.id,revision});
         if(errors&&process.argv.includes('--once'))process.exitCode=1;
         continue;
@@ -371,6 +380,7 @@ async function cycle() {
       } catch {
         errors++;
       }
+    if(errors)passFailed=true;
     log.info('capture.scan',{feed:feed.kind,chats,visibleMessages:turns,errors});
     if(probe || process.argv.includes('--once')) console.log(
       JSON.stringify({
@@ -390,6 +400,7 @@ async function cycle() {
     if (!conf.manual && revision && (!conf.managed||lastAck!==revision||Date.now()-ackTime>=60000) && [...accounts].every(account=>applied.get(account)===revision)) {
       try {await api("policy",{account:accounts.values().next().value,ack:revision});lastAck=revision;ackTime=Date.now();}
       catch(e) {
+        passFailed=true;
         log.warn('capture.policy_ack_failed');
         if(process.argv.includes("--once")) process.exitCode=1;
       }
@@ -398,11 +409,28 @@ async function cycle() {
   return revision;
 }
 do {
+  if(trayDir){
+    if(existsSync(trayFlag('paused'))){
+      await trayStatus('Paused');
+      while(existsSync(trayFlag('paused')))await sleep(500);
+    }
+    traySync=existsSync(trayFlag('sync'));
+    if(traySync)await unlink(trayFlag('sync'));
+    await trayStatus('Syncing');
+  }
+  passFailed=false;
   activeScans.clear();
   const revision = await cycle();
   finishedUpload=uploadRequest||finishedUpload;
   changes.retain(activeScans);
   if (probe || process.argv.includes("--once")) break;
+  if(trayDir){
+    if(!passFailed&&conf.enabled!==false)await writeFile(trayFlag('success'),'');
+    await trayStatus(passFailed?'Sync failed':conf.enabled===false?'Disabled by server':'Running');
+    const until=Date.now()+1000*(conf.pollSeconds||25);
+    while(Date.now()<until&&!existsSync(trayFlag('sync'))&&!existsSync(trayFlag('paused')))await sleep(Math.min(500,until-Date.now()));
+    continue;
+  }
   if(conf.managed){
     waitSeconds=supportsUploadWait?(conf.pollSeconds||25):0;
     if(!waitSeconds)await new Promise(resolve=>setTimeout(resolve,1000*(conf.pollSeconds||25)));

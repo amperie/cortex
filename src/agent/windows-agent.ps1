@@ -1,4 +1,4 @@
-param([ValidateSet('install','start','stop','status','uninstall')][string]$Action='status')
+param([ValidateSet('install','start','stop','status','tray','uninstall')][string]$Action='status')
 $ErrorActionPreference='Stop'
 $name='Cortex Windows Agent'
 if($Action -eq 'install'){
@@ -8,13 +8,26 @@ if($Action -eq 'install'){
     $config=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'worker.json') | ConvertFrom-Json
     $inbox=if($config.inboxRoot){$config.inboxRoot}else{Join-Path $env:USERPROFILE 'Cortex Inbox'}
     New-Item -ItemType Directory -Force -Path $inbox | Out-Null
-    $taskAction=New-ScheduledTaskAction -Execute $node -WorkingDirectory $PSScriptRoot -Argument ('"{0}" "{1}"' -f (Join-Path $PSScriptRoot 'src\worker.mjs'),(Join-Path $PSScriptRoot 'worker.json'))
+    $source=Join-Path $PSScriptRoot 'WindowsAgent.cs'
+    $hostExe=Join-Path $PSScriptRoot ('CortexAgent-'+(Get-FileHash $source).Hash.Substring(0,12)+'.exe')
+    if (!(Test-Path -LiteralPath $hostExe)) {
+        $compiler=Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) 'csc.exe'
+        if (!(Test-Path $compiler)) {$compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'}
+        & $compiler /nologo /target:winexe "/out:$hostExe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll $source
+        if ($LASTEXITCODE) {throw 'Could not build the Windows agent launcher.'}
+    }
+    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {Stop-ScheduledTask -TaskName $name}
+    $taskAction=New-ScheduledTaskAction -Execute $hostExe -WorkingDirectory $PSScriptRoot -Argument ('"{0}"' -f $node)
     $user=[System.Security.Principal.WindowsIdentity]::GetCurrent().Name
     $trigger=@{}
     if($config.startAtLogin -ne $false){$trigger.Trigger=New-ScheduledTaskTrigger -AtLogOn -User $user}
     $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
     Register-ScheduledTask -TaskName $name -Action $taskAction @trigger -Settings $settings -User $user -RunLevel Limited -Force | Out-Null
     Start-ScheduledTask -TaskName $name
+}elseif($Action -eq 'tray'){
+    $task=Get-ScheduledTask -TaskName $name
+    if($task.State -ne 'Running'){throw 'Start the agent before opening its tray icon.'}
+    Start-Process -FilePath $task.Actions[0].Execute -ArgumentList 'tray' -WorkingDirectory $PSScriptRoot
 }elseif($Action -eq 'start'){Start-ScheduledTask -TaskName $name}
 elseif($Action -eq 'stop'){Stop-ScheduledTask -TaskName $name}
 elseif($Action -eq 'uninstall'){

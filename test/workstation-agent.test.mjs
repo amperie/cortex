@@ -163,3 +163,53 @@ test('browser selects and clears Untitled separately from named projects',{skip:
     assert.match(result.stdout,/<pre id="result">picker passed<\/pre>/);
   }finally{await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
 });
+
+test('Windows tray can close while the same silent agent keeps capturing', {skip:process.platform!=='win32',timeout:60000}, async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'cortex-tray-'));
+  const app=join(dir,'CortexAgent.exe'),status=join(dir,'.agent-status');
+  const run=promisify(execFile),uploads=[];
+  const server=createServer(async(req,res)=>{
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    const body=JSON.parse(Buffer.concat(chunks));
+    if(req.url==='/api/folder-file')uploads.push(body);
+    const result=req.url==='/api/agent-config'?{pollSeconds:1}:req.url==='/api/policy'?{revision:'1',folders:[{kind:'files',id:'1',folder:'notes'}]}:{};
+    res.end(JSON.stringify(result));
+  });
+  let host,tray;
+  async function until(check){
+    for(let n=0;n<150;n++){if(await check())return;await delay(100)}
+    throw Error('Timed out waiting for tray integration');
+  }
+  const read=name=>readFile(join(status,name),'utf8').catch(()=>'');
+  try{
+    const zip=unzipSync(await agentDownload({}));
+    for(const [name,data] of Object.entries(zip)){
+      const path=join(dir,name);await mkdir(dirname(path),{recursive:true});await writeFile(path,data);
+    }
+    await run(join(process.env.WINDIR,'Microsoft.NET/Framework/v4.0.30319/csc.exe'),['/nologo','/target:winexe','/out:'+app,'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',join(dir,'WindowsAgent.cs')]);
+    const image=await readFile(app);
+    assert.equal(image.readUInt16LE(image.readUInt32LE(0x3c)+24+68),2,'GUI subsystem');
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));
+    await mkdir(join(dir,'notes'));await mkdir(join(dir,'sessions'));
+    const config={...packageConfig(agentDefaults('fixture','demo','http://127.0.0.1:'+server.address().port)),codexHome:dir,inboxRoot:dir,checkpoint:join(dir,'checkpoint')};
+    await writeFile(join(dir,'worker.json'),JSON.stringify(config));
+    host=spawn(app,[process.execPath],{cwd:dir,stdio:'ignore'});
+    await until(async()=>Boolean(tray=Number(await read('tray.pid'))));
+    await until(async()=>await read('status')==='Running');
+    await writeFile(join(status,'paused'),'');await until(async()=>await read('status')==='Paused');
+    await writeFile(join(dir,'notes','after-pause.txt'),'first fixture');
+    await delay(1200);assert.equal(uploads.length,0);
+    await writeFile(join(status,'sync'),'');await rm(join(status,'paused'));
+    await until(()=>uploads.length===1);
+    // Ask the real WinForms message loop to exit normally.
+    await run('powershell.exe',['-NoProfile','-Command',
+      'Add-Type -Name Native -Namespace Test -MemberDefinition \'[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool PostThreadMessage(uint id,uint msg,System.UIntPtr w,System.IntPtr l);\'; (Get-Process -Id '+tray+').Threads | ForEach-Object { [Test.Native]::PostThreadMessage($_.Id,18,[UIntPtr]::Zero,[IntPtr]::Zero) | Out-Null }']);
+    await until(()=>{try{process.kill(tray,0);return false}catch{return true}});
+    await writeFile(join(dir,'notes','after-close.txt'),'second fixture');
+    await until(()=>uploads.length===2);
+    assert.equal(host.exitCode,null);
+  }finally{
+    if(host&&host.exitCode===null)await run('taskkill.exe',['/PID',String(host.pid),'/T','/F']).catch(()=>{});
+    server.close();await rm(dir,{recursive:true,force:true,maxRetries:10,retryDelay:100});
+  }
+});
