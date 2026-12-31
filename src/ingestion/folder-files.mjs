@@ -1,7 +1,7 @@
 import {open,readdir,realpath,stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
-import {inboxPath} from './watched-folders.mjs';
+import {filesPath} from './watched-folders.mjs';
 
 export const fileLimit=24*1024*1024;
 async function readStable(path,limit){
@@ -16,7 +16,7 @@ async function readStable(path,limit){
   }finally{await handle.close()}
 }
 export async function syncFiles(inbox,folder,cache,upload){
-  const root=await inboxPath(inbox,folder.folder);
+  const root=await filesPath(inbox,folder.folder);
   let errors=0;
   async function visit(dir,relative,parents){
     if(await realpath(dir)!==dir)throw Error('Aliased folder');

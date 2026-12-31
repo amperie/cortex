@@ -207,12 +207,12 @@ sh mac-agent.sh stop</pre>
     </section>
     <section id="admin" hidden><h2>Admin</h2>
       <div id="source-folder-controls"><h3>Watched folders</h3>
-      <p>Add one row per folder under your agent inbox (default: Cortex Inbox in your home folder). The agent scans subfolders and includes descriptions from each ancestor’s metadata.md. File uploads support originals up to 24 MiB each.</p>
+      <p>For Files and folder metadata on Windows, enter the full folder path, such as E:\Programming\md_files. All sources also accept a folder relative to the agent inbox. The agent scans subfolders and includes descriptions from each ancestor’s metadata.md. File uploads support originals up to 24 MiB each.</p>
       <div id="folder-list"></div><p id="folder-status" role="status"></p>
       <form id="folder-settings" hidden><label>Worker <select name="device" required></select></label>
       <label>Workspace <select name="account" required></select></label>
       <label>Source <select name="kind"><option value="files">Files and folder metadata</option><option value="markdown">Markdown notes</option><option value="claude-export">Claude export</option><option value="chatgpt-export">ChatGPT export</option></select></label>
-      <label>Folder under worker inbox <input name="folder" required></label>
+      <label>Worker folder <input name="folder" required></label>
       <label>Source origin <input name="origin" maxlength="1024" placeholder="Personal research notebook"></label>
       <label><input name="enabled" type="checkbox" checked> Enabled</label>
       <button>Save folder</button> <button name="cancel" type="button" hidden>Cancel edit</button></form>

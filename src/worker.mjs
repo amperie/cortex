@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import {syncMarkdown} from './ingestion/markdown-source.mjs';
 import {syncFiles} from './ingestion/folder-files.mjs';
 import {scanChanges} from './ingestion/scan-changes.mjs';
-import {inboxPath} from "./ingestion/watched-folders.mjs";
+import {filesPath,inboxPath} from "./ingestion/watched-folders.mjs";
 import { scan,localLibrary } from "./ingestion/sources.mjs";
 import {homedir,tmpdir} from 'node:os';
 import {mkdtemp,rm} from 'node:fs/promises';
@@ -274,7 +274,7 @@ async function cycle() {
       if(feed.files){
         revision=feed.revision;
         const key=JSON.stringify(['files',inboxRoot,feed.account,feed.folderId,revision]);
-        if(!needsScan(key,[{path:await inboxPath(inboxRoot,feed.files.folder),recursive:true}]))continue;
+        if(!needsScan(key,[{path:await filesPath(inboxRoot,feed.files.folder),recursive:true}]))continue;
         checkpointTouched=true;
         errors=await syncFiles(inboxRoot,{...feed.files,account:feed.account},cache,body=>api('folder-file',{...body,account:feed.account,revision}));
         if(errors){passFailed=true;changes.remove(key)}
