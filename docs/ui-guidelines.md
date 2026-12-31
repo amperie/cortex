@@ -545,3 +545,5 @@ limits, and branch/commit status. Commit/push only as authorized, no merge.
 - [ ] Docs, catalog, public contracts and agent instructions aligned with actual implementation; branch/commit/evidence and unverified gates reported.
 
 The measure of success is whether an unfamiliar researcher can get a correct, useful, trustworthy answer and inspect the evidence without knowing Cortex's storage model, and whether an unfamiliar AI can add a new source-specific view without degrading the whole interface.
+
+See the [seven-stage workspace delivery and validation record](workspace-delivery.md) for the separate implementation at /workspace.

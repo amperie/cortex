@@ -1,0 +1,139 @@
+import {block,btn,date,dialog,el,field,form,h,label,note,panel,row,select,stack} from './ui.js'
+import {result,source} from './search.js'
+const views=['Relevant','Topics','Library','Timeline','Connections','Hierarchy']
+const empty='No material found in this scope.'
+function details(v,x){
+ if(x.passage)return v.openSource(x)
+ const box=stack(note('Reading record…'))
+ dialog(x.excerpt||x.record,box)
+ v.evidence('guidance-record',{source_project:x.project,version:x.version}).then(({record})=>{
+  const data=record.payload||{}
+  box.replaceChildren(h(data.title||record.native_id),note(x.project+' · '+record.source),
+   ...['status','metric','value','unit','description','summary'].filter(k=>['string','number'].includes(typeof data[k])).map(k=>el('p',{},k+' · '+data[k])))
+ }).catch(e=>box.replaceChildren(note(e.message)))
+}
+function entry(v,x){
+ const title=x.version?x.excerpt||x.record:v.title(x)
+ return block('line',row(btn(title,()=>details(v,x),'link open-source'),note(x.project+' · '+source(x))),
+  note(date(x.event_time)+' · '+(x.time_basis||'date basis unknown').replaceAll('_',' ')),x.excerpt?el('p',{},x.excerpt):null,
+  x.passage?v.pin(title,x.excerpt,x.passage):null)
+}
+async function topics(v,body,s){
+ const data=await v.request('topics',{action:'saved',account:v.account,project:v.project,allProjects:v.scope!=='Current project'})
+ const groups=(data.topics||[]).filter(g=>g.members.every(m=>v.scope!=='Other projects'||m.project!==v.project))
+ if(!groups.length)return body.append(note('No saved topics for this scope. Browse the Library or discover topics in the classic UI.'))
+ const group=groups.find(g=>g.id===s.topic)||groups[0]
+ const title=g=>g.name||g.members[0]?.label||'Untitled topic'
+ const menu=stack(h('Saved topics'),...groups.map(g=>btn(title(g)+' · '+g.members.length,()=>{s.topic=g.id;v.render()},g===group?'active':'')))
+ const list=panel(h(title(group)),note(group.summary||'Review members to check the proposed topic.'),v.pin(title(group),group.summary||title(group)))
+ for(const m of group.members){
+  const node=block('line',h(m.label,3),note(m.project+' · '+m.sourceLabel))
+  for(const x of m.evidence){
+   if(x.passage||x.version)node.append(btn('Read source',()=>details(v,{...x,project:m.project}),'link'))
+   else if(x.excerpt)node.append(el('blockquote',{},x.excerpt),v.pin(m.label,x.excerpt))
+  }
+  list.append(node)
+ }
+ body.append(block('layout',menu,list))
+}
+function hierarchy(v,s,items){
+ const root={name:'Workspace',items}
+ let node=root
+ const levels=[x=>x.project,source,x=>x.record]
+ const path=[root]
+ for(const key of s.path){
+  const layer=levels[path.length-1]
+  const subset=node.items.filter(x=>layer(x)===key)
+  if(!subset.length)break
+  node={name:path.length===3?v.title(subset[0]):key,items:subset}
+  path.push(node)
+ }
+ const up=i=>{s.path=s.path.slice(0,i);v.render()}
+ const branch=block(s.list?'stack':'branches')
+ const layer=levels[path.length-1]
+ if(layer)for(const key of new Set(node.items.map(layer))){
+  const subset=node.items.filter(x=>layer(x)===key)
+  branch.append(btn((layer===levels[2]?v.title(subset[0]):key)+' · '+subset.length,()=>{s.path.push(key);v.render()}))
+ }
+ const trail=row(...path.map((p,i)=>btn(p.name,()=>up(i),'link')),btn(s.list?'Show graph':'Show list',()=>{s.list=!s.list;v.render()},'end'))
+ const above=path.length>1?btn('↑ '+path.at(-2).name,()=>up(path.length-2)):null
+ return panel(trail,block(s.list?'stack':'tree',above,h(node.name+' · '+node.items.length),branch),
+  h('Supporting material'),...node.items.map(x=>entry(v,x)))
+}
+function library(v,body,s){
+ let items=[...s.items]
+ if(s.reverse)items.reverse()
+ const controls=row(btn(s.reverse?'Oldest loaded first':'Newest first',()=>{s.reverse=!s.reverse;v.render()}))
+ if(s.more)controls.append(btn('Load more',async e=>{
+  e.target.disabled=true
+  try{
+   const page=await v.retrieve({strategy:'timeline',order:'newest',cursor:s.more})
+   s.items.push(...page.hits);s.more=page.next;v.render()
+  }catch(error){e.target.disabled=false;if(!v.signal.aborted)body.append(note(error.message))}
+ }))
+ controls.append(note(items.length+' loaded events'+(s.more?' · More available':'')))
+ body.append(controls)
+ if(!items.length)return body.append(note(empty))
+ if(s.view==='Hierarchy')return body.append(hierarchy(v,s,items))
+ if(s.view==='Timeline')return body.append(block('chronology',...items.map(x=>entry(v,x))))
+ const list=panel()
+ const choose=select([['','All projects'],...[...new Set(items.map(x=>x.project))].map(p=>[p,p])],s.folder||'',val=>{s.folder=val;v.render()})
+ controls.prepend(label('Project',choose))
+ const seen=new Set()
+ for(const x of items){
+  const key=JSON.stringify([x.project,x.kind,x.record])
+  if(seen.has(key)||s.folder&&s.folder!==x.project)continue
+  seen.add(key)
+  list.append(block('fileRow',btn(x.version?x.excerpt||x.record:v.title(x),()=>details(v,x),'link open-source'),note(x.project),note(source(x)),note(date(x.event_time))))
+ }
+ body.append(list)
+}
+function relevant(v,body,s){
+ const input=field({value:s.query??v.task,required:true,placeholder:'Describe your current problem',maxLength:1000})
+ input.setAttribute('aria-label','Task or source terms')
+ const results=stack()
+ const run=form('Find relevant work',async()=>{
+  s.query=input.value.trim()
+  const data=await v.retrieve({query:s.query})
+  s.related=data.hits
+  v.render()
+ },input)
+ if(s.related)results.append(...s.related.map(x=>result(v,x)))
+ if(!s.related?.length)results.append(note(s.related?empty:'Describe your task to look for related material.'))
+ body.append(block('split',panel(h('Related passages'),run,results),panel(h('Working context'),note(v.task||'No task set'),note('Matches reflect retrieval relevance. Verify whether the approach applies here.'))))
+}
+function connections(v,body,s){
+ const input=field({value:s.query??v.task,placeholder:'What would you like to connect?',required:true,maxLength:1000})
+ input.setAttribute('aria-label','Connection question')
+ const run=form('Find connections',async()=>{
+  s.query=input.value
+  const r=await v.evidence('connections',{task:s.query,provider:'local',project_filter:v.scope==='Current project'?v.project:undefined})
+  s.pairs=r.connections
+  s.reason=r.reason
+  v.render()
+ },input)
+ const picks=[...v.selected.values()]
+ if(picks.length>=2)body.append(note('Comparing the first two of '+picks.length+' selected passages'),block('pair',...picks.slice(0,2).map(x=>panel(h(v.title(x)),el('blockquote',{},x.excerpt),btn('Open source',()=>v.openSource(x)),v.pin(v.title(x),x.excerpt,x.passage)))))
+ else body.append(note('Select two passages in Search to compare them side by side.'))
+ if(v.scope==='Other projects')return body.append(note('Automated comparison requires Current project or All memory.'))
+ body.append(run)
+ if(!s.pairs?.length)body.append(note(s.reason||'Use your task to look for suggested analogies.'))
+ for(const pair of s.pairs||[]){
+  const ref=pair.citation
+  body.append(panel(h(pair.transfer),block('pair',stack(h('Observation',3),pair.observation,el('blockquote',{},ref.quote),btn('Open source',()=>details(v,{...ref,excerpt:ref.quote}))),stack(h('Limit',3),pair.limit,h('Next action',3),pair.action)),v.pin('Suggested connection',pair.transfer)))
+ }
+}
+export async function explore(v){
+ const s=v.cache.explore??={view:'Relevant',path:[],list:innerWidth<700}
+ const tabs=block('tabs',...views.map(t=>btn(t,()=>{s.view=t;v.render()},s.view===t?'active':'')))
+ const body=stack()
+ v.main.append(tabs,h(s.view==='Relevant'?'Relevant to my work':s.view,1),body)
+ if(s.view==='Topics')return topics(v,body,s)
+ if(s.view==='Relevant')return relevant(v,body,s)
+ if(s.view==='Connections')return connections(v,body,s)
+ if(!s.items){
+  const page=await v.retrieve({strategy:'timeline',order:'newest'})
+  s.items=page.hits;s.more=page.next
+ }
+ library(v,body,s)
+}

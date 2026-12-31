@@ -55,9 +55,20 @@ export async function evidenceRequest(pool,op,b,bank,projects){
       await db.query("SELECT set_config('cortex.as_of',$1,true)",[new Date(asOf).toISOString()]);
     }
     if(op==='passages'){
-      if(b.strategy==='timeline')return timeline(db,b,projects);
-      if(!text(b.query,1000))bad('Query required');
-      const result=await searchPassages(db,b,process.env.CORTEX_EMBED_URL?embedQuery:null,bank,projects);
+      if(b.strategy!=='timeline'&&!text(b.query,1000))bad('Query required');
+      const result=b.strategy==='timeline'?await timeline(db,b,projects):await searchPassages(db,b,process.env.CORTEX_EMBED_URL?embedQuery:null,bank,projects);
+      if(b.workspaceLabels===true && !b.knownBy){
+        const chats=result.hits.filter(h=>h.kind==='chat'&&(h.current||b.strategy==='timeline'&&!b.selection));
+        if(chats.length){
+          const {rows}=await db.query('SELECT id,knowledge_groups FROM chat_research_digests WHERE account=$1 AND id=ANY($2::text[])',[b.account,chats.map(h=>h.record)]);
+          const groups=new Map(rows.map(r=>[r.id,r.knowledge_groups]));
+          for(const hit of chats){
+            const overlaps=c=>c.turn===hit.part && c.start<(hit.first_char??0)+(hit.char_count??hit.excerpt.length) && c.end>(hit.first_char??0);
+            hit.labels=[...new Set((groups.get(hit.record)||[]).filter(g=>g.category!=='Discussion'&&g.citations.some(overlaps)).map(g=>g.category))];
+          }
+        }
+      }
+      if(b.strategy==='timeline')return result;
       if(b.groupChats===true&&!b.knownBy){
         const chats=[...new Set(result.hits.filter(h=>h.kind==='chat').map(h=>h.record))];
         const matched=result.hits.filter(h=>h.kind==='chat').map(h=>h.passage);

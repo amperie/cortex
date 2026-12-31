@@ -1,5 +1,6 @@
 import {saveSchedule,scheduleInventory} from './ingestion/schedules.mjs';
-import {browseDrive,manualState,queueManual,savedChatProgress} from './ingestion/manual-ingest.mjs';
+import {ideas} from './workspace-ideas.mjs';
+import {browseDrive,manualState,queueManual,savedChatProgress,stopManual} from './ingestion/manual-ingest.mjs';
 import {uploadFolderFile} from './ingestion/folder-upload.mjs';
 import {agentDownload} from './agent/download.mjs';
 import {githubConnector} from './ingestion/github.mjs';
@@ -213,6 +214,17 @@ http
     let db, scopedPool, manualWriter=false, bank, bankStarted, pool=controlPool, profiles=analysisProfiles;
     try {
       const url=new URL(req.url,"http://localhost");
+      if(req.method==='GET' && /^\/workspace(?:\/(?:[a-z-]+\.js|ui\.css)?)?$/.test(url.pathname)){
+        const asset=url.pathname.split('/')[2]||'index.html';
+        const mime=asset.endsWith('.js')?'text/javascript':asset.endsWith('.css')?'text/css':'text/html';
+        const bytes=await readFile(new URL('./web/workspace/'+asset,import.meta.url)).catch(e=>{
+          if(e.code==='ENOENT')fail(404);
+          throw e;
+        });
+        res.writeHead(200,{'Content-Type':mime+'; charset=utf-8','Cache-Control':'no-store',
+          'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"});
+        return res.end(bytes);
+      }
       const path=["/","/imports","/original-viewer"].includes(url.pathname)?url.pathname:req.url;
       const auth = req.headers.authorization || "";
       const lanBrowser = lanUi && req.headers.host === lanUi.host;
@@ -426,6 +438,17 @@ http
       } catch {
         fail(400);
       }
+      if(path==='/api/evidence/encoder-check'){
+        if(!admin||selected)fail(403);
+        if(!process.env.CORTEX_EMBED_URL)return send(200,{status:'Not configured'});
+        const {embedQuery}=await import('./search/passage-search.mjs');
+        const vector=await embedQuery('Cortex health check');
+        return send(200,{status:Array.isArray(vector?.values)&&vector.values.length===384&&vector.values.every(Number.isFinite)?'Responding':'Encoder check failed'});
+      }
+      if(path==='/api/evidence/ideas'){
+        if(!admin||selected||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0]!=='application/json'||req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)fail(403);
+        return send(200,await ideas(pool,config.accounts?.[b?.account],b));
+      }
       if(path==='/api/live-ingest'){
         if(!admin||selected||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0]!=='application/json'||req.headers.origin && new URL(req.headers.origin).host!==req.headers.host)fail(403);
         return send(200,await changeLiveIngest(controlPool,b));
@@ -562,6 +585,10 @@ http
       if(path==='/api/manual-ingest' && req.method==='POST'){
         if(!admin)fail(403);
         if(!b || typeof b!=='object')fail(400);
+        if(b.action==='stop-live'){
+          if(selected||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0]!=='application/json'||req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)fail(403);
+          return send(202,await stopManual(replayDir,b.id));
+        }
         if(b.action==='chat-progress'||b.action==='resume-chats'){
           const open=name=>new pg.Pool({connectionString:databaseUrl(DATABASE_URL,name),max:1});
           return send(b.action==='resume-chats'?202:200,await savedChatProgress(controlPool,open,replayDir,b.name,b.action==='resume-chats'));
@@ -781,7 +808,8 @@ http
           if(!permitsProject(config.accounts?.[b.account],b.project,b.source_project))fail(403);
           b.project=b.source_project;
         }
-        const scopes=operation==='passages'?await searchScopes(pool,b.account,b.project,config.accounts?.[b.account],b.project_filter):undefined;
+        let scopes=operation==='passages'?await searchScopes(pool,b.account,b.project,config.accounts?.[b.account],b.project_filter):undefined;
+        if(scopes&&b.excludeCurrent===true)scopes=scopes.filter(p=>p!==b.project);
         if(operation==='passages'&&b.strategy==='timeline'){
           delete b.topicRefs;
           if(b.topic){
