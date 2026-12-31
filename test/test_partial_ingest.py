@@ -22,6 +22,25 @@ import manual_ingest as ingest
 
 @unittest.skipUnless(os.getenv("TEST_DATABASE_URL"),"requires disposable PostgreSQL")
 class PartialImport(unittest.TestCase):
+    def test_picker_extends_idle_deadline_and_keeps_acknowledged_items(self):
+        db=os.environ["TEST_DATABASE_URL"]
+        request=str(uuid4())
+        meta=dict(kind="worker-codex",account="fixture",requestId=request,chatIds=["a","b","c"],label="Agent",reportProgress=lambda *args:None)
+        now=0
+        with psycopg.connect(db,autocommit=True) as live, patch.dict(os.environ,DATABASE_URL=db):
+            subprocess.run(["node","src/migrate.mjs"],cwd=ROOT,check=True)
+            def tick(seconds):
+                nonlocal now
+                now+=seconds
+                if now in (2,4):
+                    item="a" if now==2 else "b"
+                    receipt={item:dict(item=item,state="imported",reason="")}
+                    live.execute("UPDATE worker_chat_requests SET progress_at=now(),receipts=receipts||%s::jsonb WHERE request_id=%s",(json.dumps(receipt),request))
+            with patch.object(ingest,"AGENT_WAIT_SECONDS",3),patch.object(ingest.time,"monotonic",lambda:now),patch.object(ingest.time,"sleep",tick):
+                rows=ingest.import_one(live,meta,("w11",),"",None,"","","")
+            self.assertEqual(now,7)
+            self.assertEqual([r["state"] for r in rows],["imported","imported","deferred"])
+
     def test_saved_retry_reuses_original_database(self):
         db=os.environ["TEST_DATABASE_URL"]
         name="ingest_"+uuid4().hex

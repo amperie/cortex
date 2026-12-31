@@ -499,6 +499,14 @@ http
       if(path==='/api/worker-picker'){
         if(selected||!device||!device[1].accounts.includes(b.account)||device[1].documentImport)fail(403);
         const scope=[device[0],b.account];
+        if(b.id && b.progress){
+          const r=b.progress;
+          if(!str(r.item,512) || (r.state!==undefined && (!['imported','skipped','deferred','failed'].includes(r.state)||typeof r.reason!=='string'||r.reason.length>500)))fail(400);
+          const receipt=r.state?{[r.item]:{item:r.item,state:r.state,reason:r.reason}}:{};
+          const ack=await pool.query('UPDATE worker_chat_requests SET progress_at=now(), receipts=receipts || $5::jsonb WHERE device=$1 AND account=$2 AND id=$3 AND outcome IS NULL AND chat_ids ? $4',[...scope,b.id,r.item,JSON.stringify(receipt)]);
+          if(!ack.rowCount)fail(409);
+          return send(200,{});
+        }
         if(b.id){
           if(!['completed','Selected conversations could not all be imported'].includes(b.outcome))fail(400);
           let outcome=b.outcome;
@@ -522,7 +530,7 @@ http
           await pool.query('INSERT INTO worker_chat_libraries(device,account,chats) VALUES($1,$2,$3) ON CONFLICT(device,account) DO UPDATE SET chats=excluded.chats,seen=now()',[...scope,JSON.stringify(chats)]);
         }
         const job=await pool.query('SELECT id,database_name AS database,chat_ids AS "chatIds",writer_key AS "writerKey" FROM worker_chat_requests WHERE device=$1 AND account=$2 AND outcome IS NULL ORDER BY created LIMIT 1',scope);
-        return send(200,job.rows[0]||{});
+        return send(200,job.rowCount?{...job.rows[0],progressSupported:true}:{});
       }
       if(path==='/api/manual-ingest' && req.method==='POST'){
         if(!admin)fail(403);

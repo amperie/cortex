@@ -55,11 +55,12 @@ if (!probe) {
   }
 }
 async function api(path, body) {
+  const control=path==='worker-picker';
   const r = await fetch(new URL("/api/" + path, url), {
     method: body ? "POST" : "GET",
     headers: {
-      ...(conf.manual && process.env.CORTEX_RUN_KEY && {'x-cortex-run-key':process.env.CORTEX_RUN_KEY}),
-      ...(conf.database && {"x-cortex-database":conf.database}),
+      ...(!control && conf.manual && process.env.CORTEX_RUN_KEY && {'x-cortex-run-key':process.env.CORTEX_RUN_KEY}),
+      ...(!control && conf.database && {"x-cortex-database":conf.database}),
       ...(process.env.WORKER_TOKEN && {Authorization:"Bearer "+process.env.WORKER_TOKEN}),
       ...((workerId||conf.device) && {'x-cortex-device':workerId||conf.device}),
       "Content-Type": "application/json",
@@ -73,7 +74,7 @@ async function api(path, body) {
   }
   return r.json();
 }
-let savedCheckpoint;
+let savedCheckpoint,lastProgress=0;
 async function save() {
   const data=JSON.stringify(cache),digest=hash(data);
   if(digest===savedCheckpoint)return;
@@ -150,6 +151,10 @@ async function upload(chat,account,revision,feed,policy){
   let batch=[],bytes=0,uploaded=0,skipped=0,pending=false;
   async function flush(complete){
     const receipt=await api("import",{account,id:chat.id,revision,complete,turns:batch.map(x=>x.turn)});
+    if(conf.pickerJob && !complete && Date.now()-lastProgress>15000){
+      await api('worker-picker',{account,id:conf.pickerJob,progress:{item:chat.id}});
+      lastProgress=Date.now();
+    }
     const omitted=new Set(receipt.skipped);
     for(const x of batch){
       state.turns[x.key]={signature:x.signature,body:x.body,omitted:omitted.has(x.turn.id)};
@@ -228,7 +233,7 @@ async function servePicker(){
   const dir=await mkdtemp(join(tmpdir(),'cortex-picker-'));
   try{
     const path=join(dir,'job.json');
-    const options={manual:true,device:workerId||conf.device,url:conf.url,database:job.database,checkpoint:join(dir,'state'),chatIds:job.chatIds,feeds:[{...feed,chatIds:job.chatIds}]};
+    const options={manual:true,pickerJob:job.progressSupported?job.id:undefined,device:workerId||conf.device,url:conf.url,database:job.database,checkpoint:join(dir,'state'),chatIds:job.chatIds,feeds:[{...feed,chatIds:job.chatIds}]};
     await writeFile(path,JSON.stringify(options),{mode:0o600});
     const env={...process.env,CORTEX_RUN_KEY:job.writerKey};
     delete env.CORTEX_WORKER_ID;
@@ -377,6 +382,8 @@ async function cycle() {
         }catch(error){
           if(!selected)throw error;
           result(chat.id,'failed',error.message);errors++;
+        }finally{
+          if(conf.pickerJob && itemResults.has(chat.id))await api('worker-picker',{account:feed.account,id:conf.pickerJob,progress:itemResults.get(chat.id)});
         }
       }
       if(selected)for(const id of selected)if(!itemResults.has(id))result(id,unreadable?'failed':'skipped',unreadable?'Could not read selected chat':'Chat is no longer available');

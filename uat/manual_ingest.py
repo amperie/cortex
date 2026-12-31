@@ -353,7 +353,7 @@ def execute(job, sources, live, home, status, outcomes=None):
                 ident=meta["id"]
                 status("Waiting for Windows agent" if meta["kind"]=="worker-codex" else "Importing",meta["label"])
                 try:
-                    result=import_one(target,meta|{"requestId":job["id"]},data,scope,home,name,key,dsn)
+                    result=import_one(target,meta|{"requestId":job["id"],"reportProgress":status},data,scope,home,name,key,dsn)
                     if isinstance(result,list):
                         for r in result:
                             outcomes.append(r|{"source":meta["label"],"sourceId":ident,"key":r.get("key",r["item"])})
@@ -430,14 +430,30 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
         with psycopg.connect(os.environ["DATABASE_URL"],autocommit=True) as control:
             control.execute("INSERT INTO worker_chat_requests(id,request_id,device,account,database_name,chat_ids,writer_key) VALUES(%s,%s,%s,%s,%s,%s::jsonb,%s)",(ident,meta["requestId"],data[0],account,name,json.dumps(meta["chatIds"]),key if name else ""))
             try:
+                ids=meta["chatIds"]
+                marker=None
                 deadline=time.monotonic()+AGENT_WAIT_SECONDS
-                while time.monotonic()<deadline:
-                    outcome=control.execute("SELECT outcome FROM worker_chat_requests WHERE id=%s",(ident,)).fetchone()[0]
-                    if outcome=="completed":return [dict(state="imported",item=cid) for cid in meta["chatIds"]]
+                while True:
+                    outcome,stamp,done=control.execute("SELECT outcome,progress_at,(SELECT count(*) FROM jsonb_object_keys(receipts)) FROM worker_chat_requests WHERE id=%s",(ident,)).fetchone()
+                    if outcome=="completed":return [dict(state="imported",item=cid) for cid in ids]
                     if outcome and outcome.startswith("["):return json.loads(outcome)
                     if outcome:raise ValueError(outcome)
-                    time.sleep(min(2,max(0,deadline-time.monotonic())))
-                else:raise TimeoutError()
+                    # Older agents send only a final receipt. Their committed chat timestamps
+                    # still distinguish a working import from an idle workstation.
+                    legacy=db.execute("SELECT max(imported) FROM chats WHERE account=%s AND id=ANY(%s)",(account,ids)).fetchone()[0] if stamp is None else None
+                    current=(stamp,legacy)
+                    if current!=marker:
+                        deadline=time.monotonic()+AGENT_WAIT_SECONDS
+                        marker=current
+                        if stamp:meta["reportProgress"]("Importing",f'{meta["label"]}: {done} of {len(ids)} chats reported')
+                    remaining=deadline-time.monotonic()
+                    if remaining<=0:
+                        # Capture any final acknowledgement racing the timeout under the row lock.
+                        expired=control.execute("DELETE FROM worker_chat_requests WHERE id=%s AND outcome IS NULL AND progress_at IS NOT DISTINCT FROM %s RETURNING receipts",(ident,stamp)).fetchone()
+                        if expired is None:continue
+                        receipts=expired[0]
+                        return [receipts.get(cid) or dict(state="deferred",item=cid,reason="No final receipt after five minutes without reported progress") for cid in ids]
+                    time.sleep(min(2,remaining))
             finally:control.execute("DELETE FROM worker_chat_requests WHERE id=%s",(ident,))
     elif kind.startswith(("mlflow-","mongo-")):
         from mlflow_mongo import sync

@@ -24,7 +24,7 @@ export async function manualState(dir){
   const [sources,status,pending]=await Promise.all([read('manual-sources.json',[]),read('manual-status.json',{}),read('manual-request',null)]);
   // Older host inventories can survive a release until the first refresh finishes.
   const current=sources.filter(s=>s.kind!=='mounted-drive'&&!(s.kind==='codex-local'&&s.label?.startsWith('Frozen chats · ')));
-  return {sources:current,...status,pending:!!pending};
+  return {sources:current,...status,pending:!!pending,queued:!!pending && pending.id!==status.id};
 }
 export async function queueManual(dir,body){
   if(!dir)reject(503,'Manual ingest unavailable');

@@ -249,7 +249,7 @@
   function showOutcomes(state){
     retryItems.hidden=state.pending||!state.canRetryItems;
     receipt=state.id;retry.hidden=state.pending||state.phase!=='Indexing incomplete';
-    const rows=state.outcomes||[],key=JSON.stringify(rows);
+    const rows=state.queued?[]:(state.outcomes||[]),key=JSON.stringify(rows);
     if(key===rendered)return;
     rendered=key;report.replaceChildren();
     for(const group of ['imported','skipped','deferred','failed']){
@@ -257,7 +257,9 @@
       if(!items.length)continue;
       const details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('ul');
       summary.textContent=group[0].toUpperCase()+group.slice(1)+' ('+items.length+')';
-      for(const r of items){const li=document.createElement('li');li.textContent=[r.source,r.item,r.reason].filter(Boolean).join(' · ');list.append(li)}
+      const shared=items.length>1 && items[0].reason && items.every(r=>r.source===items[0].source && r.reason===items[0].reason);
+      if(shared)summary.append(' · '+items[0].source+' · '+items[0].reason);
+      for(const r of items){const li=document.createElement('li');li.textContent=shared?r.item:[r.source,r.item,r.reason].filter(Boolean).join(' · ');list.append(li)}
       details.append(summary,list);report.append(details);
     }
   }
@@ -277,7 +279,7 @@
         accountPicker.onchange();
       }
       render(state.sources);busy=state.pending;showOutcomes(state);
-      status.textContent=[state.pending?'Queued or running':state.phase,state.database,state.detail].filter(Boolean).join(' · ') ||
+      status.textContent=(state.queued?['Queued']:[...new Set([state.phase,state.database,state.detail])]).filter(Boolean).join(' · ') ||
         (state.sources.length?'Ready':'Waiting for source inventory');
     }catch(error){if(version===generation)status.textContent=error.message}
     update();
