@@ -37,7 +37,7 @@ option{background:white;color:#182f46}
 #working label{margin-left:auto}
 #contextNotice{max-width:38ch}
 main{padding-top:18px}.grid{min-height:calc(100vh - 175px)}
-h1{margin:8px 0 15px}.rail .item{padding:10px}.rail .label{margin-top:14px}
+h1{margin:8px 0 15px}.rail .item{padding:7px 10px;margin:0}.rail .label{margin-top:14px}
 .hit{padding:17px 0;border-top:1px solid var(--line)}
 .hit h3{font-size:17px;margin:6px 0}.hit p{font-size:15px;margin-bottom:8px}
 .hit .row,.actions{font-size:13px;gap:12px}
@@ -52,27 +52,39 @@ textarea{width:100%;resize:vertical;background:transparent;color:inherit;border:
 <script>
 const $=s=>document.querySelector(s)
 const records=[
- ['Researcher','Decision','18 Dec','One owner for each scheduled job','We claimed a job before starting it. A second worker could see the existing claim and skip the duplicate.','A worker crash can leave a claim behind. We still needed a recovery policy.'],
+ ['Researcher','Document','18 Dec','One owner for each scheduled job','We claimed a job before starting it. A second worker could see the existing claim and skip the duplicate.','A worker crash can leave a claim behind. We still needed a recovery policy.'],
  ['Quorum','Conversation','12 Dec','When a worker misses a check-in','We tried a timeout on the worker lease. A slow worker sometimes finished after another worker had already taken over.','A timeout alone does not protect writes from the old worker.'],
- ['Researcher','Experiment note','05 Dec','Retry only unfinished work','We recorded a checkpoint for each completed item. Repeating the same batch skipped items that had already finished.','This reduces repeated work after interruption but does not prevent concurrent starts.'],
- ['Cortex','Design note','30 Nov','Manual and scheduled ingestion','The manual run and the scheduled default may select the same source. What should happen when they overlap?','Decide whether a second request waits, joins or skips the active run.']
+ ['Researcher','Experiment','05 Dec','Retry only unfinished work','We recorded a checkpoint for each completed item. Repeating the same batch skipped items that had already finished.','This reduces repeated work after interruption but does not prevent concurrent starts.'],
+ ['Cortex','Repository file','30 Nov','Manual and scheduled ingestion','The manual run and the scheduled default may select the same source. What should happen when they overlap?','Decide whether a second request waits, joins or skips the active run.']
 ]
-let route,term='',current=0,mode='Relevant',selected=new Set(),frozen=null,ideas=[],kind='All',scope='Other projects',deep=false,question='',scrollYSearch=0
+let route,term='',current=0,mode='Relevant',selected=new Set(),frozen=null,ideas=[],sourceType='All',knowledgeType='All',scope='Other projects',deep=false,question='',scrollYSearch=0
 const pages=['Search','Ask','Explore','Projects','Ideas']
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const action=(label,code,cl='link')=>'<button class="'+cl+'" onclick="'+code+'">'+label+'</button>'
 const go=(n,txt,cl='link')=>'<a class="'+cl+'" href="#'+n.toLowerCase()+'">'+txt+'</a>'
 const cite=i=>pin('r'+i,records[i][3],records[i].slice(0,3).join(' · '),records[i][4])
 const eligible=()=>records.flatMap(([name],i)=>{let own=project.toLowerCase().includes(name.toLowerCase());return scope==='All memory'||(scope==='Other projects'?!own:own)?[i]:[]})
-function hits(){return eligible().filter(i=>(kind==='All'||kind===records[i][1])&&records[i].join(' ').toLowerCase().includes(term.toLowerCase()))}
+const tags=[[['Decision','Explicit'],['Method','Inferred']],[['Finding','Inferred'],['Lesson learned','Confirmed']],[],[['Open question','Inferred']]]
+function labelsFor(i){
+ return tags[i].length?tags[i].map(([label,basis])=>label+' ('+basis.toLowerCase()+')').join(' · '):'Unclassified'
+}
+function filterMenu(){
+ const group=(name,key,values,active)=>'<div class=label>'+name+'</div>'+['All',...new Set(values)].map(v=>'<button aria-pressed="'+(active===v)+'" data-filter="'+key+'" class="item '+(active===v?'active':'')+'" onclick="setFilter(this)">'+v+'</button>').join('')+'<hr>'
+ return group('Source type','source',records.map(r=>r[1]),sourceType)+group('Knowledge type','knowledge',[...tags.flat().map(t=>t[0]),'Unclassified'],knowledgeType)
+}
+function hits(){
+ return eligible().filter(i=>(sourceType==='All'||sourceType===records[i][1])&&
+  (knowledgeType==='All'||(knowledgeType==='Unclassified'?!tags[i].length:tags[i].some(([k])=>k===knowledgeType)))&&
+  records[i].join(' ').toLowerCase().includes(term.toLowerCase()))
+}
 function hit(i){
  const [source,type,date,title,excerpt]=records[i]
- return '<div class="hit '+(i===current?'chosenHit':'')+'"><div class=row><input type=checkbox aria-label="Select '+title+'" '+(selected.has(i)?'checked':'')+' onchange="selectRecord('+i+',this.checked)"><small>'+source+' · '+type+' · '+date+'</small></div><h3>'+action(title,'inspect('+i+')','')+'</h3><p>'+excerpt+'</p><div class=row>'+action('View source →','inspect('+i+')')+cite(i)+'</div></div>'
+ return '<div class="hit '+(i===current?'chosenHit':'')+'"><div class=row><input type=checkbox aria-label="Select '+title+'" '+(selected.has(i)?'checked':'')+' onchange="selectRecord('+i+',this.checked)"><small>'+source+' · '+type+' · '+date+'</small></div><small class=sub>'+labelsFor(i)+'</small><h3>'+action(title,'inspect('+i+')','')+'</h3><p>'+excerpt+'</p><div class=row>'+action('View source →','inspect('+i+')')+cite(i)+'</div></div>'
 }
 function inspect(i,focus=true){
  current=i
  const [source,type,date,title,excerpt,note]=records[i]
- $('.reader').innerHTML='<div class="row label"> Source excerpt</div><h2>'+title+'</h2><small>'+source+' · '+type+' · '+date+'</small><p class=quote>'+excerpt+'</p>'+cite(i)+'<hr><h3>Why it matters</h3><p class=sub>'+note+'</p>'+pin('note'+i,title,'Interpretation · '+source,note)+'<hr>'+action('← Return to '+route,"document.querySelector('article').focus()")
+ $('.reader').innerHTML='<div class="row label"> Source excerpt</div><h2>'+title+'</h2><small>'+source+' · '+type+' · '+date+'</small><small class=sub>'+labelsFor(i)+'</small><p class=quote>'+excerpt+'</p>'+cite(i)+'<hr><h3>Why it matters</h3><p class=sub>'+note+'</p>'+pin('note'+i,title,'Interpretation · '+source,note)+'<hr>'+action('← Return to '+route,"document.querySelector('article').focus()")
  if(focus&&innerWidth<=930)$('.reader').focus()
 }
 function selectRecord(i,on){selected[on?'add':'delete'](i);$('#actions').innerHTML=tools()}
@@ -83,7 +95,7 @@ function askSelected(){frozen=[...selected];location.hash='ask'}
 function bulkPin(){for(const i of selected){cite(i);if(!included.has('r'+i))included.set('r'+i,{...materials.get('r'+i),note:''})}render();syncContext('Selection added')}
 function search(){
  const ids=hits()
- return '<div class=label>Search memory</div><h1>Find previous work</h1><form onsubmit="event.preventDefault();term=this.elements[0].value.trim();render()"><input aria-label="Search memory" placeholder="Try worker, batch or timeout" value="'+safe(term)+'"><button class=primary>Search</button></form><div class="row actions" id=actions>'+tools()+'</div><p class="sub section">'+ids.length+' matching excerpts · '+scope+'</p>'+ids.map(hit).join('')+(ids.length?'':'<p>No matching excerpts. Clear the text or choose a different scope.</p>')
+ return '<div class=label>Search memory</div><h1>Find previous work</h1><form onsubmit="event.preventDefault();term=this.elements[0].value.trim();render()"><input aria-label="Search memory" placeholder="Try worker, batch or timeout" value="'+safe(term)+'"><button class=primary>Search</button></form><div class="row actions" id=actions>'+tools()+'</div><p class="sub section">'+ids.length+' matching excerpts · '+scope+'</p>'+ids.map(hit).join('')+(ids.length?'':'<p>No matching excerpts. Set a filter to All, clear the text or change the search scope.</p>')
 }
 function ask(){
  const ids=frozen??eligible()
@@ -136,8 +148,7 @@ function render(){
  if(location.hash==='#hierarchy'&&route!=='Explore')mode='Hierarchy'
  route=location.hash==='#hierarchy'?'Explore':pages.find(s=>s.toLowerCase()===location.hash.slice(1))||'Search'
  $('nav').innerHTML=pages.map(n=>go(n,n,n===route?'active':'')).join('')+'<a target=_blank href="operations.html#ingest">Ingest</a><a target=_blank href="operations.html#admin">Admin</a>'
- const filters=['All','Decision','Conversation','Experiment note','Design note']
- const rail=(route==='Search'?'<div class=label>Content type</div>'+filters.map((k,i)=>action(k,'setFilter('+i+')','item '+(kind===k?'active':''))).join('')+'<hr>':'')+'<div class="label recent">Resume work</div>'+go('Ask','Overlapping jobs','item')+go('Projects','Cortex ingestion','item')+go('Ideas','My ideas ('+ideas.length+')','item')+'<hr>'+action('Edit context','openWorking()','item active')
+ const rail=(route==='Search'?filterMenu():'')+'<div class="label recent">Resume work</div>'+go('Ask','Overlapping jobs','item')+go('Projects','Cortex ingestion','item')+go('Ideas','My ideas ('+ideas.length+')','item')+'<hr>'+action('Edit context','openWorking()','item active')
  const ids=route==='Explore'&&mode==='Hierarchy'?members(focusId):route==='Search'?hits():route==='Projects'?[3]:route==='Ask'&&frozen?frozen:eligible()
  if(!ids.includes(current))current=ids[0]
  $('main').innerHTML='<div class=grid><aside class=rail>'+rail+'</aside><article tabindex=-1>'+[search,ask,explore,projects,ideaView][pages.indexOf(route)]()+'</article><aside tabindex=-1 class=reader></aside></div>'
@@ -146,7 +157,14 @@ function render(){
  else $('.reader').textContent='No source selected.'
  if(route!==previous)scrollTo(0,route==='Search'?scrollYSearch:0)
 }
-function setFilter(i){kind=['All','Decision','Conversation','Experiment note','Design note'][i];render()}
+function setFilter(button){
+ const key=button.dataset.filter
+ if(key==='source')sourceType=button.textContent
+ else knowledgeType=button.textContent
+ current=hits()[0]
+ render()
+ document.querySelector('[data-filter="'+key+'"].active').focus({preventScroll:true})
+}
 function changeScope(value){scope=value;render()}
 </script><style>
 #working{padding:12px 3%;border-bottom:1px solid var(--line);font-size:14px;background:white}

@@ -275,6 +275,8 @@ Begin OAuth and client compatibility checks when Stage 2 exposes scoped reads. Q
 
 Start the independent evaluation corpus in Stage 1 while expected turns and source records can still be recorded independently of Cortex. Confirm source read grants and model-processing permissions alongside device qualification. The versioned archive is the dependency for the experiment pilot. Reliable invalidation is the dependency for publishing derived conclusions.
 
+- [ ] [KC-01 · Evaluate knowledge classification on Pablo's personal corpus](knowledge-classification-evaluation.md). Measure incorrect and missing passage labels independently of retrieval ranking before relying on knowledge-type filters.
+
 Defer a Python service until a specific integration justifies it. Treat LlamaIndex, Graphiti, LangGraph, and DSPy as conditional experiments. Re-estimate after Stage 3 using the observed costs of qualifying a real feed, integrating a deployed scientific source, and keeping an answer correct after its evidence changes.
 
 ## 7. Review and maintain stored knowledge
