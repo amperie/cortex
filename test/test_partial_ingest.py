@@ -8,6 +8,8 @@ import sys
 import tempfile
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from urllib.request import urlopen
 from urllib.parse import urlsplit,urlunsplit
 from uuid import uuid4
 from unittest.mock import patch
@@ -32,13 +34,15 @@ class PartialImport(unittest.TestCase):
             def tick(seconds):
                 nonlocal now
                 now+=seconds
+                if now==6:
+                    live.execute("UPDATE worker_chat_requests SET progress_at=now() WHERE request_id=%s",(request,))
                 if now in (2,4):
                     item="a" if now==2 else "b"
                     receipt={item:dict(item=item,state="imported",reason="")}
                     live.execute("UPDATE worker_chat_requests SET progress_at=now(),receipts=receipts||%s::jsonb WHERE request_id=%s",(json.dumps(receipt),request))
             with patch.object(ingest,"AGENT_WAIT_SECONDS",3),patch.object(ingest.time,"monotonic",lambda:now),patch.object(ingest.time,"sleep",tick):
                 rows=ingest.import_one(live,meta,("w11",),"",None,"","","")
-            self.assertEqual(now,7)
+            self.assertEqual(now,9)
             self.assertEqual([r["state"] for r in rows],["imported","imported","deferred"])
 
     def test_reconcile_legacy_chats_and_resume_same_database(self):
@@ -61,27 +65,55 @@ class PartialImport(unittest.TestCase):
                     subprocess.run(["node","src/migrate.mjs"],cwd=ROOT,env=os.environ|{"DATABASE_URL":target},check=True)
                     live.execute("INSERT INTO ingest_runs(name,status,account,release,corpus_hash,manual_request) VALUES(%s,'ready','fixture','test','test',%s::jsonb)",(name,json.dumps(recipe)))
                     with psycopg.connect(target) as conn:
-                        conn.execute("INSERT INTO chats(account,id,project,title,imported) SELECT 'fixture',i::text,'lab','sample',CASE WHEN i<77 THEN now() END FROM generate_series(0,77) i")
+                        conn.execute("INSERT INTO chats(account,id,project,title,imported) SELECT 'fixture',i::text,'lab','sample',CASE WHEN i<79 THEN now() END FROM generate_series(0,79) i")
                     counts=progress("check")
-                    self.assertEqual((counts["completed"],counts["remaining"]),(77,418))
+                    self.assertEqual((counts["completed"],counts["remaining"]),(79,416))
                     progress("resume")
                     queued=json.loads(Path(tmp,"manual-request").read_bytes())
-                    self.assertEqual(queued["sources"][0]["chatIds"],ids[77:])
+                    self.assertEqual(queued["sources"][0]["chatIds"],ids[79:])
                     catalog={"w11":(dict(kind="worker-codex",account="fixture",id="w11",label="W11",filter="",unavailable="",optIn=False,chats=[dict(id=k,project="lab") for k in ids]),("w11",))}
-                    def worker(conn,meta,*args):
-                        self.assertEqual(conn.execute("SELECT current_database()").fetchone()[0],name)
-                        self.assertEqual(meta["chatIds"],ids[77:])
-                        self.assertEqual(progress("check")["status"],"loading")
-                        conn.execute("UPDATE chats SET imported=now() WHERE account='fixture' AND id='77'")
-                        sample=progress("check")
-                        self.assertEqual(sample["remaining"],417)
-                        self.assertEqual(sample["attemptCompleted"],1)
-                        self.assertIsNone(sample["etaSeconds"])
-                        return [dict(state="imported",item="77")]
-                    with patch.object(ingest,"catalog",return_value=catalog),patch.object(ingest,"import_one",side_effect=worker),patch.object(ingest,"run_indexes"):
-                        ingest.process_request(Path(tmp),Path(tmp))
-                    self.assertEqual(progress("check")["status"],"ready")
-                    self.assertEqual(progress("check")["remaining"],417)
+                    with psycopg.connect(target) as conn:
+                        original=conn.execute("SELECT id,observed,imported FROM chats WHERE imported IS NOT NULL ORDER BY id").fetchall()
+                    home=Path(tmp)
+                    sessions=home/"sessions"
+                    sessions.mkdir()
+                    for cid in ids:
+                        events=[dict(type="session_meta",payload=dict(id=cid,cwd="lab",thread_name="Test "+cid)),
+                                dict(type="event_msg",payload=dict(type="user_message",message="Fixture observation "+cid))]
+                        (sessions/("rollout-"+cid+".jsonl")).write_text("\n".join(map(json.dumps,events)))
+                    with socket.socket() as sock:
+                        sock.bind(("127.0.0.1",0))
+                        port=sock.getsockname()[1]
+                    url=f"http://127.0.0.1:{port}"
+                    token=uuid4().hex
+                    config=home/"worker.json"
+                    config.write_text(json.dumps(dict(url=url,device="w11",pickerAccount="fixture",codexHome=tmp,checkpoint=str(home/"checkpoint"),feeds=[])))
+                    env=os.environ|dict(PORT=str(port),HOST="127.0.0.1",WORKERS=json.dumps({"w11":{"accounts":["fixture"],"token":token}}),
+                                        ADMIN_TOKEN=uuid4().hex,WORKER_TOKEN=token,CORTEX_NO_AUTH="0",CORTEX_LOG_FILE=str(home/"test.log"))
+                    api=subprocess.Popen(["node","src/server.mjs"],cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                    try:
+                        for _ in range(100):
+                            try:
+                                with urlopen(url,timeout=1):break
+                            except OSError:time.sleep(.1)
+                        with patch.object(ingest,"catalog",return_value=catalog),patch.object(ingest,"run_indexes"),ThreadPoolExecutor(1) as executor:
+                            runner=executor.submit(ingest.process_request,home,home)
+                            for _ in range(100):
+                                pending=live.execute("SELECT chat_ids FROM worker_chat_requests WHERE database_name=%s",(name,)).fetchone()
+                                if pending or runner.done():break
+                                time.sleep(.1)
+                            if not pending:runner.result()
+                            self.assertEqual(pending[0],ids[79:])
+                            worker=subprocess.run(["node","src/worker.mjs",str(config),"--once"],cwd=ROOT,env=env,capture_output=True,text=True,timeout=180)
+                            self.assertEqual(worker.returncode,0,worker.stderr[-2500:])
+                            runner.result(timeout=15)
+                        self.assertEqual(progress("check")["remaining"],0)
+                        with psycopg.connect(target) as conn:
+                            self.assertEqual(conn.execute("SELECT id,observed,imported FROM chats WHERE id=ANY(%s) ORDER BY id",(ids[:79],)).fetchall(),original)
+                            self.assertEqual(conn.execute("SELECT count(DISTINCT id) FROM turns WHERE id=ANY(%s)",(ids[79:],)).fetchone()[0],416)
+                    finally:
+                        api.terminate()
+                        api.wait()
                 finally:
                     live.execute("DELETE FROM ingest_runs WHERE name=%s",(name,))
                     live.execute("DROP DATABASE "+name)

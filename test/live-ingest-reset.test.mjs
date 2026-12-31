@@ -27,6 +27,7 @@ test('live reset confirms, retries, preserves configuration and pauses writes un
       CORTEX_MINIO_ACCESS_KEY:'fixture',CORTEX_MINIO_SECRET_KEY:'fixture'});
     const {changeLiveIngest}=await import('../src/maintenance/live-ingest.mjs');
     await migrate(pool);
+    await pool.query('CREATE TABLE passage_embeddings(passage bigint REFERENCES archive_passages ON DELETE CASCADE)');
     const chat="INSERT INTO chats(account,id,project,title) VALUES('a','chat','p','title')";
     await pool.query(chat);
     await pool.query("INSERT INTO workers(device) VALUES('worker')");

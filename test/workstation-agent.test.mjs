@@ -85,7 +85,7 @@ test('downloaded agent reports both libraries, imports selected IDs and watches 
     calls.push({op,body,headers:req.headers});
     let result={};
     if(op==='worker-picker'&&body.chats&&!assigned){
-      assigned=true;result={id:'job',progressSupported:true,database:'ingest_test',chatIds:['active','gone','archived'],writerKey:'fixture'};
+      assigned=true;result={id:'job',heartbeatSupported:true,progressSupported:true,database:'ingest_test',chatIds:['active','gone','archived'],writerKey:'fixture'};
     }
     if(op==='policy')result={revision:'1',chats:[],projects:[],folders:[{id:'1',kind:'files',folder:'notes',origin:'test'}]};
     if(op==='discover'&&body.id==='active'){res.writeHead(422);res.end('{}');return}
@@ -118,6 +118,7 @@ test('downloaded agent reports both libraries, imports selected IDs and watches 
     const report=(await readFile(join(dir,'test.log'),'utf8')).trim().split(/\r?\n/).map(line=>JSON.parse(line)).find(row=>row.event==='capture.picker_report');
     assert.deepEqual(report.counts,{failed:1,skipped:1,imported:1});
     assert.ok(report.reasons.some(r=>r.reason==='HTTP 422 on /api/discover' && r.exampleChat==='active'));
+    assert.ok(calls.some(c=>c.op==='worker-picker' && c.body.heartbeat===true && c.body.id==='job'));
     assert.deepEqual(calls.find(c=>c.body.chats).body.chats.map(c=>[c.id,c.archived]),[['active',false],['archived',true]]);
     assert.equal(calls.find(c=>c.body.chats).body.chats.find(c=>c.id==='archived').projectless,true);
     assert.deepEqual(calls.filter(c=>c.op==='import').map(c=>[c.body.id,c.headers['x-cortex-device'],c.headers['x-cortex-database']]),[['archived','w11','ingest_test']]);

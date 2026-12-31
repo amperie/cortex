@@ -482,7 +482,9 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
                         expired=control.execute("DELETE FROM worker_chat_requests WHERE id=%s AND outcome IS NULL AND progress_at IS NOT DISTINCT FROM %s RETURNING receipts",(ident,stamp)).fetchone()
                         if expired is None:continue
                         receipts=expired[0]
-                        return [receipts.get(cid) or dict(state="deferred",item=cid,reason="No final receipt after five minutes without reported progress") for cid in ids]
+                        finished={r[0] for r in db.execute("SELECT id FROM chats WHERE account=%s AND id=ANY(%s) AND imported IS NOT NULL AND NOT erased AND NOT replay_pending",(account,ids))}
+                        return [receipts.get(cid) or (dict(state="imported",item=cid) if cid in finished else
+                                dict(state="deferred",item=cid,reason="No final receipt after five minutes without reported progress")) for cid in ids]
                     time.sleep(min(2,remaining))
             finally:control.execute("DELETE FROM worker_chat_requests WHERE id=%s",(ident,))
     elif kind.startswith(("mlflow-","mongo-")):

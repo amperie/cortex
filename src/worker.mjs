@@ -70,7 +70,7 @@ async function api(path, body) {
   });
   if (!r.ok) {
     const detail=r.status===503 && path==='import' ? (await r.json().catch(()=>({}))).error : null;
-    throw Object.assign(Error("HTTP "+r.status+" on /api/"+path+(path==="worker-picker" && r.status===409?": ingest request is no longer active":"")),{analysisPending:['Awaiting import analysis','Import needs review'].includes(detail)});
+    throw Object.assign(Error("HTTP "+r.status+" on /api/"+path+(path==="worker-picker" && r.status===409?": ingest request is no longer active":"")),{status:r.status,analysisPending:['Awaiting import analysis','Import needs review'].includes(detail)});
   }
   return r.json();
 }
@@ -244,8 +244,20 @@ async function servePicker(){
     const env={...process.env,CORTEX_RUN_KEY:job.writerKey};
     delete env.CORTEX_WORKER_ID;
     let outcome='completed';
-    try{await promisify(execFile)(process.execPath,[fileURLToPath(import.meta.url),path,'--once'],{env,windowsHide:true})}
+    const controller=new AbortController();
+    let timer,stopped=false;
+    const heartbeat=async()=>{
+      try{await api('worker-picker',{account,id:job.id,heartbeat:true})}
+      catch(error){
+        if(error.status===409){controller.abort();return}
+        log.warn('capture.picker_heartbeat_failed',{...context,reason:error.message});
+      }
+      if(!stopped)timer=setTimeout(heartbeat,30000);
+    };
+    if(job.heartbeatSupported)await heartbeat();
+    try{await promisify(execFile)(process.execPath,[fileURLToPath(import.meta.url),path,'--once'],{env,windowsHide:true,signal:controller.signal})}
     catch{outcome='Selected conversations could not all be imported'}
+    finally{stopped=true;clearTimeout(timer)}
     const results=await readFile(options.checkpoint+'.results','utf8').then(JSON.parse).catch(()=>undefined);
     const counts={},reasons=new Map();
     for(const row of results??[]){
