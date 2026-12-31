@@ -67,8 +67,10 @@ Provisional IA to validate in design, not a prescribed visual style or requireme
 - **Explore:** search results, projects, records, focused relationships and evidence; same source inspector for result excerpts and answer citations; optional graph with equivalent list.
 - **Project overview:** current state revision, changes, findings/decisions, open questions, coverage/freshness, authorized export. Use a compact task-led hierarchy, not a wall of widgets.
 - **Selected results / saved investigations:** keep query results and selected evidence visible beside a thread when useful; follow-up context remains bound to a frozen selection.
-- **Sources / coverage:** enrollment and import policy, verified coverage, recent failures and recovery; operational detail progressively disclosed.
-- **Settings / administration:** permission-scoped configuration, destructive operations, model/GPU health and diagnostics. Do not make admin settings the default research workspace.
+- **Ingest:** choose live sources, run and monitor a manual import, configure workstation agents and save the selection as the workspace schedule.
+- **Admin:** inspect component health, models and GPUs, recent agents, scheduled runs and source connections. Keep administrative controls permission-scoped.
+
+See the [Ingest and Admin workflow specification](operations-workflows.md) and [interactive design proposal](ui-reference/operations.html). The operational tabs share a single saved schedule per workspace. The research navigation in the earlier investigation mockup remains provisional.
 
 Treat these as candidate destinations or contextual subviews; combine or remove them if user tasks do not justify separate navigation. Avoid a new tab per database table, source provider, experiment profile or API endpoint. Use plain-language labels. Make entry and return paths obvious. Keep project/account/record/time scope and knowledge cutoff visible where they change the meaning of a result. Use stable deep links to authorized records and exact evidence; normal Back/Forward/reload restores valid filters, selection and scroll where appropriate without leaking protected content into URLs or caches. Distinguish event date, ingestion date, last source verification and knowledge-as-of cutoff.
 

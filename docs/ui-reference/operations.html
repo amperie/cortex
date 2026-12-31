@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cortex · Operations preview</title>
+<link rel="icon" href="../../src/web/cortex-icon.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Segoe UI",Arial,sans-serif;color-scheme:dark;--bg:#090f20;--panel:#121e34;--rail:#0e192e;--line:#293651;--text:#e3ebfc;--dim:#a4b6d1;--link:#77bdff;--sel:#183566;--blue:#174bea;--alert:#ffc67d;background:var(--bg);color:var(--text)}
+.light{color-scheme:light;--bg:#f4f7fa;--panel:white;--rail:#f9fbfd;--line:#dce4eb;--text:#182f46;--dim:#546981;--link:#063fd4;--sel:#e7efff;--blue:#063fd4;--alert:#924600}
+header,nav,.row,.brand,label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#02033c;color:white;padding:0 4%;gap:4%;border-bottom:1px solid var(--line)}
+.brand{font-size:21px;font-weight:650;letter-spacing:-.6px}
+button,a,input,select{font:inherit;color:inherit}
+button,a,select,input:not([type=checkbox]){padding:9px 14px;background:transparent;border:1px solid var(--line);border-radius:7px;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+button:hover,a:hover,summary:hover{color:var(--link);background:var(--sel)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #4aaaff;outline-offset:2px}
+nav a{padding:20px 18px;border:0;border-radius:0;border-bottom:3px solid transparent;color:#c4d6ee}
+nav a[aria-current],nav a:hover{background:#14335c;color:#a3defe;border-color:#26bbff}
+.end,header small{margin-left:auto}
+header small{color:#c4d6ee}header button{border-color:#46588a}
+main{max-width:1550px;margin:auto;padding:30px 4%}
+h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-.8px}h2{font-size:19px;letter-spacing:-.3px}h3{font-size:15px}
+small,.dim{color:var(--dim);font-size:13px;font-weight:400}small{display:block}
+.kicker{text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:1.4px;color:var(--dim)}
+.primary,.primary:hover{background:var(--blue);color:white;border-color:transparent}.primary:hover{filter:brightness(1.12)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden;min-width:0}
+section,aside,article{padding:23px;min-width:0;overflow-wrap:anywhere}
+.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(330px,1fr);gap:20px;margin-top:22px;align-items:start}
+.stack{display:grid;gap:18px;min-width:0}
+.picker{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:365px}
+aside{background:var(--rail);padding:16px 12px;border-right:1px solid var(--line)}
+aside button{width:100%;border:0;text-align:left;margin:3px 0;padding:13px;display:flex;align-items:center;gap:8px}
+.active,.tag{background:var(--sel);color:var(--link)}
+.tag{padding:4px 9px;font-size:13px;border-radius:5px;font-weight:600}
+.warn{color:var(--alert)}.link{color:var(--link);border:0;padding:5px 0}
+.line,.foot,summary{padding:15px 0;border-top:1px solid var(--line)}
+.line:first-child{border:0}.foot{padding:17px 23px;background:var(--rail)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue);margin:0;flex:none}
+label{cursor:pointer;font-size:14px;font-weight:600}label span{flex:1}
+input:not([type=checkbox]),select,option{max-width:100%;background:var(--rail);color:var(--text);min-width:0}
+.space{margin:16px 0}.gap{margin-top:18px}
+progress{display:block;appearance:none;width:100%;height:8px;margin:12px 0;background:var(--line);border:none;border-radius:8px;overflow:hidden}
+progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:#309cff}
+summary{cursor:pointer;font-weight:600}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:24px;width:min(540px,94vw)}
+dialog::backdrop{background:#020615ad}dialog label{margin:12px 0}dialog input:not([type=checkbox]){flex:1;cursor:text}dialog p{margin:14px 0;overflow-wrap:anywhere}
+.data{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;font-size:14px}
+.data b{font-weight:600}.data span{text-align:right}
+code{overflow-wrap:anywhere}
+@media(max-width:1080px){.layout{grid-template-columns:1fr}.picker{min-height:0}}
+@media(max-width:680px){header{padding:10px 4%;gap:8px}header small{order:4;width:100%;font-size:11px}header button{margin-left:auto}nav{order:3;width:100%}nav a{padding:9px 18px}main{padding:18px 4%}.picker{display:block}aside{display:flex;flex-wrap:wrap;gap:4px;border:0}aside button{width:auto;padding:8px;font-size:13px}aside button small{margin:0}.row .end{margin-left:0}.data{grid-template-columns:1fr;gap:4px}.data span{text-align:left}section,article,.foot{padding:16px}h1{font-size:25px}.row{gap:8px}}
+</style>
+<body>
+<header><div class="brand"><img src="../../src/web/cortex-icon.png" width="43" height="43" alt="">Cortex</div>
+<nav><a href="#ingest">Ingest</a><a href="#admin">Admin</a></nav>
+<small>Offline prototype · Sample data</small>
+<button onclick="this.textContent=document.body.classList.toggle('light')?'Dark mode':'Light mode'">Light mode</button></header>
+<main></main><dialog></dialog>
+<script>
+const $=s=>document.querySelector(s), modal=$('dialog')
+const groups=[
+ ['Conversations','Choose individual chats from your workstations.', ['Replication criteria','Codex · Studio PC'],['Review experiment results','Claude · Studio PC'],['Project planning','ChatGPT · MacBook']],
+ ['GitHub','Select connected repositories.', ['amperie/cortex','main'],['lab/experiments','main']],
+ ['Watched folders','Choose folders monitored by a workstation.', ['Research notes','Studio PC · Markdown'],['Chat exports','MacBook · ChatGPT']],
+ ['MLflow','Choose experiments on the local tracking server.', ['Blind 6.2 replication','Local · 15 runs'],['Baseline sweep','Local · 8 runs']],
+ ['Google Drive','Choose folders within the connected account.', ['Lab reports','My Drive / Research'],['Protocols','Shared drive · Lab']]
+]
+const all=groups.flatMap(([g,desc,...items],i)=>items.map(([name,note],j)=>({name,note,i,id:i+'-'+j})))
+const chosen=new Set(['0-0','0-1','1-0','2-0','3-0'])
+const rates=['15 minutes','1 hour','12 hours','24 hours','7 days']
+let tab=0,saved=['0-0','1-0','2-0'],rate='1 hour',enabled=true,changed=false,run=[],ticks=0,state='Ready',timer,notice='',check=''
+const admin=()=>location.hash==='#admin'
+const names=ids=>all.filter(x=>ids.includes(x.id)).map(x=>x.name).join(' · ')
+const row=(a,b,c='',warn=false)=>'<div class="data line"><div><b>'+a+'</b><small>'+c+'</small></div><span class="'+(warn?'warn':'')+'">'+b+'</span></div>'
+const panel=(title,html)=>'<section class=box><h2>'+title+'</h2><div class=gap>'+html+'</div></section>'
+function schedule(){
+ return '<div class="row"><h2>Scheduled ingest</h2><span class="tag end">'+(enabled?'Enabled':'Paused')+'</span></div><p class=space><b>Every '+rate+'</b> · '+saved.length+' selections</p><small>'+names(saved)+'</small><div class=gap>'+row('Next run',enabled?(changed?'Due now':'15:00 UTC'):'Paused')+row('Last run','14:00 UTC · Completed')+'</div><button class=link onclick="loadSaved()">Edit selection in Ingest →</button>'
+}
+function draw(){
+ document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash===(admin()?'#admin':'#ingest')))
+ $('main').innerHTML='<div class="row kicker">Research workspace <span> / </span> Live database</div>'+(admin()?dashboard():ingest())
+ if(!admin())statusView()
+}
+function ingest(){
+ const g=groups[tab]
+ return '<div class="row"><h1>Ingest</h1><button class=end onclick="agent()">Configure & download agent</button></div><p class=dim>Choose what to import now or use for future runs.</p><div class=layout><div class=stack><div class=box><div class="row foot"><h2>Sources</h2><span class="end dim">'+chosen.size+' selected across '+new Set([...chosen].map(x=>x[0])).size+' groups</span></div><div class=picker><aside>'+groups.map(([name],i)=>'<button class="'+(i===tab?'active':'')+'" aria-pressed="'+(i===tab)+'" onclick="tab='+i+';draw();document.querySelectorAll(\'aside button\')['+i+'].focus()">'+name+'<small class=end>'+all.filter(x=>x.i===i&&chosen.has(x.id)).length+'/'+(groups[i].length-2)+'</small></button>').join('')+'</aside><article><h2>'+g[0]+'</h2><small>'+g[1]+'</small><div class=gap>'+all.filter(x=>x.i===tab).map(x=>'<label class=line><input type=checkbox id="s'+x.id+'" '+(chosen.has(x.id)?'checked':'')+' onchange="toggle(this)"><span>'+x.name+'<small>'+x.note+'</small></span></label>').join('')+'</div><button class=link onclick="bulk(true)">Select listed</button> &nbsp; <button class=link onclick="bulk(false)">Clear group</button></article></div><div class=foot><small>'+ (names([...chosen])||'Select at least one item.')+'</small><div class="row gap"><button onclick="check=\'All selected sources are reachable in this example. No import started.\';draw()" '+(!chosen.size?'disabled':'')+'>Check sources</button><button class="primary end" onclick="start()" '+(!chosen.size||state==='Running'?'disabled':'')+'>Start ingest</button></div><small role=status>'+check+'</small></div></div>'+
+ '<section class=box><div class=row><h2>Scheduled default</h2><a class="link end" href="#admin">View in Admin →</a></div><p class=space>'+saved.length+' saved selections · Every '+rate+' · '+(enabled?'Enabled':'Paused')+'</p><button onclick="review()" '+(!chosen.size?'disabled':'')+'>Save as default scheduled ingest</button><small class=gap role=status>'+notice+'</small></section></div><div class=stack><section class=box id=status></section>'+panel('Workstation agent','<p>Studio PC · Connected</p><small>Last contact 18 seconds ago</small><div class="row gap"><button onclick="agent()">Agent settings</button><button class=link onclick="instructions()">Install instructions →</button></div>')+'</div></div>'
+}
+function toggle(el){chosen[el.checked?'add':'delete'](el.id.slice(1));check=notice='';draw();document.getElementById(el.id).focus()}
+function bulk(on){all.filter(x=>x.i===tab).forEach(x=>chosen[on?'add':'delete'](x.id));check=notice='';draw()}
+function start(){run=all.filter(x=>chosen.has(x.id));ticks=0;state='Running';draw();timer=setInterval(()=>{if(++ticks>=run.length*5){clearInterval(timer);state='Completed';draw()}else statusView()},1000)}
+function statusView(){
+ if(admin())return
+ const focused=document.activeElement.id==='stop'
+ const done=Math.floor(ticks/5),active=state==='Running'
+ $('#status').innerHTML='<div class=row><h2>Ingest activity</h2><span class="tag end">'+state+'</span></div>'+(run.length?
+ '<div class="row gap"><b>'+done+' of '+run.length+' selections finished</b><small class=end>'+ticks+'s elapsed</small></div><progress aria-label="Finished selections" max="'+run.length+'" value="'+done+'"></progress><small role=status>'+(active?['Checking','Reading','Importing','Indexing','Verifying'][ticks%5]+' · '+run[done].name:state==='Stopped'?'Completed imports were kept.':'All selected items are searchable.')+'</small><div class=gap>'+run.map((x,i)=>row(x.name,i<done?'Complete':active?i===done?'In progress':'Waiting':'Unfinished')).join('')+'</div>':'<p class=space>No ingest running.</p><small>Start an ingest to follow each source through import and indexing.</small>')+'<button id=stop class="gap wide" onclick="stopRun()" '+(active?'':'disabled')+'>Stop ingest</button><small class=gap>Manual runs use the selection at start. Later changes apply to the next run.</small>'
+ if(focused&&active)$('#stop').focus({preventScroll:true})
+}
+function openBox(title,content){
+ modal.innerHTML='<div class=row><h2>'+title+'</h2><button class=end onclick="modal.close()">Close</button></div>'+content
+ if(!modal.open)modal.showModal()
+}
+function stopRun(){openBox('Stop this ingest?','<p>Keep completed imports and skip unfinished work. Future scheduled runs are unaffected.</p><button onclick="halt()">Confirm stop</button>')}
+function halt(){if(state==='Running'){clearInterval(timer);state='Stopped'}modal.close();draw()}
+function review(){
+ openBox('Replace scheduled default?','<p class=dim>Research workspace · Live database</p><h3>Currently saved</h3><p>'+names(saved)+'</p><h3>New selection</h3><p>'+names([...chosen])+'</p><label>Run every <select id=rate>'+rates.map(r=>'<option '+(rate===r?'selected':'')+'>'+r+'</option>').join('')+'</select></label><label><input type=checkbox id=enabled '+(enabled?'checked':'')+'>Enable schedule</label><p class=warn>A changed, enabled schedule is due immediately. Only listed selections are included.</p><button class=primary onclick="save()">Save scheduled default</button>')
+}
+function save(){
+ changed=changed||names(saved)!==names([...chosen])||rate!==$('#rate').value||enabled!==$('#enabled').checked
+ saved=[...chosen];rate=$('#rate').value;enabled=$('#enabled').checked;modal.close();notice='Saved for this preview. Check Admin for the next run.';draw()
+}
+function loadSaved(){if(names(saved)!==names([...chosen])&&!confirm('Replace your manual selection with the saved schedule?'))return;chosen.clear();saved.forEach(id=>chosen.add(id));check='Loaded the saved schedule into the manual selection.';notice='';location.hash='ingest'}
+function dashboard(){
+ return '<div class=row><h1>Admin</h1><span class="end dim">Example snapshot · 14:24 UTC</span></div><p class=warn>MacBook has missed its check-ins. Chat exports may be out of date.</p><div class=layout><div class=stack>'+
+ panel('Backend components',row('Containers','4 of 4 running','API, database, encoder and local model')+row('API & database','Responding','Read and write checks passed')+row('Encoder','Ready','Embedding requests accepted')+row('Local model','Ready','Responded to a test request')+row('Ingest worker',state==='Running'?'Running manual ingest':'Idle','Live database'))+
+ panel('Models & GPUs',row('Local answer model','Loaded','Qwen · GPU 0')+row('Text encoder','Loaded','BGE · GPU 1')+row('GPU 0 · Memory','14 / 24 GB used')+row('GPU 1 · Memory','3 / 12 GB used')+'<details><summary>Model routing by task</summary>'+row('Answer questions','Local · Qwen')+row('Name topics','Local · Qwen')+row('Embed passages','Local · BGE')+'</details>')+
+ panel('Installed agents · Last 24 hours',row('Studio PC · Windows','Connected','Last contact 18 seconds ago · Scans every 60 seconds')+row('MacBook · macOS','Overdue','Last contact 3 hours ago · Scans every 60 seconds',true)+'<button class=link onclick="agent()">Review agent configuration →</button>')+'</div><div class=stack><section class=box>'+schedule()+'</section>'+
+ panel('Source connections','<div class=kicker>Watched folders</div>'+row('Research notes','Watching','Studio PC · Markdown')+row('Chat exports','Waiting for agent','MacBook · ChatGPT',true)+'<div class="kicker space">GitHub repositories</div>'+row('amperie/cortex','Connected','main')+row('lab/experiments','Connected','main')+'<div class="kicker space">Google Drive</div>'+row('Research account','Connected','Lab reports · Protocols')+'<div class="kicker space">MLflow</div>'+row('Local tracking server','Connected','2 experiments')+'<a href="#ingest" class=link>Choose sources in Ingest →</a>')+'</div></div>'
+}
+function agent(){
+ openBox('Workstation agent','<p>Research workspace · Windows or macOS</p><label>Device <select><option>Studio PC</option><option>MacBook</option></select></label><label>Cortex URL <input value="https://cortex.example"></label><label>Scan interval (seconds) <input type=number min=5 max=300 value=60></label><label><input type=checkbox checked>Include Codex conversations</label><label><input type=checkbox checked>Watch configured folders</label><label><input type=checkbox checked>Start at sign-in</label><details><summary>Local paths</summary>'+['Codex home','Folder inbox','Checkpoint file'].map(s=>'<label>'+s+'<input placeholder="Use device default"></label>').join('')+'</details><p class=dim>Preview only. No settings are sent and no installer is created.</p><div class=row><button class=primary onclick="packagePreview()">Save & download agent</button><button onclick="instructions()">Install instructions</button></div><p id=packageNote role=status></p>')
+}
+function packagePreview(){$('#packageNote').textContent='Download preview · Configured ZIP for '+modal.querySelector('select').value+' · Windows and macOS'}
+function instructions(){
+ openBox('Install the agent','<p>Install Node.js 22.15 or later. Extract the configured ZIP into a permanent folder. Run the install command from that folder.</p><h3>Windows · PowerShell</h3><p><code>.&#92;windows-agent.ps1 install</code></p><h3>macOS · Terminal</h3><p><code>sh mac-agent.sh install</code></p><p>Installation starts the agent. Replace <code>install</code> with <code>status</code>, <code>start</code> or <code>stop</code> to manage it. Confirm the first check-in in Admin.</p><button onclick="agent()">Configure & download</button>')
+}
+onhashchange=()=>{modal.close();draw();scrollTo(0,0)}
+draw()
+</script></body></html>
