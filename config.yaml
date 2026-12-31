@@ -322,7 +322,7 @@ personalDrive:
 mlflowTrackers:
   - label: NURESA Databricks
     account: nuresa
-    tracking_uri: databricks://nuresa
+    tracking_uri: databricks
 syncSources:
   blind-6-2:
     enabled: false

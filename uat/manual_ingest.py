@@ -109,7 +109,7 @@ def catalog(db, config, home, corpus):
             client=MlflowClient(tracking_uri=uri)
             experiments=list(paged(lambda token:client.search_experiments(max_results=100,page_token=token)))
         except Exception:
-            reason=f"Check the {urlsplit(uri).netloc} Databricks profile on the ingest host and refresh." if uri.startswith("databricks://") else "Check the tracking server and refresh."
+            reason="Check DATABRICKS_HOST and DATABRICKS_TOKEN in the ingest host's Cortex .env and refresh." if uri=="databricks" else "Check the tracking server and refresh."
             add("mlflow-experiment",[ac,uri],origin,ac,None,unavailable="Could not list experiments. "+reason)
             continue
         if not experiments:

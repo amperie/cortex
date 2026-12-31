@@ -127,6 +127,11 @@
     <nav id="review-tabs" aria-label="Review views"><button data-view="overview">Overview</button> <button data-view="ingest">Ingest</button> <button data-view="explore">Explore</button> <button data-view="queries">Queries</button> <button data-view="compare">Compare</button> <button data-view="maintenance">Maintenance</button> <button data-view="admin">Admin</button></nav>
     <section id="ingest" hidden><h2>Import into Cortex</h2>
       <style>#ingest .source-row{padding:.6rem 0;border-bottom:1px solid #8884}#ingest .source-row details{margin:.35rem 1.5rem}#ingest .source-row details label:not([hidden]){display:block;margin:.2rem 0}#ingest-preview{line-height:1.6}</style>
+      <form id="workspace-name"><fieldset><legend>Workspace name</legend>
+        <label>Account <select name="account" required></select></label>
+        <label>Display name <input name="displayName" maxlength="100" placeholder="Use account ID"></label>
+        <button>Save name</button> <output role="status"></output>
+      </fieldset></form>
       <form id="manual-ingest">
         <fieldset><legend>Destination</legend>
           <label><input type="radio" name="destination" value="new" checked> New ingest database</label>
@@ -469,25 +474,25 @@ sh mac-agent.sh stop</pre>
         updateRunReview(data,databases.runs);
         const scopes=[...data.projects,...data.chats,...data.documentScopes];
         const accounts=[...new Set([...scopes,...data.feeds].map(r=>r.account))].sort();
-        function options(select,values,preferred){
-          if(select.length!==values.length || values.some((v,i)=>select.options[i].value!==v))
-            select.replaceChildren(...values.map(v=>new Option(v,v)));
+        function options(select,values,preferred,labels={}){
+          if(select.length!==values.length || values.some((v,i)=>select.options[i].value!==v || select.options[i].text!==(Object.hasOwn(labels,v)?labels[v]:v)))
+            select.replaceChildren(...values.map(v=>new Option(Object.hasOwn(labels,v)?labels[v]:v,v)));
           if(values.includes(preferred))select.value=preferred;
         }
         const inspectorAccount=document.querySelector("#inspector-account");
         const oldAccount=inspectorAccount.value,accountKey='inspector-account:'+databaseSelection;
-        options(inspectorAccount,accounts,oldAccount||sessionStorage.getItem(accountKey));
+        options(inspectorAccount,accounts,oldAccount||sessionStorage.getItem(accountKey),data.workspaceNames);
         inspectorAccount.oninput=()=>sessionStorage.setItem(accountKey,inspectorAccount.value);
         if(oldAccount!==inspectorAccount.value && document.querySelector('#inspector-panel').open)
           inspectorAccount.dispatchEvent(new Event('change'));
-        options(knowledgeAccount,accounts,knowledgeAccount.value);
+        options(knowledgeAccount,accounts,knowledgeAccount.value,data.workspaceNames);
         const memoryAccount=document.querySelector("#memory-search [name=workspace]");
-        options(memoryAccount,accounts,memoryAccount.value||knowledgeAccount.value);
+        options(memoryAccount,accounts,memoryAccount.value||knowledgeAccount.value,data.workspaceNames);
         for(const f of document.querySelectorAll('#evidence-search,#analysis-review form')){
           const a=f.elements.account,p=f.elements.project;
           const hash=new URLSearchParams(location.hash.slice(1));
           const initial=!a.length && f.id==='evidence-search';
-          options(a,accounts,initial?hash.get('account'):a.value);
+          options(a,accounts,initial?hash.get('account'):a.value,data.workspaceNames);
           const projects=preferred=>options(p,[...new Set(scopes.filter(r=>r.account===a.value).map(r=>r.project))].sort(),preferred);
           projects(initial?hash.get('project'):p.value);
           a.onchange=()=>projects(null);

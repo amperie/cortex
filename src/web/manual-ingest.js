@@ -1,5 +1,5 @@
 (()=>{
-  const tab=document.querySelector('#ingest'),form=tab.querySelector('form'),list=form.querySelector('#ingest-sources');
+  const tab=document.querySelector('#ingest'),form=tab.querySelector('#manual-ingest'),list=form.querySelector('#ingest-sources');
   const status=form.querySelector('output'),run=form.querySelector('#ingest-run'),name=form.elements.databaseName;
   const preset=document.querySelector('#ingest-preset');
   const agent=document.querySelector('#agent-settings'),fields=agent.elements,download=document.querySelector('#agent-download');
@@ -16,10 +16,22 @@
       live.textContent=phase+' · Last successful sync: '+(s?.last_success?new Date(s.last_success).toLocaleString():'none reported');
     }catch{if(epoch===statusRead)live.textContent='Agent status unavailable'}
   }
+  const naming=document.querySelector('#workspace-name'),accountPicker=naming.elements.account,display=naming.elements.displayName;
+  let aliases={},accountOptions='';
+  const labelFor=id=>Object.hasOwn(aliases,id)?aliases[id]:id;
+  accountPicker.onchange=()=>{display.value=labelFor(accountPicker.value);naming.querySelector('output').textContent=''};
+  naming.onsubmit=async event=>{
+    event.preventDefault();
+    try{
+      const result=await api('manual-ingest',{action:'rename-workspace',account:accountPicker.value,displayName:display.value});
+      aliases=result.workspaceNames;accountOptions='';await load();await window.refresh();
+      naming.querySelector('output').textContent='Workspace name saved';
+    }catch(error){naming.querySelector('output').textContent=error.message}
+  };
   function selectAgent(){
     const profile=profiles.find(p=>p.settings.device===fields.device.value);
     if(!profile){download.removeAttribute('href');return}
-    fields.account.replaceChildren(...profile.accounts.map(a=>new Option(a,a)));
+    fields.account.replaceChildren(...profile.accounts.map(a=>new Option(labelFor(a),a)));
     for(const [key,value] of Object.entries(profile.settings)){
       if(fields[key].type==='checkbox')fields[key].checked=value;
       else fields[key].value=value;
@@ -127,7 +139,7 @@
     run.textContent=live?'Run ingest into live database':'Run ingest';
   }
   function render(sources){
-    const key=JSON.stringify(sources);if(key===signature)return;
+    const key=JSON.stringify([sources,aliases]);if(key===signature)return;
     const prior=new Map(Array.from(list.querySelectorAll('.source'),c=>[c.value,{checked:c.checked,filter:c.closest('.source-row').querySelector('[data-filter]')?.value,
       chats:new Set(Array.from(c.closest('.source-row').querySelectorAll('details input:checked'),b=>b.value))}]));
     list.replaceChildren();signature=key;
@@ -199,7 +211,7 @@
         const f=document.createElement('input');f.type='search';f.placeholder=s.filter+' (all)';f.maxLength=512;
         f.dataset.filter='';f.setAttribute('aria-label',s.filter+' for '+s.label);f.value=prior.get(s.id)?.filter||'';row.append(' ',f);
       }
-      if(s.detail||s.account){const detail=document.createElement('small');detail.textContent=s.detail||'Account '+s.account;row.append(detail)}
+      if(s.detail||s.account){const detail=document.createElement('small');detail.textContent=(s.detail||'Account '+s.account).replace('Account '+s.account,'Workspace '+labelFor(s.account));row.append(detail)}
       if(s.unavailable)row.append(' · '+s.unavailable);
       if(s.unavailable&&!inlineStatus(s)){offline.append(row);continue}
       const name=group(s);
@@ -245,6 +257,15 @@
     try{
       const state=await api('manual-ingest');
       if(version!==generation)return;
+      aliases=state.workspaceNames||{};
+      const ids=[...new Set([...(state.accounts||[]),...state.sources.map(s=>s.account).filter(Boolean)])].sort();
+      const key=JSON.stringify([ids,aliases]);
+      if(key!==accountOptions){
+        const previous=accountPicker.value;accountOptions=key;
+        accountPicker.replaceChildren(...ids.map(id=>new Option(labelFor(id)===id?id:labelFor(id)+' ('+id+')',id)));
+        accountPicker.value=ids.includes(previous)?previous:ids.includes('codex-w11')?'codex-w11':ids[0]||'';
+        accountPicker.onchange();
+      }
       render(state.sources);busy=state.pending;showOutcomes(state);
       status.textContent=[state.pending?'Queued or running':state.phase,state.database,state.detail].filter(Boolean).join(' · ') ||
         (state.sources.length?'Ready':'Waiting for source inventory');

@@ -11,6 +11,9 @@ Cortex turns imported chats, documents and experiment records into searchable pa
 
 ## Running a one-time ingest
 
+In **Ingest → Workspace name**, choose the source account, enter its display name, and select **Save name**. Cortex stores the name centrally for existing and future runs. Clear the field and save to restore the account ID. Source grants, project names and citation links continue to use their original identifiers.
+
+
 Open **Ingest** and choose a destination. **New ingest database** starts with an editable timestamped name. **Live database** uses the existing archive and its chat import rules. A run never replaces a named database. The button queues one request on the host and shows its current source, destination and outcome. Periodic ingestion schedules keep their existing settings.
 
 **Select available collections** checks reachable collections eligible for bulk selection. You can filter archived PDFs and web captures by title. Choose live Drive folders, GitHub repositories, and MLflow experiments individually. Each experiment includes runs and metric history.
@@ -25,7 +28,7 @@ For **Local Codex chats**, expose the Windows Codex `sessions` and `archived_ses
 
 **MLflow experiments** queries the tracking servers in `syncSources` on refresh. Select an experiment by name to import its runs and metric history. Previously enrolled experiments retain their configured parameter and metric filters. Newly discovered experiments include all recorded parameters and metrics. **MongoDB collections** lists the separately configured research-state collections.
 
-Additional tracking servers are listed in `mlflowTrackers`. The **NURESA Databricks** entry uses `databricks://nuresa`. Configure a Databricks CLI profile named `nuresa` for the account running the manual ingest service on the Z440, with read access to the NURESA workspace experiments. Verify access as that service user with `databricks experiments search-experiments --profile nuresa --limit 1`, then refresh sources. Cortex lists the experiments visible to that profile and imports those you select.
+Additional tracking servers are listed in `mlflowTrackers`. **NURESA Databricks** uses the `databricks` tracking URI. Set `DATABRICKS_HOST` to the HTTPS workspace URL and `DATABRICKS_TOKEN` to a token with experiment read access in the ingest host's Cortex `.env`. Refresh sources to list the experiments visible to that token and select which to import.
 
 **Check sources without importing** checks the selected conversations, source files, worker access, and destination. A new database requires a working `CORTEX_PROVISION_DSN`. Live imports honor existing project and chat exclusions. **Run ingest** repeats the checks before writing. A successful check describes source availability at that moment. The run reports its own completion and indexing status.
 

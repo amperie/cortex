@@ -12,7 +12,7 @@ function updateRunReview(data,runs){
   reviewChoices(reviewForm.elements.after,choices,choices.some(([id])=>id===databaseSelection)?databaseSelection:choices[0]?.[0]);
   const accounts=[...new Set([...data.projects,...data.chats,...data.documentScopes,...data.feeds].map(x=>x.account))];
   const scope=document.querySelector('.query-scope'),account=scope.querySelector('[name=account]'),project=scope.querySelector('[name=project]');
-  document.querySelector('#query-accounts').replaceChildren(...accounts.map(value=>new Option(value,value)));
+  document.querySelector('#query-accounts').replaceChildren(...accounts.map(value=>new Option(data.workspaceNames?.[value]||value,value)));
   account.oninput=()=>{
     const projects=[...new Set([...data.projects,...data.chats,...data.documentScopes].filter(r=>r.account===account.value).map(r=>r.project).filter(Boolean))];
     document.querySelector('#query-projects').replaceChildren(...projects.map(value=>new Option(value,value)));
@@ -20,7 +20,7 @@ function updateRunReview(data,runs){
   };
   if(!account.value&&accounts.length===1)account.value=accounts[0];
   account.oninput();
-  reviewChoices(reviewForm.elements.workspace,accounts.map(x=>[x,x]));
+  reviewChoices(reviewForm.elements.workspace,accounts.map(x=>[x,data.workspaceNames?.[x]||x]));
 }
 function advanced(parent,title,nodes){
   const details=el('details');details.append(el('summary',title),...nodes);parent.append(details);

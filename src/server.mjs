@@ -60,6 +60,10 @@ const llmConfig=config.routes && validateLlmConfig(catalog(config));
 validateInvestigation(config.investigation,llmConfig);
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 const controlPool=pool;
+async function workspaceNames(){
+  const {rows}=await controlPool.query('SELECT account,display_name FROM workspace_names');
+  return Object.fromEntries(rows.map(r=>[r.account,r.display_name]));
+}
 async function sourceProfiles(section,legacyFile){
   return !process.env.CORTEX_CONFIG && legacyFile ? JSON.parse(await readFile(legacyFile,'utf8')) : config[section]??[];
 }
@@ -336,7 +340,7 @@ http
         return send(200,{runs:rows});
       }
       const replayDir=process.env.CORTEX_REPLAY_CONTROL;
-      if(req.method==='GET' && path==='/api/manual-ingest' && admin)return send(200,await manualState(replayDir));
+      if(req.method==='GET' && path==='/api/manual-ingest' && admin)return send(200,{...await manualState(replayDir),workspaceNames:await workspaceNames(),accounts:[...new Set(Object.values(devices).flatMap(d=>d.accounts||[]))]});
       if(req.method==='GET' && path==='/api/replay-status' && admin){
         if(!replayDir)return send(200,{phase:'Unavailable'});
         try{return send(200,JSON.parse(await readFile(replayDir+'/status.json','utf8')));}
@@ -392,6 +396,7 @@ http
             await pool.query("SELECT * FROM feeds ORDER BY device,account")
           ).rows,
           projects: (await pool.query("SELECT * FROM projects")).rows,
+          workspaceNames: await workspaceNames(),
           documentScopes: (await pool.query("SELECT DISTINCT account,coalesce(to_jsonb(documents)->'folder_source'->>'project','Unassigned') AS project FROM documents")).rows,
         });
       }
@@ -517,6 +522,16 @@ http
       if(path==='/api/manual-ingest' && req.method==='POST'){
         if(!admin)fail(403);
         if(!b || typeof b!=='object')fail(400);
+        if(b.action==='rename-workspace'){
+          if(typeof b.account!=='string'||!b.account||typeof b.displayName!=='string'||b.displayName.trim().length>100)fail(400);
+          const known=Object.values(devices).some(d=>d.accounts?.includes(b.account)) ||
+            (await manualState(replayDir)).sources.some(s=>s.account===b.account);
+          if(!known)fail(400);
+          const display=b.displayName.trim();
+          if(display && display!==b.account)await controlPool.query('INSERT INTO workspace_names VALUES($1,$2) ON CONFLICT(account) DO UPDATE SET display_name=excluded.display_name',[b.account,display]);
+          else await controlPool.query('DELETE FROM workspace_names WHERE account=$1',[b.account]);
+          return send(200,{workspaceNames:await workspaceNames()});
+        }
         if(b.action==='browse-drive')return send(200,await browseDrive(config.personalDrive?.mountPath,b.folder));
         if(b.action==='refresh'){
           if(!replayDir)fail(503);
