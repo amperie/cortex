@@ -41,6 +41,15 @@ class PersonalDriveTest(unittest.TestCase):
                 self.assertEqual(target.read_bytes(),b"new" if complete else b"old")
                 self.assertEqual((base/"blobs"/digest).read_bytes(),b"file")
 
+    def test_scheduled_whole_drive_includes_root_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"drive";notes=root/"notes";notes.mkdir(parents=True)
+            (root/"root.txt").write_bytes(b"root");(notes/"detail.md").write_bytes(b"detail")
+            archive=Path(tmp)/"archive"
+            with self.assertRaises(ValueError):capture_selected(root,"owner",["."],archive)
+            captured=capture_selected(root,"owner",["."],archive,whole=True)
+            self.assertEqual({r["path"] for r in captured["items"]},{"root.txt","notes","notes/detail.md"})
+
     def test_retry_reads_only_selected_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)/"drive"

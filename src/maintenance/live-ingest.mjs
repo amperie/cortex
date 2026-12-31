@@ -70,7 +70,7 @@ export async function changeLiveIngest(pool,{action,confirm}){
       source_records, source_versions, source_changes, source_coverage, evidence_sets, evidence_set_members,
       evidence_questions, research_import_skips, shadow_decisions, import_decisions, maintenance_sweeps,
       maintenance_items, maintenance_reviews, markdown_scans, markdown_staging, google_drive_cursor, investigation_publications${embeddings?', passage_embeddings':''}`);
-    await db.query('UPDATE watched_folders SET checked=NULL,errors=NULL,upload_errors=NULL');
+    await db.query('UPDATE watched_folders SET checked=NULL,errors=NULL,upload_errors=NULL,scheduled_scan=NULL');
     await db.query('UPDATE state SET revision=revision+1 WHERE id=1');
     await db.query("UPDATE live_ingest_gate SET phase='paused' WHERE id");
     await db.query('COMMIT');

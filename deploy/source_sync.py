@@ -27,6 +27,7 @@ def sync_one(source):
     from cortex_logging import log
 
     with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+        if connection.execute("SELECT FROM ingest_schedules WHERE account=%s",(source["account"],)).fetchone() is not None:return
         counts = sync(source, connection)
     log.info("sources.synced", extra={"fields": counts})
 

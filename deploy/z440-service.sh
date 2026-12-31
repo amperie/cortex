@@ -16,7 +16,7 @@ case "$1" in
     "${app[@]}" stop || status=$?
     "${memory[@]}" stop || status=$?
     exit "$status" ;;
-  local-model|passage-index|source-sync|replay|manual-ingest)
+  local-model|passage-index|source-sync|replay|manual-ingest|automated-ingest)
     set -a
     . "$SERVICE_SECRETS"
     set +a
@@ -26,6 +26,7 @@ case "$1" in
       passage-index) exec node "$release/deploy/run-passage-index.mjs" ;;
       source-sync) exec "$RESEARCH_PYTHON" "$release/deploy/source_sync.py" ;;
       replay) exec bash "$release/uat/run.sh" --run ;;
+      automated-ingest) exec "$RESEARCH_PYTHON" "$release/uat/manual_ingest.py" scheduled ;;
       manual-ingest) exec "$RESEARCH_PYTHON" "$release/uat/manual_ingest.py" run ;;
     esac ;;
   passage-encoder) exec "$ENCODER_PYTHON" "$release/deploy/cpu-embeddings.py" ;;

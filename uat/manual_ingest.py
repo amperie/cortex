@@ -35,7 +35,7 @@ def save(path, value):
             time.sleep(.05*(attempt+1))
 
 
-def catalog(db, config, home, corpus):
+def catalog(db, config, home, corpus, *, workspace=None, kinds=None, all_chats=False):
     sources = {}
     def add(kind, key, label, account, data, filter="", unavailable="", opt_in=False):
         ident = hashlib.sha256(json.dumps([kind,key], sort_keys=True).encode()).hexdigest()
@@ -88,7 +88,7 @@ def catalog(db, config, home, corpus):
     trackers={key:{} for key in labels}
     for name,source in config.get("syncSources",{}).items():
         trackers.setdefault((source["account"],source["tracking_uri"]),{})[str(source["experiment_id"])]=source
-        if source.get("collection"):
+        if source.get("collection") and (kinds is None or "mongo-states" in kinds):
             try:
                 from pymongo import MongoClient
                 with MongoClient(os.environ[source.get("mongo_uri_env","CORTEX_NURESA_MONGO_URI")],serverSelectionTimeoutMS=5000) as mongo:
@@ -100,6 +100,7 @@ def catalog(db, config, home, corpus):
             add("mongo-states",[name,"mongo-states"],source["mongo_db"]+"."+source["collection"],source["account"],source,
                 unavailable=reason,opt_in=source.get("enabled") is not True)
     for (ac,uri),enrolled in trackers.items():
+        if kinds is not None and "mlflow-experiment" not in kinds:continue
         origin=urlsplit(uri).hostname or ac
         if urlsplit(uri).port:origin+=":"+str(urlsplit(uri).port)
         origin=labels.get((ac,uri),origin)
@@ -144,7 +145,7 @@ def catalog(db, config, home, corpus):
         reason="Folder disabled" if not enabled else "" if root and (root/folder).is_dir() else "Runs on its enrolled worker"
         add("folder-"+kind,[dev,str(fid)],folder,ac,(dev,root,folder,str(fid),origin),"" if kind=="markdown" else "Exact project",reason)
     for meta,data in sources.values():
-        if data is None:continue
+        if data is None or (workspace and (meta["account"]!=workspace or meta["kind"].startswith("folder-") or (kinds is not None and not all_chats and meta["kind"] not in kinds))):continue
         kind=meta["kind"].removeprefix("folder-")
         if kind in ("codex-local","chatgpt-export","claude-export") and not meta["unavailable"]:
             if meta["kind"].startswith("folder-"):
@@ -186,14 +187,14 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None):
             record("skipped",ident,"Source disappeared from inventory")
             continue
         meta,data=sources[ident]
-        meta=meta|{"id":ident,"retryKeys":choice.get("retryKeys")}
+        meta=meta|{"id":ident,"retryKeys":choice.get("retryKeys"),"wholeDrive":job.get("scheduled") and meta["kind"]=="w11-drive" and "folders" not in choice}
         if meta["unavailable"]:
             record("deferred",meta["label"],meta["unavailable"])
             continue
         if (meta["optIn"] and choice.get("enableOnce") is not True) or ident in seen or not isinstance(scope,str) or len(scope)>512 or (scope and not meta["filter"]):
             raise ValueError("Invalid or unavailable source")
         if meta["kind"]=="w11-drive":
-            data=(*data,choice.get("folders"))
+            data=(*data,choice.get("folders",["."] if job.get("scheduled") else None))
         if "chats" in meta:
             eligible={c["id"] for c in meta["chats"] if not scope or c["project"]==scope}
             chosen=choice.get("chatIds",sorted(eligible))
@@ -480,7 +481,7 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
         mount,owner,folders=data
         archive=home/"drive-sources"
         failures=[]
-        manifest=capture_selected(mount,owner,folders,archive,lambda path,exc:failures.append(dict(state="failed",item=path,reason=failure_reason(exc))),only=keys)
+        manifest=capture_selected(mount,owner,folders,archive,lambda path,exc:failures.append(dict(state="failed",item=path,reason=failure_reason(exc))),only=keys,whole=meta.get("wholeDrive",False))
         return failures+import_drive_items(db,archive,account,manifest)
     elif kind=="mounted-drive":
         root,m=data
@@ -664,4 +665,7 @@ if __name__=="__main__":
     control.mkdir(exist_ok=True)
     with (control/"lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        process_request(home,control)
+        if sys.argv[1:]==["scheduled"]:
+            from automated_ingest import run_due
+            run_due(home,control)
+        else:process_request(home,control)

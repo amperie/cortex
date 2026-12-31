@@ -320,6 +320,7 @@
         accountPicker.value=ids.includes(previous)?previous:ids.includes('codex-w11')?'codex-w11':ids[0]||'';
         accountPicker.onchange();
       }
+      window.updateAutomatedIngest?.(state,ids,aliases);
       render(state.sources);busy=state.pending;showOutcomes(state);
       if(busy)resumeChats.disabled=true;
       if(watching && Date.now()>=nextProgress){nextProgress=Date.now()+5000;void checkProgress()}
@@ -328,6 +329,7 @@
     }catch(error){if(version===generation)status.textContent=error.message}
     update();
   }
+  document.querySelector('#auto-ingest')?.addEventListener('schedule-saved',()=>void load());
   async function refresh(){
     try{await api('manual-ingest',{action:'refresh'});await load()}catch(error){status.textContent=error.message}
   }

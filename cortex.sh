@@ -5,8 +5,8 @@ legacy="$HOME/.config/systemd/user"
 units=/etc/systemd/system
 here=$(cd "$(dirname "$0")" && pwd -P)
 core=(cortex-stack.service cortex-local-model.service cortex-passage-encoder.service)
-jobs=(cortex-manual-ingest cortex-import-worker cortex-source-sync cortex-passage-index cortex-replay)
-triggers=(cortex-manual-ingest.path cortex-import-worker.timer cortex-source-sync.timer cortex-passage-index.timer cortex-replay.path)
+jobs=(cortex-automated-ingest cortex-manual-ingest cortex-import-worker cortex-source-sync cortex-passage-index cortex-replay)
+triggers=(cortex-automated-ingest.timer cortex-manual-ingest.path cortex-import-worker.timer cortex-source-sync.timer cortex-passage-index.timer cortex-replay.path)
 ctl() { sudo systemctl "$@"; }
 userctl() {
   XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus" systemctl --user "$@"
@@ -114,7 +114,7 @@ sed '/^CORTEX_TAG=/d' "$SERVICE_SECRETS" > "$envtmp"
 printf '\nCORTEX_TAG=%s\n' "$tag" >> "$envtmp"
 mv "$envtmp" "$SERVICE_SECRETS"
 
-for name in manual-ingest stack local-model passage-encoder import-worker source-sync passage-index replay; do
+for name in automated-ingest manual-ingest stack local-model passage-encoder import-worker source-sync passage-index replay; do
   unit="cortex-$name.service"
   dropin="$units/$unit.d/10-migrated-environment.conf"
   if [[ -f "$dropin" ]]; then
@@ -124,6 +124,7 @@ for name in manual-ingest stack local-model passage-encoder import-worker source
   {
     printf '[Unit]\nDescription=Cortex %s\nAfter=network-online.target\nWants=network-online.target\nRequiresMountsFor=%s\n' "$name" "$base"
     if [[ $name == stack ]]; then
+      printf 'Wants=cortex-automated-ingest.timer\n'
       printf 'Wants=cortex-manual-ingest.path cortex-local-model.service cortex-passage-encoder.service\n'
     else
       printf 'PartOf=cortex-stack.service\nAfter=cortex-stack.service\nRequisite=cortex-stack.service\n'

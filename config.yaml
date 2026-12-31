@@ -459,6 +459,7 @@ deployment:
     researcher: ~/Programming/researcher/.venv/bin/python
     encoder: ~/Programming/nuresa/.venv-transfer/bin/python
   schedules:
+    automated-ingest: 1min
     import-worker: 1min
     source-sync: 15min
     passage-index: 5min

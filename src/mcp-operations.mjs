@@ -40,6 +40,7 @@ export const operations=[
   ['admin','delete_ingest','POST','delete-ingest','Permanently delete the named saved ingest. Confirmation must equal its exact name.',{name:str,confirm:str}],
   ['admin','ingest_sources','GET','manual-ingest','List configured sources and manual ingest status.',none],
   ['admin','browse_ingest_drive','POST','manual-ingest','List child folders on the mounted W11 Drive.',{action:z.literal('browse-drive'),folder:opt}],
+  ['admin','save_ingest_schedule','POST','manual-ingest','Save a workspace schedule and source selections. Use the current revision from ingest_sources, or zero for a new schedule.',{action:z.literal('save-schedule'),account:str,enabled:z.boolean(),minutes:z.union([z.literal(15),z.literal(60),z.literal(720),z.literal(1440),z.literal(10080)]),revision:z.number().int().nonnegative(),allChats:z.boolean(),groups:z.array(str),sources:z.array(z.object({id:str,chatIds:z.array(str).optional(),folders:z.array(str).optional(),filter:opt}))}],
   ['admin','refresh_ingest_sources','POST','manual-ingest','Refresh the manual source catalog.',{action:z.literal('refresh')}],
   ['admin','rename_workspace','POST','manual-ingest','Set a workspace display name. An empty name restores the account ID.',{action:z.literal('rename-workspace'),account:str,displayName:z.string().max(100)}],
   ['admin','saved_chat_progress','POST','manual-ingest','Check the original chat selection against its saved database.',{action:z.literal('chat-progress'),name:str}],

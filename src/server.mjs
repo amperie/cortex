@@ -1,3 +1,4 @@
+import {saveSchedule,scheduleInventory} from './ingestion/schedules.mjs';
 import {browseDrive,manualState,queueManual,savedChatProgress} from './ingestion/manual-ingest.mjs';
 import {uploadFolderFile} from './ingestion/folder-upload.mjs';
 import {agentDownload} from './agent/download.mjs';
@@ -224,7 +225,7 @@ http
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
         return res.end(await readFile(new URL('./web/guidance.html',import.meta.url)));
       }
-      if(req.method==='GET' && ['/manual-ingest.js','/query-methods.mjs','/query-lab.js','/topics-ui.js','/topic-graph.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/model-routing.js','/result-assessment.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
+      if(req.method==='GET' && ['/automated-ingest.js','/manual-ingest.js','/query-methods.mjs','/query-lab.js','/topics-ui.js','/topic-graph.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/model-routing.js','/result-assessment.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
         res.writeHead(200,{'Content-Type':'text/javascript'});
         return res.end(await readFile(new URL('./web'+path,import.meta.url)));
       }
@@ -348,7 +349,7 @@ http
           const {rows}=await pool.query('SELECT * FROM live_chat_skips($1,$2)',[source.account,JSON.stringify(source.chats.map(({id,project})=>({id,project})))]);
           source.liveSkips=Object.fromEntries(rows.map(r=>[r.id,r.reason]));
         }
-        return send(200,{...state,workspaceNames:await workspaceNames(),accounts:[...new Set(Object.values(devices).flatMap(d=>d.accounts||[]))]});
+        return send(200,{...state,scheduleFolders:await scheduleInventory(controlPool),schedules:(await controlPool.query('SELECT account,enabled,minutes,revision,selection,next_run,last_run,status FROM ingest_schedules ORDER BY account')).rows,workspaceNames:await workspaceNames(),accounts:[...new Set(Object.values(devices).flatMap(d=>d.accounts||[]))]});
       }
       if(req.method==='GET' && path==='/api/replay-status' && admin){
         if(!replayDir)return send(200,{phase:'Unavailable'});
@@ -564,6 +565,12 @@ http
         if(b.action==='chat-progress'||b.action==='resume-chats'){
           const open=name=>new pg.Pool({connectionString:databaseUrl(DATABASE_URL,name),max:1});
           return send(b.action==='resume-chats'?202:200,await savedChatProgress(controlPool,open,replayDir,b.name,b.action==='resume-chats'));
+        }
+        if(b.action==='save-schedule'){
+          const {sources}=await manualState(replayDir);
+          const inventory=[...sources.filter(s=>!s.kind.startsWith("folder-")),...await scheduleInventory(controlPool)];
+          const accounts=[...Object.values(devices).flatMap(d=>d.accounts||[]),...inventory.map(s=>s.account)];
+          return send(200,await saveSchedule(controlPool,b,inventory,accounts));
         }
         if(b.action==='rename-workspace'){
           if(typeof b.account!=='string'||!b.account||typeof b.displayName!=='string'||b.displayName.trim().length>100)fail(400);
@@ -862,8 +869,13 @@ http
       if(path==="/api/document")return send(200,await importDocument(pool,b));
       const capture=device && ['/api/discover','/api/import','/api/attachment'].includes(path);
       const selection=capture && !selected && req.headers['x-cortex-chat-selection'];
+      const ticket=capture&&!selected&&b.scanTicket;
       if(capture){
         query=chatQuery();
+        if(ticket){
+          if(!str(ticket,36)||!device[1].accounts.includes(b.account))fail(403);
+          query=chatQuery("EXISTS(SELECT FROM watched_folders f JOIN scheduled_folder_chats m ON m.folder_id=f.id WHERE f.enabled AND f.account=c.account AND m.chat=c.id AND f.scheduled_scan="+pg.escapeLiteral(ticket)+" AND f.device="+pg.escapeLiteral(device[0])+")");
+        }
         if(selection){
           if(typeof selection!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selection)||!device[1].accounts.includes(b.account))fail(403);
           const grant="SELECT 1 FROM worker_chat_requests g WHERE g.id="+pg.escapeLiteral(selection)+" AND g.device="+pg.escapeLiteral(device[0])+" AND g.database_name='' AND g.outcome IS NULL";
@@ -884,12 +896,23 @@ http
       const rev = (
         await db.query("SELECT revision FROM state WHERE id=1 FOR UPDATE")
       ).rows[0].revision;
+      if(ticket){
+        const folder=(await db.query("SELECT id,kind FROM watched_folders WHERE scheduled_scan=$1 AND account=$2 AND device=$3 AND enabled AND kind IN ('chatgpt-export','claude-export') FOR SHARE",[ticket,b.account,device[0]])).rows[0];
+        if(!folder)fail(403);
+        if(path==='/api/discover'){
+          if(b.feedKind!==folder.kind||!str(b.id))fail(403);
+          await db.query('INSERT INTO scheduled_folder_chats VALUES($1,$2) ON CONFLICT DO NOTHING',[folder.id,b.id]);
+        }else if(!(await db.query('SELECT FROM scheduled_folder_chats WHERE folder_id=$1 AND chat=$2',[folder.id,b.id])).rowCount)fail(403);
+      }
       if(selection && !(await db.query("SELECT 1 FROM worker_chat_requests WHERE id=$1 AND device=$2 AND account=$3 AND database_name='' AND outcome IS NULL AND chat_ids ? $4 FOR SHARE",[selection,device[0],b.account,b.id])).rowCount)fail(403);
       let groupProfile;
       let result = { revision: rev };
       if(['/api/markdown-start','/api/markdown-sync','/api/markdown-body'].includes(path) && device && !selected){
         if(b.revision!==rev)fail(409);
-        result=await markdownRequest(db,device[0],b,path.split('-').at(-1));
+        if(!b.scanTicket&&(await db.query('SELECT FROM ingest_schedules WHERE account=$1',[b.account])).rowCount)fail(409);
+        if(b.scanTicket&&!(await db.query("SELECT FROM watched_folders WHERE id=$1 AND device=$2 AND account=$3 AND scheduled_scan=$4 AND enabled AND kind='markdown' FOR SHARE",[b.folderId,device[0],b.account,b.scanTicket])).rowCount)fail(403);
+        try{result=await markdownRequest(db,device[0],b,path.split('-').at(-1),b.scanTicket?b.folderId:null);}
+        catch(error){log.warn('ingest.markdown_failed',{folder:b.folderId,device:device[0],reason:error.message});throw error}
       }else if(path==="/api/attachment" && device) {
         if(b.revision!==rev) fail(409);
         if(!str(b.id)||!str(b.turn)||!str(b.name)||!str(b.ref,64)||!["stored","too large","unavailable"].includes(b.status)) fail(400);
@@ -1068,7 +1091,7 @@ http
         if (b.complete === true)
           await db.query(
             "UPDATE chats SET imported=now(),replay_pending=false,selected_import=selected_import OR $3 WHERE account=$1 AND id=$2",
-            [b.account, b.id,Boolean(selection)],
+            [b.account, b.id,Boolean(selection||ticket)],
           );
       } else if (path === "/api/health" && device) {
         const uploadErrors=b.uploadErrors??null;
@@ -1078,10 +1101,12 @@ http
           "INSERT INTO feeds(device,account,kind,seen,errors,upload_errors) VALUES($1,$2,$3,now(),$4,$5) ON CONFLICT(device,account,kind) DO UPDATE SET seen=now(), errors=excluded.errors,upload_errors=excluded.upload_errors",
           [device[0], b.account, b.kind, b.errors,uploadErrors],
         );
+        if(!selected && b.folderId && b.scanTicket && b.revision===rev)await db.query('UPDATE watched_folders SET scheduled_scan=NULL WHERE device=$1 AND account=$2 AND id=$3 AND scheduled_scan=$4',[device[0],b.account,b.folderId,b.scanTicket]);
         if(!selected && b.folderId && b.revision===rev)await db.query('UPDATE watched_folders SET checked=now(),errors=$4,upload_errors=$5 WHERE device=$1 AND account=$2 AND id=$3 AND enabled',[device[0],b.account,b.folderId,b.errors,uploadErrors]);
       } else if (path === "/api/policy" && device) {
         if (b.ack === undefined) {
-          if(!selected && b.inbox===true)result.folders=(await db.query('SELECT id::text,kind,folder,origin,checked FROM watched_folders WHERE device=$1 AND account=$2 AND enabled ORDER BY id',[device[0],b.account])).rows;
+          if(!selected)result.scheduleManaged=!!(await db.query('SELECT FROM ingest_schedules WHERE account=$1',[b.account])).rowCount;
+          if(!selected && b.inbox===true)result.folders=(await db.query('SELECT id::text,kind,folder,origin,checked,scheduled_scan FROM watched_folders WHERE device=$1 AND account=$2 AND enabled AND (NOT $3 OR scheduled_scan IS NOT NULL) ORDER BY id',[device[0],b.account,result.scheduleManaged])).rows;
           if(!b.foldersOnly)result.chats = (
             await (manualWriter?controlPool:db).query(
               "SELECT id,choice FROM chats WHERE account=$1 AND choice IS NOT NULL",

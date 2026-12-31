@@ -158,7 +158,7 @@ async function upload(chat,account,revision,feed,policy){
   const state=cache[key],pendingFiles=[];
   let batch=[],bytes=0,uploaded=0,skipped=0,pending=false;
   async function flush(complete){
-    const receipt=await api("import",{account,id:chat.id,revision,complete,turns:batch.map(x=>x.turn)});
+    const receipt=await api("import",{account,id:chat.id,scanTicket:feed.scanTicket,revision,complete,turns:batch.map(x=>x.turn)});
     if(conf.pickerJob && !complete && Date.now()-lastProgress>15000){
       await api('worker-picker',{account,id:conf.pickerJob,progress:{item:chat.id}});
       lastProgress=Date.now();
@@ -204,7 +204,7 @@ async function upload(chat,account,revision,feed,policy){
       const {spoolBase64,...identity}=ref,refKey=hash(JSON.stringify(identity));
       if(entry.files?.includes(refKey))continue;
       const data=spoolBase64!==undefined?{bytes:Buffer.from(spoolBase64,"base64")}:await original(identity,chat.attachmentSource,feed);
-      const receipt=await api("attachment",{account,id:chat.id,turn:message.id,revision,ref:refKey,name:ref.name,
+      const receipt=await api("attachment",{account,id:chat.id,scanTicket:feed.scanTicket,turn:message.id,revision,ref:refKey,name:ref.name,
         status:data.bytes?"stored":data.status,base64:data.bytes?.toString("base64")});
       if(receipt.status==="unavailable")pending=true;
       else (entry.files??=[]).push(refKey);
@@ -319,16 +319,16 @@ async function cycle() {
       if(feed.files){
         revision=feed.revision;
         const key=JSON.stringify(['files',inboxRoot,feed.account,feed.folderId,revision]);
-        if(!needsScan(key,[{path:await filesPath(inboxRoot,feed.files.folder),recursive:true}]))continue;
+        if(!feed.files.scheduled_scan&&!needsScan(key,[{path:await filesPath(inboxRoot,feed.files.folder),recursive:true}]))continue;
         checkpointTouched=true;
         let uploadErrors=0;
-        errors=await syncFiles(inboxRoot,{...feed.files,account:feed.account},cache,body=>api('folder-file',{...body,account:feed.account,revision}),(path,error,stage)=>{
+        errors=await syncFiles(inboxRoot,{...feed.files,account:feed.account},cache,body=>api('folder-file',{...body,account:feed.account,revision,scanTicket:feed.files.scheduled_scan}),(path,error,stage)=>{
           if(stage==='upload')uploadErrors++;
           failed(path+': '+describe(error));
           log.warn('capture.folder_file_failed',{folder:feed.files.folder,path,stage,reason:describe(error)});
         });
         if(errors){passFailed=true;changes.remove(key)}
-        await api('health',{account:feed.account,kind:'files',errors:errors-uploadErrors,uploadErrors,folderId:feed.files.id,revision});
+        await api('health',{account:feed.account,kind:'files',scanTicket:feed.files.scheduled_scan,errors:errors-uploadErrors,uploadErrors,folderId:feed.files.id,revision});
         if(errors&&process.argv.includes('--once'))process.exitCode=1;
         continue;
       }
@@ -336,11 +336,11 @@ async function cycle() {
         revision=feed.revision;
         const key=JSON.stringify(['markdown',inboxRoot,feed.account,revision]);
         const roots=await Promise.all(feed.markdown.map(async f=>({path:await inboxPath(inboxRoot,f.folder),recursive:true})));
-        if(!needsScan(key,roots))continue;
+        if(!feed.scanTicket&&!needsScan(key,roots))continue;
         try{
-          await syncMarkdown(inboxRoot,feed.markdown,(path,data)=>api(path,{...data,account:feed.account,revision}));
+          await syncMarkdown(inboxRoot,feed.markdown,(path,data)=>api(path,{...data,account:feed.account,revision,...(feed.scanTicket&&{folderId:feed.folderId,scanTicket:feed.scanTicket})}));
         }catch(e){failed('Markdown scan: '+describe(e));changes.remove(key);errors++;log.warn('capture.markdown_failed',{reason:e.message})}
-        for(const f of feed.markdown)await api('health',{account:feed.account,kind:'markdown',errors,folderId:f.id,revision});
+        for(const f of feed.markdown)await api('health',{account:feed.account,kind:'markdown',scanTicket:feed.scanTicket,errors,folderId:f.id,revision});
         if(errors&&process.argv.includes('--once'))process.exitCode=1;
         continue;
       }
@@ -358,10 +358,11 @@ async function cycle() {
         if(!conf.manual && !scheduled.has(feed.account)){
           scheduled.add(feed.account);
           const markdown=(p.folders||[]).filter(f=>f.kind==='markdown');
-          if(markdown.length)feeds.push({account:feed.account,markdown,kind:'markdown',revision});
-          for(const f of (p.folders||[]).filter(f=>f.kind!=='markdown'))feeds.push({account:feed.account,folderId:f.id,kind:f.kind,folder:f.folder,lastScan:f.checked,revision,...(f.kind==='files'&&{files:f})});
+          if(p.scheduleManaged){for(const f of markdown)feeds.push({account:feed.account,markdown:[f],kind:'markdown',revision,folderId:f.id,scanTicket:f.scheduled_scan})}
+          else if(markdown.length)feeds.push({account:feed.account,markdown,kind:'markdown',revision});
+          for(const f of (p.folders||[]).filter(f=>f.kind!=='markdown'))feeds.push({account:feed.account,folderId:f.id,scanTicket:f.scheduled_scan,kind:f.kind,folder:f.folder,lastScan:f.checked,revision,...(f.kind==='files'&&{files:f})});
         }
-        if(feed.settingsOnly){applied.set(feed.account,revision);continue}
+        if(feed.settingsOnly||(p.scheduleManaged&&!conf.manual&&!feed.folderId)){applied.set(feed.account,revision);continue}
         checkpointTouched=true;
         cache["policy:" + feed.account]=p;
         chatRules=new Map(p.chats.map(c=>[c.id,c.choice]));
@@ -373,7 +374,7 @@ async function cycle() {
         applied.set(feed.account,revision);
       }
       const fileKey = (path) =>
-        JSON.stringify(["attachments-v1", feed.account, feed.kind, path]);
+        JSON.stringify([feed.scanTicket?"scheduled-attachments-v1":"attachments-v1", feed.account, feed.kind, path]);
       const pendingPaths=new Set();
       const checkpoint = probe
         ? null
@@ -402,7 +403,7 @@ async function cycle() {
         try{
           const policy = await api("discover", {
             account: feed.account,
-            ...metadata,sourcePath:attachmentSource?.source&&resolve(attachmentSource.source),sourceMember:attachmentSource?.entry,feedKind:feed.kind,needsManifest:!cache[JSON.stringify([feed.account,chat.id])]?.generation,
+            ...metadata,scanTicket:feed.scanTicket,sourcePath:attachmentSource?.source&&resolve(attachmentSource.source),sourceMember:attachmentSource?.entry,feedKind:feed.kind,needsManifest:!cache[JSON.stringify([feed.account,chat.id])]?.generation,
           });
           const key = JSON.stringify([feed.account, chat.id]);
           const rules = [chatRules.get(chat.id), projectRules.get(chat.project)];
@@ -410,7 +411,7 @@ async function cycle() {
             policy.revision !== revision ||
             policy.effective !== "include" ||
             rules.includes("skip") ||
-            (!(conf.manual && (conf.database||conf.selection)) && !rules.includes("include"))
+            (!feed.scanTicket && !(conf.manual && (conf.database||conf.selection)) && !rules.includes("include"))
           ) {
             delete cache[key];
             if(selected)result(chat.id,'skipped','Policy excluded this chat or changed during capture');
@@ -438,7 +439,7 @@ async function cycle() {
     }
     if (!probe && !feed.settingsOnly)
       try {
-        await api("health", { account: feed.account, kind: feed.kind, errors,...(feed.files && {uploadErrors:0}),folderId:feed.folderId,revision });
+        await api("health", { account: feed.account, kind: feed.kind, scanTicket:feed.scanTicket, errors,...(feed.files && {uploadErrors:0}),folderId:feed.folderId,revision });
       } catch (error) {
         failed('Reporting scan health: '+describe(error));
         errors++;

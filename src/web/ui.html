@@ -132,6 +132,30 @@
         <label>Display name <input name="displayName" maxlength="100" placeholder="Use account ID"></label>
         <button>Save name</button> <output role="status"></output>
       </fieldset></form>
+<style>
+        #auto-ingest { margin-block:1rem 1.5rem }
+        #auto-ingest fieldset { padding:1rem }
+        #auto-ingest legend { font-weight:bold }
+        #auto-ingest fieldset > label { display:inline-block; margin:0 1rem .5rem 0 }
+        #auto-ingest details { border-top:1px solid #8884; padding:.45rem 0 }
+        #auto-ingest summary { cursor:pointer }
+        #auto-ingest details > label { display:block; margin:.5rem 0 }
+        #auto-ingest .auto-chat-list { max-height:18rem; overflow:auto }
+      </style>
+      <form id="auto-ingest">
+  <fieldset><legend>Configure automated ingests</legend>
+    <p>Choose what Cortex imports into the live database on a schedule. Changes apply when you save.</p>
+    <label>Workspace <select aria-label="Workspace" name="workspace"></select></label>
+    <label>Run every <select aria-label="Run every" name="minutes"><option value="15">15 minutes</option><option value="60">1 hour</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="10080">1 week</option></select></label>
+    <label><input type="checkbox" name="enabled"> Enable scheduled imports</label>
+    <p><label><input type="checkbox" name="allChats" role="switch"> Include all current and future chats</label><br><small>Includes unassigned chats. Explicit chat and project skips still apply.</small></p>
+    <p>Expand a source group to choose individual sources. Choosing all also includes sources added later.</p>
+    <div class="auto-sources"></div>
+    <p><button>Save schedule</button> <output role="status"></output></p>
+    <small class="auto-status"></small>
+  </fieldset>
+</form>
+      <h3>Run a one-time ingest</h3>
       <form id="manual-ingest">
         <fieldset><legend>Destination</legend>
           <label><input type="radio" name="destination" value="new" checked> New ingest database</label>
@@ -670,7 +694,7 @@ sh mac-agent.sh stop</pre>
   <script src="/evidence-ui.js"></script>
   <script src="/model-routing.js"></script>
   <script type="module" src="/query-lab.js"></script>
-  <script src="/manual-ingest.js"></script>
+  <script src="/automated-ingest.js"></script><script src="/manual-ingest.js"></script>
   <script src="/github-ui.js"></script>
   <script src="/review-tabs.js"></script>
   <script src="/maintenance-ui.js"></script>

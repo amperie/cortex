@@ -75,7 +75,7 @@ def publish_originals(root, archive, items):
             finally:
                 temp.unlink(missing_ok=True)
 
-def capture_selected(mount, owner, folders, archive, on_error=None, only=None):
+def capture_selected(mount, owner, folders, archive, on_error=None, only=None, *, whole=False):
     """Archive descendants of explicitly selected folders, preserving Drive-relative paths."""
     import hashlib
     root = mount.resolve(strict=True)
@@ -87,6 +87,8 @@ def capture_selected(mount, owner, folders, archive, on_error=None, only=None):
         return selected is None or path in selected or (path+"/").startswith(subtrees)
     paths = set()
     for folder in folders:
+        if whole and folder=="." and folders==["."]:
+            paths.add(root);continue
         if not isinstance(folder, str) or "\\" in folder or any(p in ("", ".", "..") for p in folder.split("/")):
             raise ValueError("Invalid Drive folder")
         if selected is not None and not any(k==folder or k.startswith(folder+"/") for k in selected):continue
@@ -112,7 +114,7 @@ def capture_selected(mount, owner, folders, archive, on_error=None, only=None):
             parent = Path(parent)
             dirs[:] = [d for d in dirs if (parent/d).resolve() == parent/d]
             relative=parent.relative_to(root).as_posix()
-            if included(relative):items.append({"path":relative,"kind":"folder"})
+            if relative!="." and included(relative):items.append({"path":relative,"kind":"folder"})
             for name in files:
                 source = parent/name
                 row = {"path":source.relative_to(root).as_posix(),"kind":"file"}

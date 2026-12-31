@@ -7,8 +7,8 @@ import {validFolder} from './watched-folders.mjs';
 
 export async function uploadFolderFile(pool,device,b){
   if(!validFolder(b.path)||typeof b.base64!=='string'||b.base64.length>4*Math.ceil(fileLimit/3))throw Object.assign(Error('Invalid file'),{code:400});
-  const folderQuery="SELECT folder,origin FROM watched_folders WHERE id=$1 AND device=$2 AND account=$3 AND kind='files' AND enabled AND (SELECT revision::text FROM state WHERE id=1)=$4";
-  const params=[b.folderId,device,b.account,b.revision];
+  const folderQuery="SELECT folder,origin FROM watched_folders WHERE id=$1 AND device=$2 AND account=$3 AND kind='files' AND enabled AND (SELECT revision::text FROM state WHERE id=1)=$4 AND (scheduled_scan=$5 OR ($5::uuid IS NULL AND NOT EXISTS(SELECT FROM ingest_schedules WHERE account=$3)))";
+  const params=[b.folderId,device,b.account,b.revision,b.scanTicket||null];
   const db=await pool.connect();
   try{
     if(!(await db.query(folderQuery,params)).rowCount)throw Object.assign(Error('Folder configuration changed'),{code:409});

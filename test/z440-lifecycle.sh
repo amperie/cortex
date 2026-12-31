@@ -84,6 +84,10 @@ for tool in npm flock; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/bin/$tool"
   chmod +x "$tmp/bin/$tool"
 done
+# Unit installation only needs a provisioned model runtime in this fixture.
+mkdir -p "$HOME/cortex/runtime/model-env/bin"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$HOME/cortex/runtime/model-env/bin/python"
+chmod +x "$HOME/cortex/runtime/model-env/bin/python"
 encoder=cortex-passage-encoder.service
 units="$HOME/.config/systemd/user"
 backup="$HOME/cortex/rollback/logging-2bef9fe-1798399872"
@@ -125,6 +129,8 @@ for unit in "$HOME/system-units"/cortex-*; do
   grep -qx 'Requisite=cortex-stack.service' "$unit"
 done
 grep -qx 'WantedBy=cortex-stack.service' "$HOME/system-units/cortex-source-sync.timer"
+grep -qx 'Wants=cortex-automated-ingest.timer' "$HOME/system-units/cortex-stack.service"
+grep -qx 'OnUnitInactiveSec=1min' "$HOME/system-units/cortex-automated-ingest.timer"
 grep -qx 'Wants=cortex-manual-ingest.path cortex-local-model.service cortex-passage-encoder.service' "$HOME/system-units/cortex-stack.service"
 grep -qx "User=$(id -un)" "$HOME/system-units/$encoder"
 grep -qx 'WantedBy=multi-user.target' "$HOME/system-units/cortex-stack.service"
