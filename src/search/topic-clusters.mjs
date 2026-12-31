@@ -53,12 +53,28 @@ export function discover(items,threshold=defaultThreshold,keep=independent){
 
 // Parent similarity compares normalized centroids of the underlying evidence,
 // so a small child cluster does not outweigh a much larger sibling.
+function provisionalLabel(members){
+  const counts=new Map();
+  const common=/^(?:the|and|for|this|that|with|from|into|then|will|current|using|about|have|what|work|chat|check|look|use|how|are|can|you|your|all|changes|need|these|those|repo|going|first|make|it's)$/i;
+  for(const m of members){
+    const title=m.sourceLabel||m.label||'';
+    const words=new Map();
+    for(const word of title.match(/[\p{L}][\p{L}\p{N}_-]{2,30}/gu)||[]){
+      if(!common.test(word))words.set(word.toLowerCase(),word);
+    }
+    for(const [key,word] of words){
+      const entry=counts.get(key)||{word,count:0};
+      entry.count++;counts.set(key,entry);
+    }
+  }
+  return [...counts.values()].sort((a,b)=>b.count-a.count).slice(0,3).map(e=>e.word).join(' · ')||'Related sources';
+}
 export function hierarchy(leaves,thresholds,graph){
   const tiers={narrow:[],middle:[],broad:[]};
   let current=leaves.map(({id,members,custom,name})=>{
     const total=Array(members[0].vector.length).fill(0);
     for(const m of members)for(let i=0;i<total.length;i++)total[i]+=m.vector[i];
-    const node={id,label:custom||name||members[0].label,count:members.length};
+    const node={id,label:custom||name||provisionalLabel(members),count:members.length};
     tiers.narrow.push(node);
     return {...node,total,vector:unit(total),sources:new Set(members.map(m=>m.source))};
   });
@@ -69,7 +85,7 @@ export function hierarchy(leaves,thresholds,graph){
     current=groups.map(group=>{
       const children=group.map(x=>x.id).sort(),id=hash([level,children]);
       const total=group[0].total.map((_,i)=>group.reduce((n,x)=>n+x.total[i],0));
-      const label=group.slice().sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id)).slice(0,2).map(x=>x.label).join(' · ');
+      const label=group.length===1?group[0].label:provisionalLabel(group);
       const node={id,label,count:group.reduce((n,x)=>n+x.count,0),children};
       tiers[level].push(node);return {...node,total,vector:unit(total),sources:new Set(group.flatMap(x=>[...x.sources]))};
     });

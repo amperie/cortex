@@ -75,9 +75,12 @@ export function topicsView(root,status,account,records,signal,openMember){
     for(const n of tree.levels[level.value])if(!cross.checked||n.projects.length>=2)cards.append(branch(level.value,n));
     if(!cards.childElementCount)cards.append(el('p',cross.checked?'No clusters at this level cover two assigned projects.':'No clusters at this level.'));
     if(view.value==='graph')renderTopicGraph(cards,tree,level.value,cross.checked,edges.value,graphState,openMember);
+    namingStatus();
+  }
+  function namingStatus(){
     status.textContent=levels.map(k=>tree.levels[k].length+' '+k).join(' · ')+' · '+tree.unclustered+' of '+tree.items+' items outside topics.';
     if(tree.namingError)status.textContent+=' '+tree.namingError+' Run discovery again to retry.';
-    else if(tree.loading)status.textContent+=' Naming topics…';
+    else if(tree.loading)status.textContent+=' Naming topics · '+tree.processed+' of '+tree.total+' processed · '+Math.floor((Date.now()-tree.updated)/1000)+'s since last update.';
   }
   cross.onchange=level.onchange=()=>{if(tree)renderTree()};
   view.onchange=edges.onchange=()=>{edgeLabel.hidden=view.value!=='graph';if(tree)renderTree()};
@@ -86,6 +89,7 @@ export function topicsView(root,status,account,records,signal,openMember){
     sessionStorage.setItem(storageKey(),JSON.stringify(thresholds));tree=null;cards.replaceChildren();
     level.disabled=discover.disabled=true;panel.disabled=true;go.disabled=true;threshold.disabled=true;
     status.textContent='Discovering three levels…';
+    let timer;
     try{
       const res=await fetch('/api/topics',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson'},body:JSON.stringify({...selectedScope(),action:'hierarchy',thresholds}),signal});
       if(!res.ok)throw Error((await res.json()).error||'Discovery failed');
@@ -98,14 +102,16 @@ export function topicsView(root,status,account,records,signal,openMember){
         for(const line of lines){
           const event=JSON.parse(line);
           if(event.error)throw Error(event.error);
-          if(event.tree){tree=event.tree;tree.loading=true;panel.disabled=level.disabled=false;renderTree()}
-          else if(event.done){done=true;tree.loading=false;tree.namingError=event.namingError;status.textContent=status.textContent.replace(' Naming topics…','')+(event.namingError?' '+event.namingError:'')}
-          else{const n=tree.levels[event.level].find(n=>n.id===event.id);Object.assign(n,{label:event.label,summary:event.summary});
+          if(event.tree){tree=event.tree;tree.loading=true;tree.processed=0;tree.total=levels.reduce((s,k)=>s+tree.levels[k].length,0);tree.updated=Date.now();
+            timer=setInterval(()=>{if(epoch===generation&&!signal.aborted&&tree?.loading)namingStatus()},5000);
+            panel.disabled=level.disabled=false;renderTree()}
+          else if(event.done){done=true;tree.loading=false;tree.namingError=event.namingError;namingStatus()}
+          else{tree.processed++;tree.updated=Date.now();namingStatus();const n=tree.levels[event.level].find(n=>n.id===event.id);Object.assign(n,{label:event.label,summary:event.summary});
             for(const title of cards.querySelectorAll('[data-topic="'+event.id+'"]')){title.textContent=n.label;title.title=n.summary||''}}
         }
       }}finally{await reader.cancel()}
-    }catch(e){if(!signal.aborted&&epoch===generation)status.textContent=e.message}
-    finally{if(!signal.aborted&&epoch===generation)panel.disabled=discover.disabled=go.disabled=threshold.disabled=false}
+    }catch(e){if(!signal.aborted&&epoch===generation){if(tree){tree.loading=false;tree.namingError=e.message;namingStatus()}else status.textContent=e.message}}
+    finally{clearInterval(timer);if(!signal.aborted&&epoch===generation)panel.disabled=discover.disabled=go.disabled=threshold.disabled=false}
   };
   async function loadSetting(){
     const epoch=++generation;resetTree();panel.disabled=false;cards.replaceChildren();go.disabled=threshold.disabled=true;value.textContent='';

@@ -12,6 +12,13 @@ test('graph edges distinguish source overlap from centroid similarity at each le
  assert.equal(graph.middle.connectivity[0].count,1);
 });
 const item=(id,angle,source=id)=>({id,source,vector:unit([Math.cos(angle),Math.sin(angle)])});
+test('provisional hierarchy names use source titles instead of progress narration',()=>{
+ const members=['MLflow experiment tracking','MLflow experiment artifacts'].map((sourceLabel,i)=>({
+   ...item(String(i),0),sourceLabel,label:'I will check both repositories and push the changes'
+ }));
+ const levels=hierarchy([{id:'leaf',members}],{middle:.5,broad:.4});
+ for(const nodes of Object.values(levels))assert.equal(nodes[0].label,'MLflow · experiment · tracking');
+});
 test('exact cross-source clusters reject outliers, duplicate sources, and chains',()=>{
  const data=[item('a',0),item('b',0.4),item('c',0.8),item('d',2,'same'),item('e',2.01,'same')];
  const topics=discover(data,0.9);

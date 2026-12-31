@@ -29,7 +29,7 @@ export function representatives(members){
       sources.add(m.source);types.add(type);samples.push(m);
     }
   }
-  return samples.map((m,i)=>({source:i+1,label:m.label.slice(0,140),excerpt:m.evidence[0].excerpt.slice(0,220)}));
+  return samples.map((m,i)=>({source:i+1,label:(m.sourceLabel||m.label).slice(0,140),excerpt:m.evidence[0].excerpt.slice(0,220)}));
 }
 function structuredItems(snapshot,project){
   return snapshot.records.filter(r=>r.location==='source_records / source_versions' && (project===null||r.metadata.project===project)).flatMap(r=>{
@@ -202,7 +202,7 @@ async function nameTopic({pool,control,account,project,policy,model,profile,conf
   if(config.topicNaming?.openaiAccounts?.includes(account))destinations.add('openai');
   const gateway=importGateway(pool,config,allowed,{cloudDestinations:[...destinations]},control,true,30000);
   const selected=[...samples];
-  const prompt=()=>instruction+'\n'+JSON.stringify(selected);
+  const prompt=()=>instruction+' Prefer a specific noun phrase naming the system, method or decision. Ignore first-person plans and routine progress updates.\n'+JSON.stringify(selected);
   while(selected.length>1 && Buffer.byteLength(prompt())+64>config.tasks.default.maxInputTokens)selected.pop();
   const result=await gateway({workspace:account,id:'topic:'+topic.id,task:'default',sourceVersion:topic.id,
     provider:localOnly || !destinations.size ? 'local' : undefined,
