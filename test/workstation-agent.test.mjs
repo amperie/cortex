@@ -59,6 +59,16 @@ test('private deployment enrolls a second workstation and provides its configure
     const profile=registry.agents.find(p=>p.settings.device===device);
     assert.deepEqual(profile.accounts,[account]);
     assert.equal((await post({...profile.settings,revision:0,url:origin,inboxRoot:'/Users/demo/Research'})).status,200);
+    const configPoll=async body=>(await fetch(origin+'/api/agent-config',{method:'POST',
+      headers:{'Content-Type':'application/json','x-cortex-device':device},
+      body:JSON.stringify({account,acceptUploads:true,...body})})).json();
+    const waiting=configPoll({waitSeconds:10});
+    await delay(100);
+    assert.equal((await post({action:'upload-now',device})).status,202);
+    const {uploadRequest}=await waiting;
+    assert.ok(uploadRequest);
+    assert.equal((await configPoll({})).uploadRequest,uploadRequest);
+    assert.equal((await configPoll({finishedUpload:uploadRequest})).uploadRequest,undefined);
     const zip=await (await fetch(origin+'/api/agent-package?device='+device)).arrayBuffer();
     const files=unzipSync(new Uint8Array(zip)),config=JSON.parse(Buffer.from(files['worker.json']));
     assert.equal(config.device,device);assert.equal(config.inboxRoot,'/Users/demo/Research');assert.ok(files['mac-agent.sh']);

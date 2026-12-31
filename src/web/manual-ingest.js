@@ -27,6 +27,15 @@
     }catch(e){agent.querySelector('output').textContent=e.message}
   }
   fields.device.onchange=selectAgent;
+  document.querySelector('#agent-upload-now').onclick=async()=>{
+    const device=fields.device.value;
+    if(!device)return;
+    const status=agent.querySelector('output');
+    try{
+      await api('agent-settings',{action:'upload-now',device});
+      status.textContent='Upload requested for '+device+'. An online agent scans now. An offline agent scans when it reconnects.';
+    }catch(e){status.textContent=e.message}
+  };
   enrollForm.onsubmit=async e=>{
     e.preventDefault();
     const data=Object.fromEntries(new FormData(enrollForm));

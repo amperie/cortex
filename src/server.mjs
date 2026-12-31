@@ -166,6 +166,7 @@ const extensionZip = zipSync(Object.fromEntries(await Promise.all(
   ["manifest.json","popup.html","popup.js","icon16.png","icon48.png","icon128.png"].map(async name=>[name,await readFile(new URL("../extension/"+name,import.meta.url))])
 )));
 const waiters = new Set();
+const uploadWaiters = new Map();
 const eq = (a, b) =>
   Buffer.byteLength(a) === Buffer.byteLength(b) &&
   timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -415,6 +416,14 @@ http
       }
       if(path==='/api/agent-settings'){
         if(!admin||selected)fail(403);
+        if(b.action==='upload-now'){
+          if(!Object.hasOwn(devices,b.device)||devices[b.device].documentImport)fail(400);
+          const settings=(await controlPool.query('SELECT settings FROM agent_settings WHERE device=$1',[b.device])).rows[0]?.settings;
+          if(settings?.enabled===false)fail(409);
+          await controlPool.query('INSERT INTO agent_upload_requests VALUES($1,gen_random_uuid()) ON CONFLICT(device) DO UPDATE SET request_id=excluded.request_id',[b.device]);
+          for(const wake of uploadWaiters.get(b.device)||[])wake();
+          return send(202,{queued:true});
+        }
         if(b.action==='enroll'){
           if(!noAuth||!Object.values(devices).some(d=>!d.documentImport&&d.accounts.includes(b.account)))fail(403);
           if(typeof b.device!=='string'||!/^[a-z][a-z0-9-]{0,62}$/.test(b.device)||b.device in devices)fail(400);
@@ -431,10 +440,32 @@ http
       }
       if(path==='/api/agent-config'){
         if(selected||!device||!device[1].accounts.includes(b.account)||device[1].documentImport)fail(403);
+        let uploadRequest;
+        if(b.acceptUploads===true){
+          if(b.finishedUpload)await controlPool.query('DELETE FROM agent_upload_requests WHERE device=$1 AND request_id=$2',[device[0],b.finishedUpload]);
+          const pending=async()=>(await controlPool.query('SELECT request_id FROM agent_upload_requests WHERE device=$1',[device[0]])).rows[0]?.request_id;
+          if(Number.isInteger(b.waitSeconds)&&b.waitSeconds>0&&b.waitSeconds<=300){
+            const group=uploadWaiters.get(device[0])||new Set();
+            uploadWaiters.set(device[0],group);
+            let wake;
+            const signal=new Promise(resolve=>{wake=resolve});
+            group.add(wake);
+            const timer=setTimeout(wake,b.waitSeconds*1000);
+            res.once('close',wake);
+            try{
+              uploadRequest=await pending();
+              if(!uploadRequest&&!res.destroyed){await signal;uploadRequest=await pending()}
+            }finally{
+              clearTimeout(timer);res.off('close',wake);group.delete(wake);
+              if(!group.size)uploadWaiters.delete(device[0]);
+            }
+          }else uploadRequest=await pending();
+        }
         const row=(await controlPool.query('SELECT settings FROM agent_settings WHERE device=$1',[device[0]])).rows[0];
-        if(!row)return send(200,{});
+        const command=b.acceptUploads===true?{supportsUploadWait:true,uploadRequest}:{};
+        if(!row)return send(200,command);
         const {enabled,pickerEnabled,foldersEnabled,pollSeconds,account,...paths}=row.settings;
-        return send(200,{enabled:enabled&&account===b.account,pickerEnabled,foldersEnabled,pollSeconds,codexHome:paths.codexHome,inboxRoot:paths.inboxRoot});
+        return send(200,{...command,enabled:enabled&&account===b.account,pickerEnabled,foldersEnabled,pollSeconds,codexHome:paths.codexHome,inboxRoot:paths.inboxRoot});
       }
       if(path==='/api/folder-file'){
         if(selected||!device||!device[1].accounts.includes(b.account)||device[1].documentImport)fail(403);

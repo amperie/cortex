@@ -54,7 +54,7 @@ async function api(path, body) {
       "Content-Type": "application/json",
     },
     body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(path==='import'?180000:35000),
+    signal: AbortSignal.timeout(path==='import'?180000:35000+(body?.waitSeconds||0)*1000),
   });
   if (!r.ok) {
     const detail=r.status===503 && path==='import' ? (await r.json().catch(()=>({}))).error : null;
@@ -188,9 +188,10 @@ async function upload(chat,account,revision,feed,policy){
 const changes=scanChanges();
 const activeScans=new Set(),headers=new Map();
 let lastCatalogHash,lastAck,ackTime=0;
+let waitSeconds=0,uploadRequest,finishedUpload,supportsUploadWait=false;
 function needsScan(key,roots){
   activeScans.add(key);
-  return !conf.managed||process.argv.includes('--once')||changes.due(key,roots);
+  return !conf.managed||process.argv.includes('--once')||changes.due(key,roots)||Boolean(uploadRequest);
 }
 async function servePicker(){
   const account=conf.pickerAccount,root=conf.codexHome||process.env.CODEX_HOME||join(homedir(),'.codex');
@@ -228,9 +229,16 @@ async function servePicker(){
 async function cycle() {
   if(conf.managed&&!probe){
     try{
-      const settings=await api('agent-config',{account:conf.pickerAccount});
+      supportsUploadWait=false;
+      uploadRequest=undefined;
+      const {uploadRequest:requested,supportsUploadWait:canWait,...settings}=await api('agent-config',{
+        account:conf.pickerAccount,acceptUploads:!process.argv.includes('--once'),waitSeconds,finishedUpload
+      });
+      finishedUpload=undefined;
       Object.assign(conf,settings);
       if(conf.enabled===false)return;
+      supportsUploadWait=canWait;
+      uploadRequest=requested;
     }catch(error){log.warn('capture.settings_unavailable',{reason:error.message});if(process.argv.includes('--once'))process.exitCode=1;return}
   }
   const selected=conf.manual && conf.chatIds ? new Set(conf.chatIds) : null;
@@ -392,10 +400,12 @@ async function cycle() {
 do {
   activeScans.clear();
   const revision = await cycle();
+  finishedUpload=uploadRequest||finishedUpload;
   changes.retain(activeScans);
   if (probe || process.argv.includes("--once")) break;
   if(conf.managed){
-    await new Promise(resolve=>setTimeout(resolve,1000*(conf.pollSeconds||25)));
+    waitSeconds=supportsUploadWait?(conf.pollSeconds||25):0;
+    if(!waitSeconds)await new Promise(resolve=>setTimeout(resolve,1000*(conf.pollSeconds||25)));
     continue;
   }
   try {
