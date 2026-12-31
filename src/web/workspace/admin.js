@@ -22,10 +22,24 @@ export async function admin(v){
  if(v.signal.aborted)return
  const encoder=note('Not checked')
  encoder.setAttribute('role','status')
+ const containers=stack(note('Checking containers…'))
+ async function refresh(){
+  const report=await v.request('containers').catch(()=>null)
+  if(v.signal.aborted)return
+  containers.replaceChildren(report?.status==='current'?stack(
+   ...report.containers.map(c=>row((c.stack==='app'?'Cortex':'Hindsight')+' · '+c.service,
+    block(['healthy','running'].includes(c.state)?'':'warn',c.state==='running'?'Running · Health unverified':c.state))),
+   note('Last observed '+date(report.checked))):
+   note(report?.status==='stale'?'Status expired · Last observed '+date(report.checked):'Status unavailable · Check the container monitor service'))
+  timer=setTimeout(refresh,15000)
+ }
+ let timer
+ v.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true})
+ refresh()
  const services=panel(row(h('System status',1),btn('Refresh',v.render,'end')),
   note('All workspaces · '+date(Date.now())),
   catalog?'API and database responding':'Could not read the catalog',
-  note('Containers · Status not reported'),
+  h('Containers',3),containers,
   form('Check encoder',async()=>{
    encoder.textContent='Check unavailable'
    encoder.textContent=(await v.request('evidence/encoder-check',{})).status

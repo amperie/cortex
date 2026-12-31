@@ -1,5 +1,6 @@
 import {saveSchedule,scheduleInventory} from './ingestion/schedules.mjs';
 import {ideas} from './workspace-ideas.mjs';
+import {containerStatus} from './container-status.mjs';
 import {browseDrive,manualState,queueManual,savedChatProgress,stopManual} from './ingestion/manual-ingest.mjs';
 import {uploadFolderFile} from './ingestion/folder-upload.mjs';
 import {agentDownload} from './agent/download.mjs';
@@ -187,7 +188,7 @@ const chatQuery = (additional="false")=>`SELECT c.*,p.choice AS project_choice,c
  WHEN c.choice='include' OR p.choice='include' OR (${additional}) THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
-const apiRoutes=new Set(('topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
+const apiRoutes=new Set(('containers topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
   'github worker-picker folder-file agent-config agent-settings agent-package maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
   'guidance-standards evidence/guidance evidence/guidance-passage evidence/guidance-record evidence/query-read evidence/save-candidate evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
@@ -281,7 +282,7 @@ http
         res.writeHead(303,{Location:'/imports','Cache-Control':'no-store'});return res.end();
       }
       const openBrowser = browserOrigin && req.headers.host === browserOrigin.host && (
-        (req.method === "GET" && ["/api/github","/api/agent-settings","/api/agent-package","/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/model-routing","/api/manual-ingest","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
+        (req.method === "GET" && ["/api/containers","/api/github","/api/agent-settings","/api/agent-package","/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/model-routing","/api/manual-ingest","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
          (!req.headers.origin || req.headers.origin===browserOrigin.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
         (req.method === "POST" && (path==='/api/guidance-standards' || path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
          ["/api/github","/api/agent-settings","/api/manual-ingest","/api/live-ingest","/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference","/api/model-routing",
@@ -297,6 +298,10 @@ http
         device=[name,Object.hasOwn(devices,name)?devices[name]:{accounts:[]}];
       }
       const selected=req.headers['x-cortex-database'];
+      if(route==='/api/containers'){
+        if(!admin||selected||req.method!=='GET')fail(403);
+        return send(200,await containerStatus(process.env.CORTEX_REPLAY_CONTROL));
+      }
       if(selected && ['/api/drive','/api/watched-folders'].includes(route))fail(403);
       if(selected && !['/api/manual-ingest','/api/databases','/api/delete-ingest','/api/replay','/api/replay-status','/api/local-inference','/api/remote-inference','/api/model-routing'].includes(path)){
         if(!ingestName.test(selected) || (!admin && !auth.startsWith('Bearer ')))fail(403);

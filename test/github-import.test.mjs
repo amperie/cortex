@@ -75,6 +75,10 @@ test('repository replay retains one document per path and updates its citation',
     await migrate(pool);
     const snapshot={name:'owner/repo',commit,files:repoFiles(zip)};
     await saveRepository(pool,account,'7',snapshot);
+    let checks=0;
+    const partial=await saveRepository(pool,account,'7',snapshot,null,()=>++checks===2);
+    assert.equal(partial.outcomes.length,1);
+    assert.equal((await pool.query("SELECT * FROM documents WHERE account=$1 AND folder_source->>'present'='true'",[account])).rowCount,2);
     const repair=await saveRepository(pool,account,'7',{...snapshot,commit:'c'.repeat(40)},['data.bin']);
     assert.deepEqual(repair.outcomes.map(r=>r.item),['data.bin']);
     const kept=(await pool.query("SELECT folder_source FROM documents WHERE account=$1 AND title='README.md'",[account])).rows[0];

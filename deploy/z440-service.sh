@@ -10,6 +10,7 @@ cd "$PLATFORM_HOME"
 app=(docker compose --project-directory "$PWD" --env-file "$SERVICE_SECRETS" -f "$platform/app.yaml")
 memory=(docker compose --project-directory "$PWD" --env-file "$SERVICE_SECRETS" -f "$platform/hindsight.yaml")
 case "$1" in
+  container-monitor) exec "$RESEARCH_PYTHON" "$release/deploy/container_monitor.py" ;;
   stack) "${memory[@]}" up -d; "${app[@]}" up -d ;;
   stop-stack)
     status=0

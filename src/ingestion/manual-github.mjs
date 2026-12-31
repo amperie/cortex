@@ -1,4 +1,4 @@
-import {retryItems} from './retry-items.mjs';
+import {retryItems,stopRequested} from './retry-items.mjs';
 import pg from 'pg';
 import {githubConnector,saveRepository} from './github.mjs';
 
@@ -7,5 +7,5 @@ const target=new pg.Pool({connectionString:process.env.CORTEX_TARGET_DSN});
 try{
   const github=githubConnector(live,process.env.CORTEX_GITHUB_SECRET_KEY||process.env.CORTEX_DRIVE_SECRET_KEY||process.env.ADMIN_TOKEN);
   const snapshot=await github.snapshot(account,id,flag==='--check');
-  console.log(JSON.stringify(flag==='--check'?snapshot:await saveRepository(target,account,id,snapshot,retryItems())));
+  console.log(JSON.stringify(flag==='--check'?snapshot:await saveRepository(target,account,id,snapshot,retryItems(),stopRequested)));
 }finally{await Promise.all([live.end(),target.end()])}

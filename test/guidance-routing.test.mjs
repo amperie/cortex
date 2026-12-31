@@ -21,9 +21,12 @@ test('guidance routing and restrictions with synthetic transport',{skip:!process
   assert.equal(calls[0][0],'https://api.openai.com/v1/chat/completions');
   state.policies.push([]);assert.equal((await invoke()).status,'pending');state.policies.pop();
   state.workspaceDailyUsd=.01;assert.equal((await invoke()).status,'pending');state.workspaceDailyUsd=1;
-  await pool.query("UPDATE llm_remote_setting SET enabled=false");assert.equal((await invoke()).status,'pending');
-  assert.equal(calls.length,1);
-  c.routes.local.model='alternate/local';run=start();
-  state.allocation={gpu:c.gpu,enabled:true,admitted:true,model:c.routes.local.model,expiresAt:Date.now()+60000,lease:randomUUID()};
-  assert.equal((await invoke()).route,'local');assert.equal(calls[1][1],'alternate/local');
+  await pool.query("UPDATE llm_remote_setting SET enabled=false");
+  try{
+    assert.equal((await invoke()).status,'pending');
+    assert.equal(calls.length,1);
+    c.routes.local.model='alternate/local';run=start();
+    state.allocation={gpu:c.gpu,enabled:true,admitted:true,model:c.routes.local.model,expiresAt:Date.now()+60000,lease:randomUUID()};
+    assert.equal((await invoke()).route,'local');assert.equal(calls[1][1],'alternate/local');
+  }finally{await pool.query("UPDATE llm_remote_setting SET enabled=true")}
 });
