@@ -21,7 +21,7 @@ function updateDatabasePicker(runs,phase){
     reset.hidden=Boolean(databaseSelection);
     document.querySelector('#resume-live').hidden=phase!=='paused';
     document.querySelector('#reset-live').hidden=phase==='paused';
-    document.querySelector('#live-reset-status').textContent=phase==='paused'?'Live imports are paused.':phase==='resetting'?'Reset unfinished. Retry to finish cleanup.':'';
+    document.querySelector('#live-reset-status').textContent=phase==='paused'?'Live database reset complete. Live imports are paused.':phase==='resetting'?'Reset unfinished. Retry to finish cleanup.':'';
   }
   const saved=document.querySelector('#resume-chat-db'),previous=saved.value;
   const names=runs.filter(r=>['ready','loading'].includes(r.status)).map(r=>r.name);
