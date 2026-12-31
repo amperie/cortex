@@ -1,0 +1,192 @@
+"""Run with uv run --python 3.12 --with pgserver --with psycopg[binary] --with playwright --with pyyaml python test/workspace_browser.py"""
+from pathlib import Path
+from urllib.request import urlopen
+import os, socket, sys, subprocess, tempfile, time, json
+import pgserver, psycopg
+from playwright.sync_api import sync_playwright, expect
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(root/'uat'))
+import manual_ingest
+stages = sys.argv[1:] or ['search','ask','explore','projects','ideas','ingest','admin']
+out = Path(os.environ.get('CORTEX_SHOTS',tempfile.gettempdir()))
+def seed(db):
+    for project in ['Atlas','Beacon']:
+        db.execute("INSERT INTO projects VALUES('demo',%s,'include')",(project,))
+        db.execute("INSERT INTO chats(account,id,project,title,choice,imported) VALUES('demo',%s,%s,%s,'include',now())",(project,project,project+' recovery plan'))
+        db.execute("INSERT INTO turns(account,id,turn,role,body,source_time) VALUES('demo',%s,'1','user',%s,now())",(project,'We chose checkpoints for '+project+' recovery.'))
+    db.execute("INSERT INTO projects VALUES('other','Delta','include')")
+    db.execute("INSERT INTO workers VALUES('studio',now(),1)")
+    db.execute("INSERT INTO watched_folders(device,account,kind,folder,enabled,origin) VALUES('studio','demo','markdown','notes',true,'notes')")
+
+def journey(t,stage,width):
+    def click(name):t.get_by_text(name,exact=True).first.click()
+    def shows(text):expect(t.locator('main')).to_contain_text(text)
+    t.goto(origin+'/workspace#'+stage)
+    t.locator('main h1').first.wait_for()
+    t.wait_for_timeout(220)
+    if stage=='search':
+        t.fill('#query','recovery')
+        t.press('#query','Enter')
+        shows('Atlas recovery')
+        t.locator('.open-source').first.click()
+        expect(t.locator('dialog')).to_contain_text('checkpoints')
+        t.keyboard.press('Escape')
+        t.locator('.pin').first.click()
+        t.click('#context')
+        expect(t.locator('dialog')).to_contain_text('checkpoints')
+        t.keyboard.press('Escape')
+        t.fill('#query','noresult98765')
+        click('Search memory')
+        shows('No matching')
+        t.fill('#query','recovery')
+        click('Search memory')
+        shows('Atlas recovery')
+        t.get_by_label('Search in').select_option(label='Other projects')
+        t.fill('#query','recovery')
+        click('Search memory')
+        shows('Beacon recovery')
+        assert 'Atlas recovery' not in t.locator('main').inner_text()
+    if stage=='ask':
+        t.fill('#question','recovery')
+        t.get_by_role('button',name='Ask Cortex').click()
+        shows('Source excerpts')
+        click('New question')
+        click('Investigate')
+        t.fill('#question','recovery')
+        t.get_by_role('button',name='Ask Cortex').click()
+        expect(t.locator('#notice')).not_to_be_empty()
+        expect(t.locator('main')).not_to_contain_text('Investigating…')
+    if stage=='explore':
+        t.fill('[aria-label="Task or source terms"]','recovery')
+        click('Find relevant work')
+        shows('Atlas recovery')
+        click('Topics')
+        shows('No saved topics')
+        click('Library')
+        shows('Atlas recovery')
+        click('Timeline')
+        shows('checkpoints')
+        click('Connections')
+        shows('Select two passages')
+        click('Hierarchy')
+        t.get_by_role('button',name='Atlas · 1').first.click()
+        shows('Supporting material')
+    if stage=='projects':
+        shows('Atlas recovery')
+        assert 'Beacon recovery' not in t.locator('main').inner_text()
+        click('Decisions')
+        shows('Inferred candidates')
+        click('Open questions')
+        shows('No matching material')
+        click('Activity')
+        click('Prepare context')
+        assert 'checkpoints' in t.locator('dialog textarea').input_value()
+        t.keyboard.press('Escape')
+        t.get_by_label('Working on').select_option('Beacon')
+        shows('Beacon recovery')
+    if stage=='ideas':
+        t.fill('#idea','Check stale leases')
+        click('Save idea')
+        click('Edit')
+        t.fill('#idea','Verify ownership before writing')
+        click('Save revision')
+        click('History')
+        expect(t.locator('dialog')).to_contain_text('Check stale leases')
+        t.keyboard.press('Escape')
+        t.reload()
+        shows('Verify ownership before writing')
+        def idea(**params):
+            return t.request.post(origin+'/api/evidence/ideas',headers={'origin':origin},data=dict(account='demo',project='Atlas',**params))
+        current=idea(action='list').json()['ideas'][0]
+        assert idea(action='save',id=current['id'],revision=1,status='Draft',body='obsolete').status==409
+        assert idea(action='save',status='Draft',body='missing',passages=[dict(passage='999999',project='Atlas')]).status==409
+        t.get_by_label('Working on').select_option('Beacon')
+        shows('No ideas saved')
+        t.get_by_label('Working on').select_option('Atlas')
+        shows('Verify ownership before writing')
+    if stage=='ingest':
+        t.on('dialog',lambda d:d.accept())
+        t.get_by_label('Research notes',exact=True).check()
+        click('Save as default scheduled ingest')
+        click('Save scheduled default')
+        shows('Saved. See Admin')
+        click('Start ingest')
+        click('Stop ingest')
+        shows('Stop requested')
+        manual_ingest.process_request(home,home/'control')
+        shows('Stopped')
+        expect(t.locator('main')).not_to_contain_text('Queued')
+        click('Configure & download agent')
+        expect(t.locator('dialog')).to_contain_text('Workstation agent')
+        t.keyboard.press('Escape')
+    if stage=='admin':
+        shows('studio')
+        shows('notes on studio')
+        click('Check encoder')
+        shows('Not configured')
+        t.locator('#scope select').first.select_option('other')
+        shows('None in this workspace')
+        expect(t.locator('main')).not_to_contain_text('notes on studio')
+        t.locator('#scope select').first.select_option('demo')
+        shows('notes on studio')
+        click('Refresh')
+        shows('System status')
+        if 'ingest' in stages:
+            click('Edit in Ingest')
+            expect(t.get_by_label('Research notes',exact=True)).to_be_checked()
+            click('Admin')
+            shows('notes on studio')
+    t.locator('.skip').focus()
+    t.keyboard.press('Enter')
+    expect(t.locator('main')).to_be_focused()
+    assert t.url.endswith('#'+stage)
+    t.wait_for_timeout(120)
+    assert t.evaluate("document.documentElement.scrollWidth<=innerWidth"),stage
+    t.screenshot(path=str(out/f"workspace-{stage}-{width}.png"),full_page=True)
+    t.click('#theme')
+    assert t.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    print('PASS',stage,width,flush=True)
+
+with tempfile.TemporaryDirectory() as tmp:
+    home=Path(tmp)
+    dbserver=pgserver.get_server(home/'db')
+    ds=dbserver.get_uri()
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1',0))
+        port=str(sock.getsockname()[1])
+    origin='http://127.0.0.1:'+port
+    (home/'control').mkdir()
+    (home/'control/manual-sources.json').write_text(json.dumps([dict(id='notes',label='Research notes',kind='saved-pdf',account='demo')]))
+    (home/'config.yaml').write_text(f'settings:\n  CORTEX_OPEN_UI_ORIGIN: "{origin}"\n  CORTEX_REPLAY_CONTROL: "{(home/"control").as_posix()}"\n')
+    env=dict(os.environ,DATABASE_URL=ds,ADMIN_TOKEN='disposable-workspace-test-secret',WORKERS='{}',HOST='127.0.0.1',PORT=port,CORTEX_CONFIG=str(home/'config.yaml'),CORTEX_API_URL=origin)
+    proc=subprocess.Popen(['node','src/server.mjs'],cwd=root,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(150):
+            try:
+                with urlopen(origin,timeout=1) as r:assert b'Cortex' in r.read()
+                break
+            except OSError:
+                if proc.poll() is not None:raise RuntimeError('server failed')
+                time.sleep(.1)
+        with psycopg.connect(ds) as db:seed(db)
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=os.getenv('CORTEX_BROWSER'))
+            for stage in stages:
+                for width in [1440,390]:
+                    t=browser.new_page(viewport={'width':width,'height':940})
+                    t.set_default_timeout(3500)
+                    errors=[]
+                    t.on('pageerror',lambda e:errors.append(str(e)))
+                    t.on('response',lambda r:print(r.status,r.url) if r.status>=400 else None)
+                    try:journey(t,stage,width)
+                    except Exception:
+                        print(errors,t.locator('body').inner_text()[:950])
+                        raise
+                    assert not errors,errors
+                    t.close()
+            browser.close()
+    finally:
+        proc.terminate()
+        proc.wait()
+        dbserver.cleanup()

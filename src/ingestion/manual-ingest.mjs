@@ -1,6 +1,6 @@
 import {resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {readFile,writeFile,link,unlink,readdir,realpath} from 'node:fs/promises';
+import {readFile,writeFile,link,unlink,readdir,realpath,stat} from 'node:fs/promises';
 import {ingestName} from '../maintenance/ingest-databases.mjs';
 
 const reject=(code,message)=>{throw Object.assign(Error(message),{code})};
@@ -24,7 +24,15 @@ export async function manualState(dir){
   const [sources,status,pending]=await Promise.all([read('manual-sources.json',[]),read('manual-status.json',{}),read('manual-request',null)]);
   // Older host inventories can survive a release until the first refresh finishes.
   const current=sources.filter(s=>s.kind!=='mounted-drive'&&!(s.kind==='codex-local'&&s.label?.startsWith('Frozen chats · ')));
-  return {sources:current,...status,pending:!!pending,queued:!!pending && pending.id!==status.id};
+  const live=pending?.destination==='live'&&!pending.name&&!pending.scheduled;
+  const progress=live&&pending.id===status.id?await read('job-progress.json',null):null;
+  return {sources:current,...status,pending:!!pending,queued:!!pending && pending.id!==status.id,
+    ...(live&&{liveRequest:pending.id,progress,stopping:!!await stat(dir+'/stop-'+pending.id).catch(e=>{if(e.code!=='ENOENT')throw e})})};
+}
+export async function stopManual(dir,id){
+  if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id)||id!==(await manualState(dir)).liveRequest)reject(409,'This live run is no longer active.');
+  await writeFile(dir+'/stop-'+id,'true');
+  return {stopping:true};
 }
 export async function queueManual(dir,body){
   if(!dir)reject(503,'Manual ingest unavailable');

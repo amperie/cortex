@@ -1,0 +1,41 @@
+# Separate Cortex workspace
+
+The live-data workspace lives at /workspace. Keep /, /imports, the extension and all legacy assets available. The visual references and user tasks in [UI guidelines](ui-guidelines.md) govern the build. Data in the mockups is never an application fallback. No deployment or default switch.
+
+## Delivery order
+
+Each numbered stage is a single review unit. Finish both sweeps, fix defects and run distinct desktop and narrow browser journeys against an isolated Node API and PostgreSQL before advancing.
+
+1. Search and shared shell. Choose a workspace, retrieve and inspect original text, filter by source and inferred knowledge, select evidence and edit context.
+2. Ask. Start from text or selected evidence, inspect citations and distinguish missing synthesis from an answer.
+3. Explore. Browse scoped material through six task-specific views and return from a source without losing focus.
+4. Projects. Resume a project, distinguish decisions from hypotheses, gather a working brief.
+5. Ideas. Capture and revise notes with linked sources and recover prior wording.
+6. Ingest. Check a live import, monitor work, preserve schedule semantics and configure agents.
+7. Admin. Review services, model routes, graphics hardware, agents, schedule and connections.
+
+Sweep A checks scope, identity, evidence and side effects. Sweep B checks recovery, navigation, accessibility and narrow layouts. Repeat on the combined candidate, run all journeys again and inspect rendered desktop and mobile views for visual hierarchy, clipping, readable source attribution and task fit.
+
+## Component boundaries
+
+The shell owns navigation, scope, request lifetime, evidence inspection, selection and context. Each tab uses shared safe DOM primitives, task language and theme variables. The API remains authoritative for access and saved operations. Display missing information explicitly. No raw payload panels. Keep question text, source material and credentials out of URLs. Audit results and limitations are recorded alongside this plan.
+
+## Review record
+
+Each row records the two review passes and the workflow exercised in Chromium at 1440 and 390 CSS pixels. These are developer checks using a disposable database. The two sizes share the same task script.
+
+| Stage | Scope and correctness | Recovery and layout | Browser journey at both widths |
+| --- | --- | --- | --- |
+| Search | Exclude current project before ranking, separate inferred labels | Place query before collapsible filters | Inspect and pin, empty search, other projects |
+| Ask | Check pinned excerpts and reject incompatible restrictions | Clear progress on failure, clarify submit target | Ask, inspect fallback, recover from unavailable investigation |
+| Explore | Disclose comparison selection and traversal limits | Readable source names and mobile list | Visit all six views and descend to supporting material |
+| Projects | Limit activity to working project, flag inferred decisions | Include references in editable brief | Review activity, prepare context, switch projects |
+| Ideas | Reject stale revisions and missing passages | Check linked sources and draft replacement | Save, revise, inspect history, reload and switch projects |
+| Ingest | Bind stop to active live request and stop at source boundaries | Preserve focus while polling and remove stale queue messages | Save schedule, queue and cancel, open agent settings |
+| Admin | Distinguish global services and workspace connections | Handle absent telemetry and narrow navigation | Check encoder, switch workspace, refresh and reopen schedule |
+
+Combined review isolated late page responses, included empty configured workspaces, fixed skip navigation and removed contradictory ingest states. Reviewed dark screenshots of all tabs at both widths. Checked page width in both themes and keyboard skip focus. The post-fix suite passed 14 of 14 runs. Eleven focused Node tests passed with PostgreSQL, covering evidence, manual import, live reset, database selection and delete guards. See [browser test](../test/workspace_browser.py) for setup. Use a disposable environment and an installed Chromium.
+
+## Remaining validation
+
+This is a first implementation. Search classification accuracy on personal data remains unverified. Project summaries and hierarchy cover returned records only. Context is session state. Ideas require migration 0070. Model and GPU endpoints were unavailable in the fixture and Investigate was disabled. No independent UX review, extension author test, full accessibility audit, real agent installation, live provider calls, active long-running import interruption or external connector sync was performed. Container state is unavailable from the current API. The stop control is cooperative and cannot interrupt the current source. Keep classic access available.

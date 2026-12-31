@@ -40,6 +40,7 @@ def catalog(db, config, home, corpus, *, workspace=None, kinds=None, all_chats=F
     def add(kind, key, label, account, data, filter="", unavailable="", opt_in=False):
         ident = hashlib.sha256(json.dumps([kind,key], sort_keys=True).encode()).hexdigest()
         sources[ident] = (dict(id=ident, kind=kind, label=label, account=account, filter=filter, unavailable=unavailable, optIn=opt_in), data)
+        if kind.startswith("folder-"):sources[ident][0]["scheduleId"]="watch:"+str(key[1])
     app = yaml.safe_load((Path(os.environ["CORTEX_CONFIG"]).parent/"app.yaml").read_text())["services"]["worker"]
     device = app["environment"]["CORTEX_WORKER_ID"]
     mounts = {}
@@ -170,7 +171,7 @@ def catalog(db, config, home, corpus, *, workspace=None, kinds=None, all_chats=F
     return sources
 
 
-def execute(job, sources, live, home, status, outcomes=None, progress=None):
+def execute(job, sources, live, home, status, outcomes=None, progress=None, stopping=lambda:False):
     destination=job["destination"]
     name=job["name"]
     if destination not in ("live","new") or (destination=="new" and not re.fullmatch(r"ingest_[a-z0-9_]{1,56}",name)) or (destination=="live" and name):
@@ -182,6 +183,9 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None):
     selected=[]
     seen=set()
     for choice in job["sources"]:
+        if stopping():
+            job["stopped"]=True
+            return
         ident=choice["id"]; scope=choice["filter"]
         if ident not in sources:
             record("skipped",ident,"Source disappeared from inventory")
@@ -279,6 +283,9 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None):
         checks.append(meta["label"]+" · "+amount)
     ready=[]
     for meta,data,scope in work:
+        if stopping():
+            job["stopped"]=True
+            return
         ident=meta["id"]
         try:
             reason=check(meta,data,scope)
@@ -342,6 +349,11 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None):
             processed=len(outcomes)+(completed if job.get("resumeChats") else 0)
             accounts=sorted({m["account"] for m,_,_ in selected})
             for pos,(meta,data,scope) in enumerate(work):
+                if stopping():
+                    job["stopped"]=True
+                    for rest,_,_ in work[pos:]:
+                        outcomes.append(dict(state="skipped",item=rest["label"],reason="Stopped by user"))
+                    break
                 ident=meta["id"]
                 if job.get("resumeChats"):
                     if meta["kind"]!="worker-codex":raise ValueError("Unexpected resume source")
@@ -593,6 +605,11 @@ def process_request(home,control):
     try:
         refresh.unlink(missing_ok=True)
         job=json.loads(request.read_bytes()) if has_request else None
+        def stopping():
+            return job and job.get("destination")=="live" and (control/("stop-"+job["id"])).exists()
+        if stopping():
+            status("Stopped","No new work started")
+            return
         with psycopg.connect(os.environ["DATABASE_URL"],autocommit=True) as live:
             if job and job.get("itemsOnly"):
                 last=json.loads((control/"manual-status.json").read_bytes())
@@ -633,7 +650,7 @@ def process_request(home,control):
                 last=json.loads(receipt.read_bytes()) if receipt.exists() else {}
                 if last.get("id")==job["id"]:
                     live.execute("DELETE FROM worker_chat_requests WHERE request_id=%s",(job["id"],))
-                    if last["phase"] in ("Failed","Completed","Completed with issues","Checks completed","Indexing incomplete"):return
+                    if last["phase"] in ("Stopped","Failed","Completed","Completed with issues","Checks completed","Indexing incomplete"):return
                     if job.get("resumeChats"):
                         live.execute("UPDATE ingest_runs SET status='ready',writer_hash=NULL WHERE name=%s AND status='loading' AND manual_request->>'retryOwner'=%s",(job["name"],job["id"]))
                         raise ValueError("Resume interrupted. Check saved chat progress before resuming again.")
@@ -643,7 +660,10 @@ def process_request(home,control):
                     live.execute("UPDATE ingest_runs SET status='failed',writer_hash=NULL,finished=now() WHERE name=%s AND manual_request->>'id'=%s AND status='loading'",(job["name"],job["id"]))
                     raise ValueError("Interrupted run. Inspect the destination before resubmitting.")
                 status("Starting")
-                summary=execute(job,sources,live,home,status,outcomes,lambda accounts,done,total,processed,phase: save(control/"job-progress.json",dict(accounts=accounts,completed=done,total=total,processed=processed,phase=phase)))
+                summary=execute(job,sources,live,home,status,outcomes,lambda accounts,done,total,processed,phase: save(control/"job-progress.json",dict(accounts=accounts,completed=done,total=total,processed=processed,phase=phase)),stopping=stopping)
+                if job.get("stopped"):
+                    status("Stopped","Completed imports retained. Review outcomes for indexing issues.")
+                    return
                 if not job.get("verifyOnly"):
                     choices=retry_sources(job["sources"]+job.get("retryChoices",[]),outcomes)
                     can_retry=bool(choices)
@@ -657,6 +677,7 @@ def process_request(home,control):
         if has_request:
             (control/"job-progress.json").unlink(missing_ok=True)
             request.unlink(missing_ok=True)
+            if job and job.get("id"):(control/("stop-"+job["id"])).unlink(missing_ok=True)
 
 
 if __name__=="__main__":
