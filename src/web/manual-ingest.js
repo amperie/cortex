@@ -46,7 +46,7 @@
     try{
       await api('agent-settings',{action:'upload-now',device});
       void updateStatus();
-      status.textContent='Upload requested for '+device+'. An online agent scans now. An offline agent scans when it reconnects.';
+      status.textContent='Scan requested for '+device+'. An online agent scans now. An offline agent scans when it reconnects.';
     }catch(e){status.textContent=e.message}
   };
   enrollForm.onsubmit=async e=>{
