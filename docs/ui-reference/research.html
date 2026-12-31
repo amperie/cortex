@@ -38,7 +38,7 @@ option{background:white;color:#182f46}
 #contextNotice{max-width:38ch}
 main{padding-top:18px}.grid{min-height:calc(100vh - 175px)}
 h1{margin:8px 0 15px}.rail .item{padding:7px 10px;margin:0}.rail .label{margin-top:14px}
-.hit{padding:17px 0;border-top:1px solid var(--line)}
+.compose{display:block;margin:12px 0}.compose .tabs{margin:6px 0}.compose button.primary{padding:10px 16px}.compose textarea{border-color:#7994bd}.hit{padding:17px 0;border-top:1px solid var(--line)}
 .hit h3{font-size:17px;margin:6px 0}.hit p{font-size:15px;margin-bottom:8px}
 .hit .row,.actions{font-size:13px;gap:12px}
 .hit input{width:16px;height:16px;accent-color:#174bea;padding:0}
@@ -91,19 +91,49 @@ function selectRecord(i,on){selected[on?'add':'delete'](i);$('#actions').innerHT
 function tools(){return selected.size?'<b>'+selected.size+' selected</b>'+action('Ask about selection','askSelected()')+action('Add selection to context','bulkPin()')+action('Clear','selected.clear();render()'):action('Select all matches','selectMatches()')+action('Find connections','connections()')}
 function selectMatches(){hits().forEach(i=>selected.add(i));render()}
 function connections(){mode='Connections';location.hash='explore'}
-function askSelected(){frozen=[...selected];location.hash='ask'}
+function askSelected(){frozen=[...selected];newQuestion()}
 function bulkPin(){for(const i of selected){cite(i);if(!included.has('r'+i))included.set('r'+i,{...materials.get('r'+i),note:''})}render();syncContext('Selection added')}
 function search(){
  const ids=hits()
  return '<div class=label>Search memory</div><h1>Find previous work</h1><form onsubmit="event.preventDefault();term=this.elements[0].value.trim();render()"><input aria-label="Search memory" placeholder="Try worker, batch or timeout" value="'+safe(term)+'"><button class=primary>Search</button></form><div class="row actions" id=actions>'+tools()+'</div><p class="sub section">'+ids.length+' matching excerpts · '+scope+'</p>'+ids.map(hit).join('')+(ids.length?'':'<p>No matching excerpts. Set a filter to All, clear the text or change the search scope.</p>')
 }
+const example='How did we handle overlapping jobs?'
+let submitted='',draftQuestion='',responseMode=false
+function submitQuestion(){
+ submitted=draftQuestion.trim()
+ responseMode=deep
+ draftQuestion=''
+ render()
+ $('#response').focus()
+}
+function newQuestion(value=''){
+ submitted=''
+ draftQuestion=value
+ if(route!=='Ask')location.hash='ask'
+ else{render();$('#prompt').focus()}
+}
 function ask(){
  const ids=frozen??eligible()
- let summary=ids.includes(0)?'Claim the job before starting work.':''
- if(ids.includes(1))summary+=' A timeout alone can leave two workers able to write.'
- if(ids.includes(2))summary+=' Checkpoints help retries skip completed items.'
- if(!summary)summary='These excerpts do not establish how another project handled overlapping jobs.'
- return '<div class=label>Ask · Example question</div><h1>How did we handle overlapping jobs?</h1><div class="row tabs">'+['Answer','Investigate'].map((s,i)=>action(s,'deep='+!!i+';render()',deep===!!i?'active':'')).join('')+'</div><small>'+(frozen?'Frozen selection · '+ids.length+' excerpts '+action('Use search scope','frozen=null;render()'):scope)+' · Fixed example</small><p class=answer>'+summary+'</p>'+pin('answer'+ids.join('-'),'Handling overlapping jobs','Generated example · '+ids.map(i=>records[i][3]).join(' / '),summary)+(deep?'<div class=box><b>Still unresolved</b><p>None of these examples verifies that a worker losing its claim cannot write later. Test that failure before adopting the design.</p>'+pin('gap','Worker handoff','Open question','Can an old worker still commit after losing a claim?')+'</div>':'')+'<div class="row section"><h2>Evidence</h2>'+go('Ideas','Develop an idea →','link end')+'</div>'+ids.map(hit).join('')
+ const composer='<div class=label>Ask Cortex</div><h1><label for=prompt>'+(submitted?'Ask a follow-up':'What do you want to know?')+'</label></h1>'+
+ '<small class=space>'+(frozen?'Selected evidence · '+ids.length+' excerpts '+action('Use search scope','frozen=null;submitted=\'\';render()'):'Search in '+scope)+'</small>'+
+ '<form class=compose onsubmit="event.preventDefault();submitQuestion()"><textarea id=prompt required rows=3 placeholder="Type your question here…" oninput="draftQuestion=this.value">'+safe(draftQuestion)+'</textarea>'+
+ '<div class="row tabs">'+['Answer','Investigate'].map((s,i)=>action(s,'deep='+!!i+';render()',deep===!!i?'active':'').replace('<button','<button type=button aria-pressed="'+(deep===!!i)+'"')).join('')+
+ '<button class="primary end" type=submit>Ask Cortex →</button></div></form>'+
+ '<small>'+(deep?'Check competing explanations and gaps.':'Get a concise answer with citations.')+' Offline preview · No AI connected.</small>'+
+ (submitted?action('New question','newQuestion()'):'<div class=box><small>Try the scripted example</small>'+action(example,'newQuestion(example)')+'</div>')
+ let result=''
+ if(submitted){
+ const claims=['Researcher claimed a job before starting it so a second worker could skip it.','In Quorum, a timeout still allowed two workers to finish the same job.','Researcher used checkpoints to skip completed items during retries.']
+ const refs=ids.filter(i=>claims[i])
+ const answer=refs.map(i=>claims[i]+' '+action('['+(ids.indexOf(i)+1)+']','inspect('+i+')','cite')).join(' ')
+ result='<div id=response tabindex=-1><h2 class=section>'+safe(submitted)+'</h2>'+
+ (submitted!==example?'<p role=status>This offline mockup cannot evaluate a custom question. No request was sent.</p>'+action('Try the example','newQuestion(example)'):
+ '<span class=badge>Scripted '+(responseMode?'investigation':'answer')+' · No AI evaluation</span>'+
+ (answer?'<p class=answer>'+answer+'</p>'+pin('answer'+ids.join('-'),example,'Scripted example · '+refs.map(i=>records[i][3]).join(' / '),refs.map(i=>claims[i]).join(' ')):'<p>These excerpts do not establish how another project handled overlapping jobs.</p>')+
+ (responseMode?'<div class=box><b>Still unresolved</b><p>Can an old worker still commit after losing a claim?</p>'+pin('gap','Worker handoff','Open question','Can an old worker still commit after losing a claim?')+'</div>':''))+'</div>'
+ }
+ if(!frozen&&submitted!==example)return composer+result
+ return composer+result+'<div class="row section"><h2>Available evidence</h2>'+go('Ideas','Develop an idea →','link end')+'</div>'+ids.map(hit).join('')
 }
 const tree=[
  ['Engineering',-1],['Background jobs',0],['Ingestion',0],['Job ownership',1],['Worker recovery',1],['Retries',1],['Claim before start',3,0],['Worker timeout',4,1],['Batch checkpoints',5,2],['Overlapping runs',2,3]
@@ -148,11 +178,12 @@ function render(){
  if(location.hash==='#hierarchy'&&route!=='Explore')mode='Hierarchy'
  route=location.hash==='#hierarchy'?'Explore':pages.find(s=>s.toLowerCase()===location.hash.slice(1))||'Search'
  $('nav').innerHTML=pages.map(n=>go(n,n,n===route?'active':'')).join('')+'<a target=_blank href="operations.html#ingest">Ingest</a><a target=_blank href="operations.html#admin">Admin</a>'
- const rail=(route==='Search'?filterMenu():'')+'<div class="label recent">Resume work</div>'+go('Ask','Overlapping jobs','item')+go('Projects','Cortex ingestion','item')+go('Ideas','My ideas ('+ideas.length+')','item')+'<hr>'+action('Edit context','openWorking()','item active')
+ const rail=(route==='Search'?filterMenu():'')+'<div class="label recent">Resume work</div>'+action('Overlapping jobs','newQuestion(example)','item')+go('Projects','Cortex ingestion','item')+go('Ideas','My ideas ('+ideas.length+')','item')+'<hr>'+action('Edit context','openWorking()','item active')
  const ids=route==='Explore'&&mode==='Hierarchy'?members(focusId):route==='Search'?hits():route==='Projects'?[3]:route==='Ask'&&frozen?frozen:eligible()
  if(!ids.includes(current))current=ids[0]
  $('main').innerHTML='<div class=grid><aside class=rail>'+rail+'</aside><article tabindex=-1>'+[search,ask,explore,projects,ideaView][pages.indexOf(route)]()+'</article><aside tabindex=-1 class=reader></aside></div>'
  if(route==='Ideas')$('.reader').innerHTML='<h2>Working material</h2>'+([...included.values()].map(x=>'<p class=quote>'+safe(x.title)+'</p>').join('')||'Add excerpts from Search to link them to an idea.')
+ else if(route==='Ask'&&!frozen&&submitted!==example)document.querySelector('.reader').innerHTML='<h2>What will Cortex use?</h2><p class=quote>'+safe(task||project||'No task set')+'</p><small>'+included.size+' context items · Search in '+scope+'</small>'+action('Edit context','openWorking()')+'<hr><p>Open a citation after asking to check the original wording here.</p>'
  else if(current!==undefined)inspect(current,false)
  else $('.reader').textContent='No source selected.'
  if(route!==previous)scrollTo(0,route==='Search'?scrollYSearch:0)
@@ -165,7 +196,7 @@ function setFilter(button){
  render()
  document.querySelector('[data-filter="'+key+'"].active').focus({preventScroll:true})
 }
-function changeScope(value){scope=value;render()}
+function changeScope(value){scope=value;submitted='';render()}
 </script><style>
 #working{padding:12px 3%;border-bottom:1px solid var(--line);font-size:14px;background:white}
 .dark #working,.dark dialog{background:#121e34}
@@ -243,7 +274,7 @@ function drawDraft(){
 function applyContext(){
  project=$('#projectName').value.trim()
  task=$('#taskText').value.trim()
- included=draft
+ included=draft;submitted=''
  render();syncContext('Context updated')
  editor.close()
 }
