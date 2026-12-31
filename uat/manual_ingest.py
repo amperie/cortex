@@ -133,6 +133,7 @@ def catalog(db, config, home, corpus):
                 root=inbox/folder
                 feed={"kind":kind}
             else:_,root,feed=data
+            meta["detail"]=f'{data[0]} · {root} · Account {meta["account"]}'
             try:
                 if root.resolve()!=root or not root.is_dir():raise ValueError("Source folder unavailable")
                 image=os.getenv("WORKER_IMAGE")
@@ -148,7 +149,7 @@ def catalog(db, config, home, corpus):
             folder=data[1]
             meta["testPreset"]=re.sub(r"[^a-z0-9]","",folder.name.lower()) in ("nuresa","agentswarm","neuralsignal","franki")
         if meta["kind"]=="mongo-states":
-            meta["detail"]="Published research states for "+data["project"]
+            meta["detail"]=f'Published research states for {data["project"]} · Account {meta["account"]}'
         if meta["kind"]=="mounted-drive":
             items=data[1]["items"]
             files=sum(i.get("state")=="archived" for i in items)

@@ -134,7 +134,7 @@
           <label id="ingest-name-label">Database name <input name="databaseName" required pattern="ingest_[a-z0-9_]{1,56}" maxlength="63"></label>
         </fieldset>
         <fieldset><legend>Sources</legend>
-          <p>Check a collection to include it. Open “Choose conversations” to include or exclude individual chats. Drive folders include their descendants.</p>
+          <p>Choose individual conversations, experiments, or folders. Refresh sources to look for new chats and query the MLflow tracking server again. Drive folders include their descendants.</p>
           <label>Source preset <select id="ingest-preset"><option value="all">All available sources</option><option value="test">Test projects and research reading sources</option><option value="reading" selected>Pablo’s reading folders</option><option value="custom" disabled>Custom selection</option></select></label>
           <fieldset id="ingest-drive" hidden><legend>W11 My Drive</legend><div id="drive-picker"></div><p id="drive-selection" aria-live="polite"></p></fieldset>
           <div id="ingest-sources"></div>

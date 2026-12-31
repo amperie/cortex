@@ -121,13 +121,19 @@
         const f=document.createElement('input');f.type='search';f.placeholder=s.filter+' (all)';f.maxLength=512;
         f.dataset.filter='';f.setAttribute('aria-label',s.filter+' for '+s.label);f.value=prior.get(s.id)?.filter||'';row.append(' ',f);
       }
-      if(s.detail){const detail=document.createElement('small');detail.textContent=s.detail;row.append(detail)}
+      if(s.detail||s.account){const detail=document.createElement('small');detail.textContent=s.detail||'Account '+s.account;row.append(detail)}
       if(s.unavailable)row.append(' · '+s.unavailable);
       if(s.unavailable){offline.append(row);continue}
       const name=group(s);
       if(!sections.has(name)){
         const section=document.createElement('section'),heading=document.createElement('h3');
         heading.textContent=name;section.append(heading);list.append(section);sections.set(name,section);
+        if(name==='MLflow experiments'){
+          const search=document.createElement('input');search.type='search';search.placeholder='Find an MLflow experiment';
+          search.setAttribute('aria-label',search.placeholder);
+          search.oninput=()=>{for(const item of section.querySelectorAll('.source-row'))item.hidden=!item.textContent.toLowerCase().includes(search.value.trim().toLowerCase())};
+          section.append(search);
+        }
       }
       sections.get(name).append(row);
     }
