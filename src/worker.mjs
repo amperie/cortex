@@ -475,7 +475,9 @@ if(trayDir && conf.pickerAccount){
   async function updateProgress(){
     try{
       const p=await api('agent-config',{account:conf.pickerAccount,ingestProgress:true});
-      const label=Number.isInteger(p.completed)?(Number.isInteger(p.total)?`Ingesting (${p.completed}/${p.total} items)`:`Ingesting (${p.completed} items finished, counting total)`):'';
+      const checked=p.processed??p.completed;
+      const label=p.phase==='Indexing'?`Indexing · ${checked} processed · ${p.completed} imported`:
+        Number.isInteger(checked)?(Number.isInteger(p.total)?`Ingesting (${checked}/${p.total} items)`:`Ingesting (${checked} items processed, counting total)`):'';
       await writeFile(trayFlag('ingest.tmp'),label);
       await rename(trayFlag('ingest.tmp'),trayFlag('ingest'));
     }catch{}

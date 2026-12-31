@@ -130,7 +130,7 @@ internal static class WindowsAgent {
                         }
                     } catch (IOException) {}
                     if (paused && text != "Paused") text = "Pause requested";
-                    if (!paused && !text.StartsWith("Ingesting (") && File.Exists(Flag("sync"))) text = text == "Syncing" ? "Syncing (next scan queued)" : "Sync queued";
+                    if (!paused && !text.StartsWith("Ingesting (") && !text.StartsWith("Indexing ·") && File.Exists(Flag("sync"))) text = text == "Syncing" ? "Syncing (next scan queued)" : "Sync queued";
                     try {
                         var path = Flag("last-manual");
                         attempt.Visible = File.Exists(path);

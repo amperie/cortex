@@ -17,7 +17,25 @@ if($Action -eq 'install'){
         & $compiler /nologo /target:winexe "/win32icon:$icon" "/out:$hostExe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll $source
         if ($LASTEXITCODE) {throw 'Could not build the Windows agent launcher.'}
     }
-    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {Stop-ScheduledTask -TaskName $name}
+    $oldTask=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+    if ($oldTask) {
+        $oldAction=$oldTask.Actions[0]
+        $pidFile=Join-Path $oldAction.WorkingDirectory '.agent-status/worker.pid'
+        if (Test-Path -LiteralPath $pidFile) {
+            $workerId=0
+            if ([int]::TryParse((Get-Content -Raw -LiteralPath $pidFile).Trim(),[ref]$workerId) -and $workerId -gt 0) {
+                $worker=Get-CimInstance Win32_Process -Filter "ProcessId=$workerId"
+                if ($worker -and $worker.Name -eq 'node.exe' -and $worker.CommandLine -match '"src\\worker\.mjs" "worker\.json"$') {
+                    $launcher=Get-CimInstance Win32_Process -Filter "ProcessId=$($worker.ParentProcessId)"
+                    if ($launcher -and $launcher.ExecutablePath -eq $oldAction.Execute) {
+                        & taskkill.exe /PID $workerId /T /F | Out-Null
+                        if (Get-Process -Id $workerId -ErrorAction SilentlyContinue) {throw 'The previous Cortex worker is still running.'}
+                    }
+                }
+            }
+        }
+        Stop-ScheduledTask -TaskName $name
+    }
     $taskAction=New-ScheduledTaskAction -Execute $hostExe -WorkingDirectory $PSScriptRoot -Argument ('"{0}"' -f $node)
     $user=[System.Security.Principal.WindowsIdentity]::GetCurrent().Name
     $trigger=@{}

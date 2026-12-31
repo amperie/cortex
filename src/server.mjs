@@ -469,7 +469,7 @@ http
           if(!replayDir)return send(200,{});
           try{
             const progress=JSON.parse(await readFile(replayDir+'/job-progress.json','utf8'));
-            if(progress.accounts.includes(b.account))return send(200,{completed:progress.completed,total:progress.total});
+            if(progress.accounts.includes(b.account))return send(200,{completed:progress.completed,total:progress.total,processed:progress.processed,phase:progress.phase});
           }catch(error){if(error.code!=='ENOENT')throw error}
           return send(200,{});
         }

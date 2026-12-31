@@ -174,7 +174,7 @@ test('Windows tray can close while the same silent agent keeps capturing', {skip
   const dir=await mkdtemp(join(await realpath(tmpdir()),'cortex-tray-'));
   const app=join(dir,'CortexAgent.exe'),status=join(dir,'.agent-status');
   const run=promisify(execFile),uploads=[];
-  let refuse=true;
+  let refuse=true,indexing=false;
   const server=createServer(async(req,res)=>{
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
     const body=JSON.parse(Buffer.concat(chunks));
@@ -182,7 +182,7 @@ test('Windows tray can close while the same silent agent keeps capturing', {skip
       if(refuse){res.writeHead(503);res.end('{}');return}
       uploads.push(body);
     }
-    const result=body.ingestProgress?{completed:79,total:495}:req.url==='/api/agent-config'?{pollSeconds:1}:req.url==='/api/policy'?{revision:'1',folders:[{kind:'files',id:'1',folder:'notes'}]}:{};
+    const result=body.ingestProgress?(indexing?{completed:0,total:40,processed:40,phase:'Indexing'}:{completed:79,total:495}):req.url==='/api/agent-config'?{pollSeconds:1}:req.url==='/api/policy'?{revision:'1',folders:[{kind:'files',id:'1',folder:'notes'}]}:{};
     res.end(JSON.stringify(result));
   });
   let host,tray;
@@ -218,6 +218,8 @@ test('Windows tray can close while the same silent agent keeps capturing', {skip
     await until(async()=>Boolean(tray=Number(await read('tray.pid'))));
     await until(async()=>await read('status')==='Running');
     await until(async()=>await read('ingest')==='Ingesting (79/495 items)');
+    indexing=true;
+    await until(async()=>await read('ingest')==='Indexing · 40 processed · 0 imported');
     await writeFile(join(status,'paused'),'');await until(async()=>await read('status')==='Paused');
     await writeFile(join(dir,'notes','after-pause.txt'),'first fixture');
     await delay(1200);assert.equal(uploads.length,0);

@@ -338,7 +338,7 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None):
                 recipe=live.execute("SELECT manual_request FROM ingest_runs WHERE name=%s",(name,)).fetchone()[0]
                 ids=recipe["sources"][0]["chatIds"]
                 completed=target.execute("SELECT count(*) FROM chats WHERE account=%s AND id=ANY(%s) AND imported IS NOT NULL AND NOT erased AND NOT replay_pending",(work[0][0]["account"],ids)).fetchone()[0] if work else 0
-            processed=len(outcomes)
+            processed=len(outcomes)+(completed if job.get("resumeChats") else 0)
             accounts=sorted({m["account"] for m,_,_ in selected})
             for pos,(meta,data,scope) in enumerate(work):
                 ident=meta["id"]
@@ -350,8 +350,8 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None):
                 remaining=[meta]+[m for m,_,_ in work[pos+1:]]
                 total=processed+sum(len(m["chatIds"]) for m in remaining) if all("chatIds" in m for m in remaining) else None
                 if job.get("resumeChats"):total=len(set(ids))
-                def publish(n=0):
-                    if progress:progress(accounts,completed+n,total)
+                def publish(n=0,reported=0):
+                    if progress:progress(accounts,completed+n,total,processed+max(n,reported),"Importing")
                 publish()
                 before=len(outcomes)
                 status("Waiting for Windows agent" if meta["kind"]=="worker-codex" else "Importing",meta["label"])
@@ -378,7 +378,7 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None):
                     record("failed",meta["label"],failure_reason(exc))
                 completed+=sum(r["state"]=="imported" for r in outcomes[before:])
                 processed+=len(outcomes)-before
-            if progress:progress(accounts,completed,len(set(ids)) if job.get("resumeChats") else processed)
+            if progress:progress(accounts,completed,len(set(ids)) if job.get("resumeChats") else processed,processed,"Indexing")
         status("Indexing",name or "Live database")
         outcomes[:]=[r for r in outcomes if not r.get("index")]
         run_indexes(dsn,name,outcomes)
@@ -458,7 +458,7 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
                         marker=current
                         if meta.get("publishCount"):
                             n=db.execute("SELECT count(*) FROM chats WHERE account=%s AND id=ANY(%s) AND imported IS NOT NULL AND NOT erased AND NOT replay_pending",(account,ids)).fetchone()[0]
-                            meta["publishCount"](n)
+                            meta["publishCount"](n,done)
                         if stamp:meta["reportProgress"]("Importing",f'{meta["label"]}: {done} of {len(ids)} chats reported')
                     remaining=deadline-time.monotonic()
                     if remaining<=0:
@@ -642,7 +642,7 @@ def process_request(home,control):
                     live.execute("UPDATE ingest_runs SET status='failed',writer_hash=NULL,finished=now() WHERE name=%s AND manual_request->>'id'=%s AND status='loading'",(job["name"],job["id"]))
                     raise ValueError("Interrupted run. Inspect the destination before resubmitting.")
                 status("Starting")
-                summary=execute(job,sources,live,home,status,outcomes,lambda accounts,done,total: save(control/"job-progress.json",dict(accounts=accounts,completed=done,total=total)))
+                summary=execute(job,sources,live,home,status,outcomes,lambda accounts,done,total,processed,phase: save(control/"job-progress.json",dict(accounts=accounts,completed=done,total=total,processed=processed,phase=phase)))
                 if not job.get("verifyOnly"):
                     choices=retry_sources(job["sources"]+job.get("retryChoices",[]),outcomes)
                     can_retry=bool(choices)
