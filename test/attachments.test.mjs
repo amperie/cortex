@@ -1,11 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,writeFile,rm} from "node:fs/promises";
+import {mkdir,mkdtemp,writeFile,rm} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {zipSync,strToU8} from "fflate";
 import {scan} from "../src/ingestion/sources.mjs";
 import {original} from "../src/ingestion/attachments.mjs";
+
+test("Codex resolves exact attachment paths and keeps unrelated local links unavailable",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"cortex-codex-"));
+ try {
+  await mkdir(join(root,"attachments"));
+  for(const relative of ["attachments/image.png","settings.json"])await writeFile(join(root,relative),"sample");
+  const read=name=>original({path:join(root,name),name},{source:"session"},{root,kind:"codex-local"});
+  assert.equal((await read("attachments/image.png")).bytes.toString(),"sample");
+  for(const path of ["attachments/missing.png","settings.json"])assert.equal((await read(path)).status,"unavailable");
+ } finally {await rm(root,{recursive:true,force:true});}
+});
 
 test("ZIP originals retain distinct input and output turn associations",async()=>{
  const root=await mkdtemp(join(tmpdir(),"cortex-files-"));

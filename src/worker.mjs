@@ -156,7 +156,7 @@ async function upload(chat,account,revision,feed,policy){
   const previous=cache[key]?.turns;
   if(cache[key]?.generation!==generation)cache[key]={generation,turns:{},dirty:true};
   const state=cache[key],pendingFiles=[];
-  let batch=[],bytes=0,uploaded=0,skipped=0,pending=false;
+  let batch=[],bytes=0,uploaded=0,skipped=0,unavailable=0;
   async function flush(complete){
     const receipt=await api("import",{account,id:chat.id,scanTicket:feed.scanTicket,revision,complete,turns:batch.map(x=>x.turn)});
     if(conf.pickerJob && !complete && Date.now()-lastProgress>15000){
@@ -206,12 +206,12 @@ async function upload(chat,account,revision,feed,policy){
       const data=spoolBase64!==undefined?{bytes:Buffer.from(spoolBase64,"base64")}:await original(identity,chat.attachmentSource,feed);
       const receipt=await api("attachment",{account,id:chat.id,scanTicket:feed.scanTicket,turn:message.id,revision,ref:refKey,name:ref.name,
         status:data.bytes?"stored":data.status,base64:data.bytes?.toString("base64")});
-      if(receipt.status==="unavailable")pending=true;
-      else (entry.files??=[]).push(refKey);
+      if(receipt.status==="unavailable")unavailable++;
+      (entry.files??=[]).push(refKey);
     }
   }
   if(state.dirty)await flush(true);
-  return {pending,uploaded,skipped};
+  return {unavailable,uploaded,skipped};
 }
 const changes=scanChanges();
 const activeScans=new Set(),headers=new Map();
@@ -420,8 +420,8 @@ async function cycle() {
           try{
             const receipt=await upload(chat,feed.account,policy.revision,feed,policy);
             uploadedTurns+=receipt.uploaded;skippedTurns+=receipt.skipped;
-            if(receipt.pending)pendingPaths.add(attachmentSource.source);
-            if(selected)result(chat.id,receipt.pending?'deferred':'imported',receipt.pending?'Attachment unavailable':'');
+            if(receipt.unavailable)log.info('capture.attachments_unavailable',{chat:chat.id,count:receipt.unavailable});
+            if(selected)result(chat.id,'imported',receipt.unavailable?`${receipt.unavailable} attachment(s) unavailable`:'');
           }catch(error){if(!error.analysisPending)throw error;if(selected)result(chat.id,'deferred','Awaiting import analysis');if(!feed.folderId&&!selected)await spoolChat(feed,chat);pendingPaths.add(attachmentSource.source);errors++;}
         }catch(error){
           if(!selected)throw error;
