@@ -15,7 +15,7 @@ async function readStable(path,limit){
     return bytes;
   }finally{await handle.close()}
 }
-export async function syncFiles(inbox,folder,cache,upload){
+export async function syncFiles(inbox,folder,cache,upload,onError=()=>{}){
   const root=await filesPath(inbox,folder.folder);
   let errors=0;
   async function visit(dir,relative,parents){
@@ -39,7 +39,7 @@ export async function syncFiles(inbox,folder,cache,upload){
         const bytes=await readStable(local,fileLimit);
         await upload({folderId:folder.id,path,metadata:parents,base64:bytes.toString('base64')});
         cache[key]=signature;
-      }catch{errors++}
+      }catch(error){if(++errors===1)onError(path,error)}
     }
   }
   await visit(root,'',[]);

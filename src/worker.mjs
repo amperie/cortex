@@ -33,10 +33,17 @@ const result=(id,state,reason='')=>itemResults.set(id,{item:id,state,reason:reas
 const probe = process.argv.includes("--probe");
 const trayDir=!probe&&!process.argv.includes('--once')&&process.env.CORTEX_AGENT_STATUS_DIR;
 const trayFlag=name=>join(trayDir,name);
-let traySync=false,passFailed=false;
-async function trayStatus(text,dir=trayDir){
-  await writeFile(join(dir,'status.tmp'),text);
-  await rename(join(dir,'status.tmp'),join(dir,'status'));
+let traySync=false,passFailed=false,firstFailure='';
+function failed(reason){
+  passFailed=true;
+  if(!firstFailure)firstFailure=reason;
+}
+function describe(error){
+  return [error.message,error.cause?.code].filter(Boolean).join(' · ');
+}
+async function trayStatus(text,dir=trayDir,name='status'){
+  await writeFile(join(dir,name+'.tmp'),text);
+  await rename(join(dir,name+'.tmp'),join(dir,name));
 }
 const url = conf.url && new URL(conf.url);
 if (
@@ -287,7 +294,7 @@ async function cycle() {
       if(conf.enabled===false)return;
       supportsUploadWait=canWait;
       uploadRequest=requested;
-    }catch(error){passFailed=true;log.warn('capture.settings_unavailable',{reason:error.message});if(process.argv.includes('--once'))process.exitCode=1;return}
+    }catch(error){failed('Loading agent settings: '+describe(error));log.warn('capture.settings_unavailable',{reason:firstFailure});if(process.argv.includes('--once'))process.exitCode=1;return}
   }
   const selected=conf.manual && conf.chatIds ? new Set(conf.chatIds) : null;
   let revision,checkpointTouched=false;
@@ -295,7 +302,7 @@ async function cycle() {
   const staticFeeds=conf.feeds||[];
   const inboxRoot=conf.foldersEnabled!==false&&(conf.inboxRoot||process.env.CORTEX_INBOX_ROOT||(conf.pickerAccount?join(homedir(),'Cortex Inbox'):process.platform==='win32'?null:'/mnt/cortex-inbox'));
   if(conf.pickerAccount&&conf.pickerEnabled!==false&&!probe){
-    try{await servePicker()}catch(e){passFailed=true;log.warn('capture.picker_failed',{reason:e.message});if(process.argv.includes('--once'))process.exitCode=1}
+    try{await servePicker()}catch(e){failed('Chat upload: '+describe(e));log.warn('capture.picker_failed',{reason:e.message});if(process.argv.includes('--once'))process.exitCode=1}
   }
   const accounts=new Set([...(conf.inboxAccounts||[]),...staticFeeds.map(f=>f.account)]);
   const feeds=[...staticFeeds],scheduled=new Set();
@@ -313,7 +320,10 @@ async function cycle() {
         const key=JSON.stringify(['files',inboxRoot,feed.account,feed.folderId,revision]);
         if(!needsScan(key,[{path:await filesPath(inboxRoot,feed.files.folder),recursive:true}]))continue;
         checkpointTouched=true;
-        errors=await syncFiles(inboxRoot,{...feed.files,account:feed.account},cache,body=>api('folder-file',{...body,account:feed.account,revision}));
+        errors=await syncFiles(inboxRoot,{...feed.files,account:feed.account},cache,body=>api('folder-file',{...body,account:feed.account,revision}),(path,error)=>{
+          failed('Watched folder: '+describe(error));
+          log.warn('capture.folder_file_failed',{folder:feed.files.folder,path,reason:describe(error)});
+        });
         if(errors){passFailed=true;changes.remove(key)}
         await api('health',{account:feed.account,kind:'files',errors,folderId:feed.files.id,revision});
         if(errors&&process.argv.includes('--once'))process.exitCode=1;
@@ -326,7 +336,7 @@ async function cycle() {
         if(!needsScan(key,roots))continue;
         try{
           await syncMarkdown(inboxRoot,feed.markdown,(path,data)=>api(path,{...data,account:feed.account,revision}));
-        }catch(e){passFailed=true;changes.remove(key);errors++;log.warn('capture.markdown_failed',{reason:e.message})}
+        }catch(e){failed('Markdown scan: '+describe(e));changes.remove(key);errors++;log.warn('capture.markdown_failed',{reason:e.message})}
         for(const f of feed.markdown)await api('health',{account:feed.account,kind:'markdown',errors,folderId:f.id,revision});
         if(errors&&process.argv.includes('--once'))process.exitCode=1;
         continue;
@@ -420,15 +430,17 @@ async function cycle() {
     } catch (e) {
       errors++;
       if(selected)for(const id of selected)if(!itemResults.has(id))result(id,'failed','Source scan failed');
+      failed(feed.kind+': '+describe(e));
       log.warn('capture.feed_failed',{feed:feed.kind,account:feed.account,reason:e.message});
     }
     if (!probe && !feed.settingsOnly)
       try {
         await api("health", { account: feed.account, kind: feed.kind, errors,folderId:feed.folderId,revision });
-      } catch {
+      } catch (error) {
+        failed('Reporting scan health: '+describe(error));
         errors++;
       }
-    if(errors)passFailed=true;
+    if(errors)failed(feed.kind+' scan reported '+errors+' errors');
     log.info('capture.scan',{feed:feed.kind,account:feed.account,database:conf.database||'live',job:conf.pickerJob,chats,visibleMessages:turns,uploadedTurns,skippedTurns,errors});
     if(probe || process.argv.includes('--once')) console.log(
       JSON.stringify({
@@ -448,8 +460,8 @@ async function cycle() {
     if (!conf.manual && revision && (!conf.managed||lastAck!==revision||Date.now()-ackTime>=60000) && [...accounts].every(account=>applied.get(account)===revision)) {
       try {await api("policy",{account:accounts.values().next().value,ack:revision});lastAck=revision;ackTime=Date.now();}
       catch(e) {
-        passFailed=true;
-        log.warn('capture.policy_ack_failed');
+        failed('Acknowledging policy: '+describe(e));
+        log.warn('capture.policy_ack_failed',{reason:describe(e)});
         if(process.argv.includes("--once")) process.exitCode=1;
       }
     }
@@ -479,11 +491,14 @@ do {
     await trayStatus('Syncing');
   }
   passFailed=false;
+  firstFailure='';
+  const started=Date.now();
+  if(traySync)log.info('capture.manual_sync_started',{device:workerId||conf.device,account:conf.pickerAccount});
   activeScans.clear();
   let revision;
   try{revision=await cycle()}catch(error){
     if(!conf.managed||probe||process.argv.includes('--once'))throw error;
-    passFailed=true;log.warn('capture.cycle_failed',{reason:error.message});
+    failed(describe(error));log.warn('capture.cycle_failed',{reason:firstFailure});
   }
   if(conf.managed&&!probe&&!process.argv.includes('--once')&&conf.enabled!==false){
     if(!passFailed)lastSuccess=new Date().toISOString();
@@ -501,7 +516,12 @@ do {
   if (probe || process.argv.includes("--once")) break;
   if(trayDir){
     if(!passFailed&&conf.enabled!==false)await writeFile(trayFlag('success'),'');
-    await trayStatus(passFailed?'Sync failed':conf.enabled===false?'Disabled by server':'Running');
+    if(traySync){
+      const reason=firstFailure||(conf.enabled===false?'Agent disabled in server settings':'');
+      await trayStatus(reason?'Failed · '+reason:'Completed',trayDir,'last-manual');
+      log[reason?'warn':'info'](reason?'capture.manual_sync_failed':'capture.manual_sync_finished',{device:workerId||conf.device,account:conf.pickerAccount,elapsedMs:Date.now()-started,...(reason&&{reason})});
+    }
+    await trayStatus(passFailed?'Sync failed · '+firstFailure:conf.enabled===false?'Disabled by server':'Running');
     const until=Date.now()+1000*(conf.pollSeconds||25);
     while(Date.now()<until&&!existsSync(trayFlag('sync'))&&!existsSync(trayFlag('paused')))await sleep(Math.min(500,until-Date.now()));
     continue;

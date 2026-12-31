@@ -174,10 +174,14 @@ test('Windows tray can close while the same silent agent keeps capturing', {skip
   const dir=await mkdtemp(join(await realpath(tmpdir()),'cortex-tray-'));
   const app=join(dir,'CortexAgent.exe'),status=join(dir,'.agent-status');
   const run=promisify(execFile),uploads=[];
+  let refuse=true;
   const server=createServer(async(req,res)=>{
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
     const body=JSON.parse(Buffer.concat(chunks));
-    if(req.url==='/api/folder-file')uploads.push(body);
+    if(req.url==='/api/folder-file'){
+      if(refuse){res.writeHead(503);res.end('{}');return}
+      uploads.push(body);
+    }
     const result=body.ingestProgress?{completed:79,total:495}:req.url==='/api/agent-config'?{pollSeconds:1}:req.url==='/api/policy'?{revision:'1',folders:[{kind:'files',id:'1',folder:'notes'}]}:{};
     res.end(JSON.stringify(result));
   });
@@ -218,7 +222,11 @@ test('Windows tray can close while the same silent agent keeps capturing', {skip
     await writeFile(join(dir,'notes','after-pause.txt'),'first fixture');
     await delay(1200);assert.equal(uploads.length,0);
     await writeFile(join(status,'sync'),'');await rm(join(status,'paused'));
-    await until(()=>uploads.length===1);
+    await until(async()=>(await read('last-manual')).includes('HTTP 503 on /api/folder-file'));
+    assert.match(await readFile(join(dir,'test.log'),'utf8'),/capture.manual_sync_failed/);
+    refuse=false;await writeFile(join(status,'sync'),'');
+    await until(async()=>await read('last-manual')==='Completed');
+    assert.equal(uploads.length,1);
     // Ask the real WinForms message loop to exit normally.
     await run('powershell.exe',['-NoProfile','-Command',
       'Add-Type -Name Native -Namespace Test -MemberDefinition \'[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool PostThreadMessage(uint id,uint msg,System.UIntPtr w,System.IntPtr l);\'; (Get-Process -Id '+tray+').Threads | ForEach-Object { [Test.Native]::PostThreadMessage($_.Id,18,[UIntPtr]::Zero,[IntPtr]::Zero) | Out-Null }']);

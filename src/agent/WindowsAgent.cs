@@ -11,6 +11,11 @@ internal static class WindowsAgent {
     static readonly string State = Path.Combine(Root, ".agent-status");
     static string Flag(string name) { return Path.Combine(State, name); }
 
+    static string LogDirectory() {
+        var file = Environment.GetEnvironmentVariable("CORTEX_LOG_FILE");
+        return String.IsNullOrEmpty(file) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cortex", "logs") : Path.GetDirectoryName(Path.GetFullPath(file));
+    }
+
     [STAThread]
     static int Main(string[] args) {
         Directory.CreateDirectory(State);
@@ -64,18 +69,28 @@ internal static class WindowsAgent {
             using (var timer = new System.Windows.Forms.Timer { Interval = 2000 }) {
                 menu.Items.Add("Cortex agent " + Version).Enabled = false;
                 var status = menu.Items.Add("Starting");
+                var attempt = menu.Items.Add("Last manual sync");
+                attempt.Enabled = false;
                 var last = menu.Items.Add("Last successful sync: none recorded");
                 status.Enabled = last.Enabled = false;
                 menu.Items.Add(new ToolStripSeparator());
-                var sync = menu.Items.Add("Sync now", null, (s,e) => File.WriteAllText(Flag("sync"), ""));
+                var sync = menu.Items.Add("Sync now", null, (s,e) => {
+                    try {
+                        File.WriteAllText(Flag("sync"), "");
+                        status.Text = "Sync queued";
+                    } catch (Exception ex) { MessageBox.Show("Could not queue sync: " + ex.Message); return; }
+                    try {
+                        Directory.CreateDirectory(LogDirectory());
+                        File.AppendAllText(Path.Combine(LogDirectory(),"tray-sync.log"), DateTime.UtcNow.ToString("o") + " Manual sync requested from tray." + Environment.NewLine);
+                    } catch (Exception ex) { MessageBox.Show("Sync queued, but the tray log could not be written: " + ex.Message); }
+                });
                 var pause = menu.Items.Add("Pause");
                 pause.Click += (s,e) => {
                     if (File.Exists(Flag("paused"))) File.Delete(Flag("paused"));
                     else File.WriteAllText(Flag("paused"), "");
                 };
                 menu.Items.Add("Open logs", null, (s,e) => {
-                    var file = Environment.GetEnvironmentVariable("CORTEX_LOG_FILE");
-                    var dir = String.IsNullOrEmpty(file) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cortex", "logs") : Path.GetDirectoryName(Path.GetFullPath(file));
+                    var dir = LogDirectory();
                     Directory.CreateDirectory(dir);
                     Process.Start("explorer.exe", "\"" + dir + "\"");
                 });
@@ -116,6 +131,11 @@ internal static class WindowsAgent {
                     } catch (IOException) {}
                     if (paused && text != "Paused") text = "Pause requested";
                     if (!paused && !text.StartsWith("Ingesting (") && File.Exists(Flag("sync"))) text = text == "Syncing" ? "Syncing (next scan queued)" : "Sync queued";
+                    try {
+                        var path = Flag("last-manual");
+                        attempt.Visible = File.Exists(path);
+                        if (attempt.Visible) attempt.Text = "Last manual sync: " + File.GetLastWriteTime(path).ToString("g") + " · " + File.ReadAllText(path);
+                    } catch (IOException) {}
                     last.Text = "Last successful sync: " + (File.Exists(Flag("success")) ? File.GetLastWriteTime(Flag("success")).ToString("g") : "none recorded");
                     status.Text = text; pause.Text = paused ? "Resume" : "Pause"; sync.Enabled = !paused;
                     string tip = "Cortex: " + text + "\n" + last.Text;
