@@ -257,6 +257,12 @@ sh mac-agent.sh stop</pre>
       <details><summary>Start a new import run</summary><form id="replay-form">
       <label>Type CREATE INGEST <input name="confirm" required pattern="CREATE INGEST"></label>
       <button>Create ingest</button></form></details>
+      <details id="live-reset-panel" hidden><summary>Reset live ingest</summary>
+        <p>Delete live imported memories, Hindsight data, and stored originals. Sources, workers, and saved ingests are kept. Live imports stay paused until you resume them.</p>
+        <button type="button" id="reset-live">Reset live data…</button>
+        <button type="button" id="resume-live" hidden>Resume live imports</button>
+        <p id="live-reset-status" role="status"></p>
+      </details>
       <details id="delete-ingest-panel" hidden><summary>Delete selected ingest database</summary><form id="delete-ingest"><button>Permanently delete ingest</button></form></details>
       <button id="replay-refresh">Check run status</button> <output id="replay-status"></output>
     </details>
@@ -471,7 +477,7 @@ sh mac-agent.sh stop</pre>
       busy = true;
       try {
         const [data,databases]=await Promise.all([api("catalog"),api("databases")]);
-        updateDatabasePicker(databases.runs);
+        updateDatabasePicker(databases.runs,databases.livePhase);
         updateRunReview(data,databases.runs);
         const scopes=[...data.projects,...data.chats,...data.documentScopes];
         const accounts=[...new Set([...scopes,...data.feeds].map(r=>r.account))].sort();

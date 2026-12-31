@@ -494,7 +494,7 @@ deployment:
           volumes:
             - ${CORTEX_RELEASE}/.platform/config.yaml:/etc/cortex/config.yaml:ro
             - ./logs:/var/log/cortex
-            - ./chat-originals:/var/lib/cortex-chats:ro
+            - ./chat-originals:/var/lib/cortex-chats:rw
             - ./drive-sources:/var/lib/cortex-drive:ro
             - /mnt/cortex-w11-my-drive:/mnt/cortex-w11-my-drive:ro
             - ./replay-control:/var/lib/cortex-replay

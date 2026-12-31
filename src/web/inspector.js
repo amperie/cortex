@@ -142,6 +142,19 @@ document.querySelector('#replay-form').onsubmit=async e=>{
  catch(err){status.textContent=err.message}
 };
 
+for(const action of ['reset','resume']){
+ const button=document.querySelector('#'+action+'-live');
+ button.onclick=async()=>{
+   if(databaseSelection)return;
+   const confirm=action==='reset'?window.prompt('Permanently delete live memories, Hindsight data and stored originals? Type RESET LIVE to confirm.'):undefined;
+   if(action==='reset' && confirm!=='RESET LIVE')return;
+   button.disabled=true;
+   const message=document.querySelector('#live-reset-status');
+   message.textContent=action==='reset'?'Resetting live data…':'Resuming live imports…';
+   try{await api('live-ingest',{action,confirm});location.reload()}
+   catch(error){message.textContent=error.message;button.disabled=false}
+ };
+}
 document.querySelector('#delete-ingest').onsubmit=async e=>{
  e.preventDefault();const name=databaseSelection;
  if(!name)return;

@@ -15,7 +15,14 @@ if(databaseSelection){
     }
   });
 }
-function updateDatabasePicker(runs){
+function updateDatabasePicker(runs,phase){
+  const reset=document.querySelector('#live-reset-panel');
+  if(reset){
+    reset.hidden=Boolean(databaseSelection);
+    document.querySelector('#resume-live').hidden=phase!=='paused';
+    document.querySelector('#reset-live').hidden=phase==='paused';
+    document.querySelector('#live-reset-status').textContent=phase==='paused'?'Live imports are paused.':phase==='resetting'?'Reset unfinished. Retry to finish cleanup.':'';
+  }
   const picker=document.querySelector('#database-picker');
   const deletion=document.querySelector('#delete-ingest-panel');
   if(deletion)deletion.hidden=!runs.some(r=>r.name===databaseSelection && /^ingest_[a-z0-9_]{1,56}$/.test(r.name) && ['ready','failed','deleting'].includes(r.status));

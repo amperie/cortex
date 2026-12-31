@@ -36,6 +36,7 @@ export const operations=[
   ['admin','watched_folders','GET','watched-folders','List watched source folders and eligible workspace workers.',none],
   ['admin','save_watched_folder','POST','watched-folders','Configure a workspace source folder under the worker inbox.',{id:opt,device:str,folder:str,origin:opt,kind:z.enum(['files','markdown','claude-export','chatgpt-export']),enabled:z.boolean()}],
   ['admin','databases','GET','databases','List preserved ingest databases and releases.',none],
+  ['admin','live_ingest','POST','live-ingest','Reset live imported data with exact confirmation RESET LIVE, or resume live ingestion.',{action:z.enum(['reset','resume']),confirm:opt}],
   ['admin','delete_ingest','POST','delete-ingest','Permanently delete the named saved ingest. Confirmation must equal its exact name.',{name:str,confirm:str}],
   ['admin','ingest_sources','GET','manual-ingest','List configured sources and manual ingest status.',none],
   ['admin','browse_ingest_drive','POST','manual-ingest','List child folders on the mounted W11 Drive.',{action:z.literal('browse-drive'),folder:opt}],

@@ -3,10 +3,10 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import pg from 'pg';
 
-const defaultBank=()=>process.env.CORTEX_HINDSIGHT_BANK || 'cortex-nuresa-w11';
+export const liveBank=()=>process.env.CORTEX_HINDSIGHT_BANK || 'cortex-nuresa-w11';
 const baseUrl=()=>process.env.HINDSIGHT_URL || 'http://127.0.0.1:8892';
 const tag=(...values)=>createHash('sha256').update(JSON.stringify(values)).digest('hex');
-async function request(path,body,method='POST',bank=defaultBank()){
+async function request(path,body,method='POST',bank=liveBank()){
   const response=await fetch(new URL('/v1/default/banks/'+encodeURIComponent(bank+'-passages')+path,baseUrl()),{
     method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),
     signal:AbortSignal.timeout(path.endsWith('/recall')?4000:method==='DELETE'?30000:180000)
@@ -56,6 +56,7 @@ export async function reconcile(pool,bank,maxBatches=Infinity,wait=false){
   try{
     if(wait)await db.query('SELECT pg_advisory_lock(119734,2)');
     else if(!(await db.query('SELECT pg_try_advisory_lock(119734,2) locked')).rows[0].locked)return;
+    if(!bank && (await db.query('SELECT phase FROM live_ingest_gate WHERE id')).rows[0].phase!=='active')return;
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     await db.query('CREATE TEMP TABLE hs_batch(document_id text PRIMARY KEY,passage bigint,account text,project text,body text,event_time timestamptz,time_basis text,time_precision text)');
     await db.query('CREATE TEMP TABLE hs_extra(account text,kind text,record text,part text,PRIMARY KEY(account,kind,record,part)) ON COMMIT DROP');
@@ -77,7 +78,7 @@ export async function reconcile(pool,bank,maxBatches=Infinity,wait=false){
     await db.query('COMMIT');
     // Old pilot clients may still have retained messages in their original bank.
     for(const {document_id} of (await db.query('SELECT document_id FROM hindsight_documents d WHERE NOT EXISTS(SELECT FROM hindsight_message_sources s WHERE s.document_id=d.document_id)')).rows){
-      const res=await fetch(new URL('/v1/default/banks/'+encodeURIComponent(bank??defaultBank())+'/documents/'+document_id,baseUrl()),{method:'DELETE',signal:AbortSignal.timeout(30000)});
+      const res=await fetch(new URL('/v1/default/banks/'+encodeURIComponent(bank??liveBank())+'/documents/'+document_id,baseUrl()),{method:'DELETE',signal:AbortSignal.timeout(30000)});
       if(!res.ok && res.status!==404)throw Error('Legacy document deletion failed');
       await db.query('DELETE FROM hindsight_documents WHERE document_id=$1',[document_id]);
     }

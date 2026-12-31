@@ -17,6 +17,7 @@ import {gpuStatus,setGpu} from "./inference/gpu-control.mjs";
 import {evidenceRequest,investigateNext} from "./search/evidence.mjs";
 import {explainSelection} from "./search/evidence-model.mjs";
 import {groupImportedChat} from './ingestion/durable-groups.mjs';
+import {changeLiveIngest} from './maintenance/live-ingest.mjs';
 import {deleteIngest} from './maintenance/delete-ingest.mjs';
 import {classifyBatch} from "./ingestion/selective-import.mjs";
 import {validate as validateLlmConfig} from "./llm-config.mjs";
@@ -269,7 +270,7 @@ http
         (req.method === "GET" && ["/api/github","/api/agent-settings","/api/agent-package","/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/model-routing","/api/manual-ingest","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
          (!req.headers.origin || req.headers.origin===browserOrigin.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
         (req.method === "POST" && (path==='/api/guidance-standards' || path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
-         ["/api/github","/api/agent-settings","/api/manual-ingest","/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference","/api/model-routing",
+         ["/api/github","/api/agent-settings","/api/manual-ingest","/api/live-ingest","/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference","/api/model-routing",
           "/api/topics","/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === browserOrigin.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
@@ -337,7 +338,7 @@ http
       if(req.method==='GET' && path==='/api/drive' && admin)return send(200,await drive.status(driveCookie));
       if(req.method==='GET' && path==='/api/databases' && admin){
         const {rows}=await controlPool.query('SELECT name,release,status,started,finished,corpus_hash FROM ingest_runs ORDER BY started DESC');
-        return send(200,{runs:rows});
+        return send(200,{runs:rows,livePhase:(await controlPool.query('SELECT phase FROM live_ingest_gate WHERE id')).rows[0].phase});
       }
       const replayDir=process.env.CORTEX_REPLAY_CONTROL;
       if(req.method==='GET' && path==='/api/manual-ingest' && admin)return send(200,{...await manualState(replayDir),workspaceNames:await workspaceNames(),accounts:[...new Set(Object.values(devices).flatMap(d=>d.accounts||[]))]});
@@ -415,6 +416,10 @@ http
         b = JSON.parse(Buffer.concat(parts));
       } catch {
         fail(400);
+      }
+      if(path==='/api/live-ingest'){
+        if(!admin||selected||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0]!=='application/json'||req.headers.origin && new URL(req.headers.origin).host!==req.headers.host)fail(403);
+        return send(200,await changeLiveIngest(controlPool,b));
       }
       if(path==='/api/github'){
         if(!admin||selected||!Object.values(devices).some(d=>d.accounts.includes(b.account)))fail(403);
@@ -539,6 +544,7 @@ http
           return send(202,{phase:'Refreshing sources'});
         }
         if(b.destination==='new' && (await controlPool.query('SELECT 1 FROM pg_database WHERE datname=$1',[b.name])).rowCount)return send(409,{error:'A database with this name already exists. Choose another name.'});
+        if(b.destination==='live' && (await controlPool.query('SELECT phase FROM live_ingest_gate WHERE id')).rows[0].phase!=='active')return send(409,{error:'Resume live imports before starting a live ingest.'});
         return send(202,await queueManual(replayDir,b));
       }
       if(path==='/api/watched-folders'){
