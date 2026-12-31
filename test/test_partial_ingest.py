@@ -8,6 +8,8 @@ import sys
 import tempfile
 import time
 import unittest
+from urllib.parse import urlsplit,urlunsplit
+from uuid import uuid4
 from unittest.mock import patch
 
 import psycopg
@@ -20,6 +22,34 @@ import manual_ingest as ingest
 
 @unittest.skipUnless(os.getenv("TEST_DATABASE_URL"),"requires disposable PostgreSQL")
 class PartialImport(unittest.TestCase):
+    def test_saved_retry_reuses_original_database(self):
+        db=os.environ["TEST_DATABASE_URL"]
+        name="ingest_"+uuid4().hex
+        origin=str(uuid4())
+        dsn=urlunsplit(urlsplit(db)._replace(path="/"+name))
+        with psycopg.connect(db,autocommit=True) as live, patch.dict(os.environ,DATABASE_URL=db):
+            subprocess.run(["node","src/migrate.mjs"],cwd=ROOT,check=True)
+            live.execute("CREATE DATABASE "+name)
+            try:
+                live.execute("INSERT INTO ingest_runs(name,status,account,release,corpus_hash,manual_request) VALUES(%s,'ready','fixture','test','test',%s::jsonb)",(name,json.dumps({"id":origin})))
+                choice=dict(id="repo",filter="",enableOnce=True,retryKeys=["repair.md"])
+                job=dict(id=str(uuid4()),destination="new",name=name,reuse=True,rootId=origin,sources=[choice])
+                source=dict(kind="github-repo",account="fixture",label="Repo",unavailable="",optIn=True,filter="")
+                def check_import(target,meta,data,scope,home,bank,key,actual):
+                    self.assertEqual(actual,dsn)
+                    self.assertEqual(target.execute("SELECT current_database()").fetchone()[0],name)
+                    self.assertEqual(meta["retryKeys"],["repair.md"])
+                    self.assertEqual(live.execute("SELECT status FROM ingest_runs WHERE name=%s",(name,)).fetchone()[0],"loading")
+                    return [dict(state="imported",item="repair.md")]
+                with patch.object(ingest,"server"),patch.object(ingest,"import_one",side_effect=check_import):
+                    ingest.execute(job,{"repo":(source,"7")},live,None,lambda *args:None,[])
+                    self.assertEqual(live.execute("SELECT status,writer_hash FROM ingest_runs WHERE name=%s",(name,)).fetchone(),("ready",None))
+                    with self.assertRaisesRegex(ValueError,"Original ingest database"):
+                        ingest.execute(job|{"rootId":"replaced"},{"repo":(source,"7")},live,None,lambda *args:None,[])
+            finally:
+                live.execute("DELETE FROM ingest_runs WHERE name=%s",(name,))
+                live.execute("DROP DATABASE "+name)
+
     def test_mixed_results_and_retry(self):
         db=os.environ["TEST_DATABASE_URL"]
         with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
@@ -39,10 +69,12 @@ class PartialImport(unittest.TestCase):
             add("saved-website","Good pages","website")
             add("worker-codex","Agent",("w11",),chats=[dict(id=k,project="lab",title=k) for k in ("blocked","offline")])
             calls=[]
+            document_scopes=[]
             def native(*args,env):
                 calls.append(args[1])
                 if args[1]=="src/hindsight.mjs" and calls.count(args[1])==1:raise ValueError("Index temporarily offline")
                 if args[1].endswith("manual-documents.mjs"):
+                    document_scopes.append((args[3],json.loads(env.get("CORTEX_RETRY_ITEMS","null"))))
                     return json.loads(subprocess.check_output(args,cwd=ROOT,env=os.environ|env))
             with patch.dict(os.environ,env),patch.object(ingest,"catalog",return_value=sources),patch.object(ingest,"server",native),patch.object(ingest,"AGENT_WAIT_SECONDS",0):
                 subprocess.run(["node","src/migrate.mjs"],cwd=ROOT,check=True)
@@ -51,6 +83,7 @@ class PartialImport(unittest.TestCase):
                     conn.execute("INSERT INTO chats(account,id,project,title,choice) VALUES('mixed','blocked','lab','excluded','skip')")
                     conn.execute("""INSERT INTO documents(account,id,title,url,kind,pages) VALUES
                     ('mixed','p','Damaged original',NULL,'pdf','[]'),
+                    ('mixed','repair','Repairable page','broken','website','["Repairable observation."]'),
                     ('mixed','w','Valid page','https://example.test/note','website','["A durable experiment observation."]')""")
                 ingest.save(control/"manual-sources.json",[m for m,_ in sources.values()])
                 api=subprocess.Popen(["node","src/server.mjs"],cwd=ROOT)
@@ -89,5 +122,28 @@ class PartialImport(unittest.TestCase):
                         expect(status).to_contain_text("Index-only retry",timeout=10000)
                         self.assertEqual(calls.count("src/ingestion/manual-documents.mjs"),before)
                         expect(page.locator("#retry-ingest-index")).to_be_hidden()
+                        with psycopg.connect(db) as conn:
+                            conn.execute("UPDATE documents SET url='https://example.test/fixed' WHERE account='mixed' AND id='repair'")
+                            conn.execute("UPDATE documents SET import_enabled=false WHERE account='mixed' AND id='p'")
+                        old=page.request.get(origin+"/api/manual-ingest").json()["id"]
+                        document_scopes.clear()
+                        button=page.get_by_role("button",name="Retry failed or deferred items")
+                        with page.expect_response(lambda r:r.url.endswith("/api/manual-ingest") and r.status==202):
+                            button.click()
+                        ingest.process_request(home,control)
+                        expect(status).to_contain_text("Completed with issues",timeout=10000)
+                        latest=page.request.get(origin+"/api/manual-ingest").json()
+                        self.assertCountEqual(document_scopes,[("website",["repair"])])
+                        imported=[r for r in latest["outcomes"] if r["state"]=="imported"]
+                        self.assertCountEqual([r["key"] for r in imported],["repair","w"])
+                        self.assertFalse(any(r["state"]=="failed" for r in latest["outcomes"]))
+                        self.assertEqual([r["item"] for r in latest["outcomes"] if r["state"]=="deferred"],["offline"])
+                        self.assertEqual(page.request.post(origin+"/api/manual-ingest",data={"action":"retry-items","id":old}).status,409)
+                        # Only the still-offline chat is eligible a second time.
+                        document_scopes.clear()
+                        with page.expect_response(lambda r:r.url.endswith("/api/manual-ingest") and r.status==202):
+                            button.click()
+                        ingest.process_request(home,control)
+                        self.assertEqual(document_scopes,[])
                         browser.close()
                 finally:api.terminate();api.wait(timeout=10)

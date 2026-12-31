@@ -215,3 +215,5 @@ An identical PDF submission still transfers its bytes so Cortex can verify its h
 ### Manual ingest outcomes
 
 After **Run ingest**, expand **Imported**, **Skipped**, **Deferred**, or **Failed** in the Ingest tab. Entries identify the chat, file, or source and include the reason when available. A policy exclusion or vanished item is skipped. A Windows agent that has not answered within five minutes is deferred. Independent sources run before the agent wait. If indexing fails after capture, **Retry indexing only** operates on the same destination and preserves the capture results.
+
+**Retry failed or deferred items** uses the latest manual ingest receipt and the original destination. It retains successful and skipped results. Repeated retries narrow to the items still outstanding. A source that failed before any items were imported is retried within its original selection. The button is available for runs recorded with item retry support. Use **Retry indexing only** for an indexing failure.

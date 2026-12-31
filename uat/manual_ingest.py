@@ -176,8 +176,8 @@ def execute(job, sources, live, home, status, outcomes=None):
         raise ValueError("Invalid destination")
     if outcomes is None:outcomes=[]
     outcomes.extend(job.get("initialOutcomes",[]))
-    def record(state,item,reason=""):
-        outcomes.append(dict(state=state,item=item,reason=reason))
+    def record(state,item,reason="",key=None):
+        outcomes.append(dict(state=state,item=item,reason=reason,sourceId=ident,key=key))
     selected=[]
     seen=set()
     for choice in job["sources"]:
@@ -186,6 +186,7 @@ def execute(job, sources, live, home, status, outcomes=None):
             record("skipped",ident,"Source disappeared from inventory")
             continue
         meta,data=sources[ident]
+        meta=meta|{"id":ident,"retryKeys":choice.get("retryKeys")}
         if meta["unavailable"]:
             record("deferred",meta["label"],meta["unavailable"])
             continue
@@ -196,6 +197,9 @@ def execute(job, sources, live, home, status, outcomes=None):
         if "chats" in meta:
             eligible={c["id"] for c in meta["chats"] if not scope or c["project"]==scope}
             chosen=choice.get("chatIds",sorted(eligible))
+            if meta["retryKeys"] is not None:
+                allowed=set(meta["retryKeys"])
+                chosen=[cid for cid in chosen if cid in allowed]
             for cid in chosen:
                 if cid not in eligible:record("skipped",cid,"No longer in the selected inventory")
             chosen=[cid for cid in chosen if cid in eligible]
@@ -246,9 +250,10 @@ def execute(job, sources, live, home, status, outcomes=None):
             items=[i for i in manifest["items"] if not scope or i["path"]==scope or i["path"].startswith(scope.rstrip("/")+"/")]
             if not items:return "No matching Drive items"
             for item in items:
+                if meta["retryKeys"] is not None and item["path"] not in meta["retryKeys"]:continue
                 try:verify_blob(root,item)
                 except (OSError,ValueError) as exc:
-                    record("failed",item["path"],str(exc))
+                    record("failed",item["path"],str(exc),item["path"])
                     meta.setdefault("invalid",set()).add(item["path"])
             amount=f"{len(items)} items"
         elif kind.startswith("saved-"):
@@ -289,13 +294,16 @@ def execute(job, sources, live, home, status, outcomes=None):
         checks.append(meta["label"]+" · "+amount)
     ready=[]
     for meta,data,scope in work:
+        ident=meta["id"]
         try:
             reason=check(meta,data,scope)
-            if reason:record("skipped",meta["label"],reason)
+            if reason:
+                for item in meta["retryKeys"] or [meta["label"]]:record("skipped",item,reason)
             elif meta.get("chatIds",True):ready.append((meta,data,scope))
         except Exception as exc:record("failed",meta["label"],failure_reason(exc))
     work=sorted(ready,key=lambda item:item[0]["kind"]=="worker-codex")
-    if name and work:
+    existing=bool(name and job.get("reuse"))
+    if name and work and not existing:
         provision=os.getenv("CORTEX_PROVISION_DSN")
         if not provision:raise ValueError("New databases require CORTEX_PROVISION_DSN in the checkout .env")
         with psycopg.connect(provision,connect_timeout=10) as admin:
@@ -311,8 +319,15 @@ def execute(job, sources, live, home, status, outcomes=None):
     dsn=os.environ["DATABASE_URL"]
     key=secrets.token_hex(32)
     created=False
+    acquired=None
     try:
-        if name:
+        if existing:
+            acquired=live.execute("""UPDATE ingest_runs SET status='loading',writer_hash=%s,manual_request=manual_request||jsonb_build_object('retryOwner',%s::text)
+                WHERE name=%s AND status='ready' AND manual_request->>'id'=%s RETURNING name""",
+                (hashlib.sha256(key.encode()).hexdigest(),job["id"],name,job["rootId"])).fetchone()
+            if not acquired:raise ValueError("Original ingest database is unavailable")
+            dsn=urlunsplit(urlsplit(dsn)._replace(path="/"+name))
+        elif name:
             provision=os.environ["CORTEX_PROVISION_DSN"]
             owner=live.execute("SELECT current_user").fetchone()[0]
             if live.execute("SELECT 1 FROM pg_database WHERE datname=%s UNION ALL SELECT 1 FROM ingest_runs WHERE name=%s",(name,name)).fetchone():
@@ -327,29 +342,42 @@ def execute(job, sources, live, home, status, outcomes=None):
                 live.execute("DELETE FROM ingest_runs WHERE name=%s AND manual_request->>'id'=%s",(name,job["id"]))
                 raise
             created=True
+            job["hasDestination"]=True
+            job["rootId"]=job["id"]
             dsn=urlunsplit(urlsplit(dsn)._replace(path="/"+name))
             with psycopg.connect(provision,dbname=name,autocommit=True) as admin:admin.execute("CREATE EXTENSION vector")
             server("node","src/migrate.mjs",env={"DATABASE_URL":dsn})
             with psycopg.connect(dsn) as db:db.execute((release/"deploy/passage-embeddings.sql").read_text())
         with psycopg.connect(dsn,autocommit=True) as target:
             for meta,data,scope in work:
+                ident=meta["id"]
                 status("Waiting for Windows agent" if meta["kind"]=="worker-codex" else "Importing",meta["label"])
                 try:
                     result=import_one(target,meta|{"requestId":job["id"]},data,scope,home,name,key,dsn)
-                    if isinstance(result,list):outcomes.extend(r|{"source":meta["label"]} for r in result)
+                    if isinstance(result,list):
+                        for r in result:
+                            outcomes.append(r|{"source":meta["label"],"sourceId":ident,"key":r.get("key",r["item"])})
+                        if meta["retryKeys"]:
+                            found={r.get("key",r["item"]) for r in result}
+                            for missing in set(meta["retryKeys"])-found:
+                                if not (missing.endswith("/") and any(k.startswith(missing) for k in found)):record("skipped",missing,"Item no longer in scope",missing)
                     else:record("imported",meta["label"])
                 except TimeoutError:
                     for item in meta.get("chatIds",[meta["label"]]):
-                        record("deferred",item,meta["label"]+" did not respond before the deadline")
+                        record("deferred",item,meta["label"]+" did not respond before the deadline",item)
                 except Exception as exc:
                     target.execute("SELECT 1")
                     record("failed",meta["label"],failure_reason(exc))
         status("Indexing",name or "Live database")
+        outcomes[:]=[r for r in outcomes if not r.get("index")]
         run_indexes(dsn,name,outcomes)
         if created:live.execute("UPDATE ingest_runs SET status='ready',finished=now(),writer_hash=NULL WHERE name=%s",(name,))
     except BaseException:
         if created:live.execute("UPDATE ingest_runs SET status='failed',finished=now(),writer_hash=NULL WHERE name=%s",(name,))
         raise
+    finally:
+        if acquired:
+            live.execute("UPDATE ingest_runs SET status='ready',writer_hash=NULL WHERE name=%s AND manual_request->>'retryOwner'=%s",(name,job["id"]))
     return " · ".join(filter(None,[f'{len(job["sources"])} source selections processed',summary]))
 
 
@@ -377,10 +405,13 @@ def run_indexes(dsn,name,outcomes):
 
 
 def server(*args,env):
-    flags=[part for key in env for part in ("-e",key)]
+    env=dict(env)
+    items=env.pop("CORTEX_RETRY_ITEMS",None)
+    if items is not None:env["CORTEX_RETRY_STDIN"]="1"
+    flags=(["-i"] if items is not None else [])+[part for key in env for part in ("-e",key)]
     report=args[1] in ("src/ingestion/manual-documents.mjs","src/ingestion/manual-github.mjs","src/ingestion/manual-drive.mjs")
     completed=subprocess.run(["docker","exec",*flags,"cortex-server-1",*args],env=os.environ|env,check=True,
-                             stdout=subprocess.PIPE if report else None,text=True)
+                             stdout=subprocess.PIPE if report else None,text=True,input=items)
     if report and completed.stdout.strip():
         value=json.loads(completed.stdout)
         return value if isinstance(value,list) else value.get("outcomes")
@@ -391,6 +422,9 @@ AGENT_WAIT_SECONDS=300
 
 def import_one(db,meta,data,scope,home,name,key,dsn):
     kind=meta["kind"];account=meta["account"]
+    keys=meta.get("retryKeys")
+    env={"CORTEX_TARGET_DSN":dsn}
+    if keys is not None:env["CORTEX_RETRY_ITEMS"]=json.dumps(keys)
     if kind=="worker-codex":
         ident=str(uuid.uuid4())
         with psycopg.connect(os.environ["DATABASE_URL"],autocommit=True) as control:
@@ -413,23 +447,26 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
         mount,owner,folders=data
         archive=home/"drive-sources"
         failures=[]
-        manifest=capture_selected(mount,owner,folders,archive,lambda path,exc:failures.append(dict(state="failed",item=path,reason=failure_reason(exc))))
+        manifest=capture_selected(mount,owner,folders,archive,lambda path,exc:failures.append(dict(state="failed",item=path,reason=failure_reason(exc))),only=keys)
         return failures+import_drive_items(db,archive,account,manifest)
     elif kind=="mounted-drive":
         root,m=data
-        items=[o for o in m["items"] if o["path"] not in meta.get("invalid",()) and (not scope or o["path"]==scope or o["path"].startswith(scope.rstrip("/")+"/"))]
+        items=[o for o in m["items"] if (keys is None or o["path"] in keys) and o["path"] not in meta.get("invalid",()) and (not scope or o["path"]==scope or o["path"].startswith(scope.rstrip("/")+"/"))]
         return import_drive_items(db,root,account,m|{"items":items},home/"drive-sources")
     elif kind.startswith("saved-"):
-        return server("node","src/ingestion/manual-documents.mjs",account,data,scope,env={"CORTEX_TARGET_DSN":dsn})
+        return server("node","src/ingestion/manual-documents.mjs",account,data,scope,env=env)
     elif kind=="github-repo":
-        return server("node","src/ingestion/manual-github.mjs",account,data,env={"CORTEX_TARGET_DSN":dsn})
+        return server("node","src/ingestion/manual-github.mjs",account,data,env=env)
     elif kind=="drive-api":
-        return server("node","src/ingestion/manual-drive.mjs",account,data,env={"CORTEX_TARGET_DSN":dsn})
+        return server("node","src/ingestion/manual-drive.mjs",account,data,env=env)
     elif kind=="folder-markdown":
         device,inbox,folder,fid,origin=data
         if name:
-            db.execute("INSERT INTO watched_folders(id,device,account,kind,folder,enabled,origin) OVERRIDING SYSTEM VALUE VALUES(%s,%s,%s,'markdown',%s,true,%s)",(int(fid),device,account,folder,origin))
-        return json.loads(subprocess.check_output(["node",str(release/"src/ingestion/manual-markdown.mjs"),device,account,str(inbox),folder,fid],env=os.environ|{"DATABASE_URL":dsn}))
+            db.execute("INSERT INTO watched_folders(id,device,account,kind,folder,enabled,origin) OVERRIDING SYSTEM VALUE VALUES(%s,%s,%s,'markdown',%s,true,%s) ON CONFLICT(id) DO NOTHING",(int(fid),device,account,folder,origin))
+        options={"DATABASE_URL":dsn}
+        if keys is not None:options["CORTEX_RETRY_STDIN"]="1"
+        return json.loads(subprocess.check_output(["node",str(release/"src/ingestion/manual-markdown.mjs"),device,account,str(inbox),folder,fid],
+                                                  env=os.environ|options,input=json.dumps(keys).encode() if keys is not None else None))
     else:
         if kind.startswith("folder-"):
             device,inbox,folder,_,_=data
@@ -482,19 +519,50 @@ def completion(outcomes):
     return "Completed"
 
 
+def retry_sources(choices,outcomes):
+    """Build an allowlist from durable item identities, retaining any earlier narrowing."""
+    groups={}
+    for row in outcomes:
+        if row.get("sourceId") and row["state"] in ("failed","deferred"):
+            groups.setdefault(row["sourceId"],[]).append(row.get("key"))
+    selected=[]
+    for choice in choices:
+        keys=groups.get(choice["id"])
+        if not keys:continue
+        if None not in keys:choice=choice|{"retryKeys":sorted(set(keys))}
+        selected.append(choice)
+    return selected
+
+
 def process_request(home,control):
     request=control/"manual-request"
     refresh=control/"manual-refresh"
     job=None
     outcomes=[]
+    plan=control/"manual-retry.json"
+    can_retry=False
     has_request=request.exists()
     def status(phase,detail=""):
-        save(control/"manual-status.json",{"id":job["id"] if job else None,"phase":phase,"detail":detail,"outcomes":outcomes,
+        save(control/"manual-status.json",{"id":job["id"] if job else None,"phase":phase,"detail":detail,"outcomes":outcomes,"canRetryItems":can_retry,
                                            "database":(job["name"] or "live") if job else None})
     try:
         refresh.unlink(missing_ok=True)
         job=json.loads(request.read_bytes()) if has_request else None
         with psycopg.connect(os.environ["DATABASE_URL"],autocommit=True) as live:
+            if job and job.get("itemsOnly"):
+                last=json.loads((control/"manual-status.json").read_bytes())
+                if last["id"]==job["id"]:
+                    if last["phase"] in ("Failed","Completed","Completed with issues","Indexing incomplete"):return
+                    live.execute("DELETE FROM worker_chat_requests WHERE request_id=%s",(job["id"],))
+                    live.execute("UPDATE ingest_runs SET status='ready',writer_hash=NULL WHERE name=%s AND status='loading' AND manual_request->>'retryOwner'=%s",(job["name"],job["id"]))
+                    outcomes.extend(last.get("outcomes",[]))
+                    raise ValueError("Item retry was interrupted. Inspect the destination before submitting again.")
+                recipe=json.loads(plan.read_bytes())
+                if last["id"]!=job["previous"] or recipe["receipt"]!=last["id"] or not last.get("canRetryItems"):
+                    print("Ignored stale item retry receipt",flush=True)
+                    return
+                job.update(recipe)
+                outcomes.extend(r for r in last["outcomes"] if not (r.get("sourceId") and r["state"] in ("failed","deferred")))
             if job and job.get("indexOnly"):
                 last=json.loads((control/"manual-status.json").read_bytes())
                 if last["id"]!=job["previous"] or last["database"]!=(job["name"] or "live") or last["phase"]!="Indexing incomplete":
@@ -506,6 +574,11 @@ def process_request(home,control):
                     dsn=urlunsplit(urlsplit(dsn)._replace(path="/"+job["name"]))
                 status("Indexing")
                 run_indexes(dsn,job["name"],outcomes)
+                if last.get("canRetryItems"):
+                    recipe=json.loads(plan.read_bytes())
+                    if recipe["receipt"]==last["id"]:
+                        save(plan,recipe|{"receipt":job["id"]})
+                        can_retry=True
                 status(completion(outcomes),"Index-only retry")
                 return
             sources=catalog(live,read_config(),home,Path(os.environ["CORTEX_CORPUS"]))
@@ -523,7 +596,12 @@ def process_request(home,control):
                     raise ValueError("Interrupted run. Inspect the destination before resubmitting.")
                 status("Starting")
                 summary=execute(job,sources,live,home,status,outcomes)
-                if not job.get("verifyOnly"):status(completion(outcomes),summary)
+                if not job.get("verifyOnly"):
+                    choices=retry_sources(job["sources"]+job.get("retryChoices",[]),outcomes)
+                    can_retry=bool(choices)
+                    if can_retry:save(plan,dict(receipt=job["id"],sources=choices,destination=job["destination"],name=job["name"],
+                                                rootId=job.get("rootId",job["id"]),reuse=bool(job.get("reuse") or job.get("hasDestination"))))
+                    status(completion(outcomes),summary)
     except Exception as error:
         status("Failed",str(error) if isinstance(error,ValueError) else type(error).__name__+" · see cortex-manual-ingest.service journal")
         raise

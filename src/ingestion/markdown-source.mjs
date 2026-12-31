@@ -30,7 +30,8 @@ async function readNote(file){
   }finally{await handle.close()}
 }
 
-export async function syncMarkdown(inbox,folders,call,report){
+export async function syncMarkdown(inbox,folders,call,report,keys=null){
+  const only=keys&&new Set(keys),subtrees=keys?.filter(k=>k.endsWith('/'))||[];
   const {token}=await call('markdown-start',{});
   const files=[],paths=new Map(),metadata=[];
   const blocked=[],metadataKeys=new Set();
@@ -44,7 +45,8 @@ export async function syncMarkdown(inbox,folders,call,report){
     if(await realpath(dir)!==dir)throw Error('Aliased Markdown directory');
     for(const e of await readdir(dir,{withFileTypes:true})){
       const path=prefix?prefix+'/'+e.name:e.name;
-      if(e.isDirectory()){try{await visit(root,folderId,path)}catch(e){failed(path,e)}continue}
+      if(only&&!(only.has(path)||subtrees.some(k=>(path+'/').startsWith(k))||e.isDirectory()&&keys.some(k=>k.startsWith(path+'/'))||e.name.toLowerCase()==='metadata.md'))continue;
+      if(e.isDirectory()){try{await visit(root,folderId,path)}catch(e){failed(path+'/',e)}continue}
       if(!e.isFile()||!extension.test(e.name))continue;
       const file=join(root,path);
       let note;
@@ -77,7 +79,7 @@ export async function syncMarkdown(inbox,folders,call,report){
     for(const f of files)if(f.key?.startsWith('note:')){if(keys.has(f.key))duplicates.add(f.key);keys.add(f.key)}
     for(let i=files.length-1;i>=0;i--)if(duplicates.has(files[i].key)){failed(files[i].path,Error('Duplicate cortex_id'));files.splice(i,1)}
   }
-  const finish=()=>call('markdown-sync',{token,files,metadata,...(partial&&{partial:true})});
+  const finish=()=>call('markdown-sync',{token,files,metadata,...((partial||only)&&{partial:true})});
   const {needed}=await finish();
   for(const hash of needed||[]){
     try{
@@ -89,6 +91,7 @@ export async function syncMarkdown(inbox,folders,call,report){
     }
   }
   if(needed?.length&&(await finish()).needed?.length)throw Error('Markdown scan requires retry');
+  if(only)for(const m of metadata)if(only.has(m.path))report({state:'imported',item:m.path});
   if(report)for(const f of files)report({state:'imported',item:f.path});
 }
 

@@ -30,6 +30,10 @@ export async function queueManual(dir,body){
   if(!dir)reject(503,'Manual ingest unavailable');
   const previous=await manualState(dir);
   const {sources}=previous;
+  if(body.action==='retry-items'){
+    if(previous.pending||!previous.canRetryItems||previous.id!==body.id)reject(409,'This item retry receipt is no longer current.');
+    return enqueue(dir,{id:randomUUID(),previous:previous.id,name:previous.database==='live'?'':previous.database,itemsOnly:true});
+  }
   if(body.action==='retry-index'){
     if(previous.pending||previous.phase!=='Indexing incomplete'||previous.id!==body.id)reject(409,'This indexing receipt is no longer current.');
     const name=previous.database==='live'?'':previous.database;
@@ -39,15 +43,15 @@ export async function queueManual(dir,body){
   if(!['live','new'].includes(body.destination) || (body.destination==='new' && !(typeof body.name==='string' && ingestName.test(body.name))) ||
     (body.destination==='live' && body.name))reject(400,'Invalid destination');
   if(!Array.isArray(body.sources)||!body.sources.length||body.sources.length>500)reject(400,'Choose sources');
-  const ids=new Set(),initialOutcomes=[];
+  const ids=new Set(),initialOutcomes=[],retryChoices=[];
   const selections=body.sources.flatMap(choice=>{
     if(!choice || typeof choice!=='object')reject(400,'Invalid source selection');
     const {id,filter=''}=choice;
     if(typeof id!=='string'||!id||id.length>512||ids.has(id))reject(400,'Invalid source selection');
     ids.add(id);
     const source=sources.find(s=>s.id===id);
-    if(!source||source.unavailable){
-      initialOutcomes.push({state:source?'deferred':'skipped',item:source?.label||id,reason:source?.unavailable||'Source no longer in inventory'});
+    if(!source){
+      initialOutcomes.push({state:'skipped',item:id,reason:'Source no longer in inventory'});
       return [];
     }
     if(!source||(source.optIn && choice.enableOnce!==true)||typeof filter!=='string'||filter.length>512||filter.includes('\0')||(filter&&!source.filter))reject(400,'Invalid source selection');
@@ -63,10 +67,15 @@ export async function queueManual(dir,body){
       for(const id of chatIds)if(!allowed.has(id))initialOutcomes.push({state:'skipped',item:id,reason:'Chat no longer in selected scope'});
       chatIds=chatIds.filter(id=>allowed.has(id));if(!chatIds.length)return [];
     }
-    return {id,filter:filter.trim(),...(chatIds&&{chatIds}),...(folders && {folders:[...new Set(folders)]}),...(source.optIn&&{enableOnce:true})};
+    const selection={id,filter:filter.trim(),...(chatIds&&{chatIds}),...(folders&&{folders:[...new Set(folders)]}),...(source.optIn&&{enableOnce:true})};
+    if(source.unavailable){
+      initialOutcomes.push({state:'deferred',sourceId:id,item:source.label||id,reason:source.unavailable});
+      retryChoices.push(selection);return [];
+    }
+    return selection;
   });
   if(!selections.length)reject(400,'No selected sources or chats remain available');
-  const job={id:randomUUID(),destination:body.destination,name:body.name||'',sources:selections,initialOutcomes,verifyOnly:body.verifyOnly===true};
+  const job={id:randomUUID(),destination:body.destination,name:body.name||'',sources:selections,initialOutcomes,retryChoices,verifyOnly:body.verifyOnly===true};
   return enqueue(dir,job);
 }
 async function enqueue(dir,job){

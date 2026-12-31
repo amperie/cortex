@@ -83,8 +83,15 @@ class DriveTests(unittest.TestCase):
                     result=sync(db,api,"notes",scope,force=True,report=True)
                     self.assertIn(("failed","unavailable.md"),[(r["state"],r["item"]) for r in result["outcomes"]])
                     self.assertTrue(any(r["item"]=="test.md" and r["state"]=="skipped" for r in result["outcomes"]))
-                    del files["bad"]
+                    bodies["bad"]="Repaired Drive note"
                     api.content.side_effect=normal
+                    files["note"]={**note,"version":"99"}
+                    retried=sync(db,api,"notes",scope,force=True,report=True,only={"bad"})
+                    self.assertEqual([(r["key"],r["state"]) for r in retried["outcomes"]],[("bad","imported")])
+                    self.assertEqual(db.execute("SELECT drive->>'version' FROM documents WHERE account='notes' AND drive->>'fileId'='note'").fetchone()[0],"1")
+                    files["note"]=note
+                    del files["bad"]
+                    self.assertEqual(sync(db,api,"notes",scope,force=True)["withdrawn"],1)
                     self.assertEqual(project,"Initial")
                     search="SELECT record,part FROM hydrated_passages WHERE account='notes' AND words @@ plainto_tsquery('simple','transferability')"
                     self.assertEqual(db.execute(search).fetchall(),[(record,"metadata.md")])

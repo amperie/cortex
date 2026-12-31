@@ -208,7 +208,7 @@ def drive_filing(api, files, roots, problems=None):
             descriptors[parent]=entry
         except Exception as exc:
             if problems is None:raise
-            problems[fid]=dict(state="failed",item=f["name"]+" ("+fid+")",reason=type(exc).__name__)
+            problems[fid]=dict(key=fid,state="failed",item=f["name"]+" ("+fid+")",reason=type(exc).__name__)
             blocked.add(parent)
     filing={}
     for fid,f in files.items():
@@ -224,7 +224,7 @@ def drive_filing(api, files, roots, problems=None):
                 break
             parent=parents[parent]
         if blocked.intersection(chain):
-            problems[fid]=dict(state="deferred",item=f["name"],reason="Folder metadata needs repair")
+            problems[fid]=dict(key=fid,state="deferred",item=f["name"],reason="Folder metadata needs repair")
             continue
         chain.reverse()
         hierarchy=[files[p]["name"] for p in chain[1:]]
@@ -242,7 +242,7 @@ def drive_filing(api, files, roots, problems=None):
     return controls,filing
 
 
-def sync(db, api, account, enrollment, force=False, report=False):
+def sync(db, api, account, enrollment, force=False, report=False, only=None):
     from psycopg.types.json import Jsonb
     outcomes=[]
     counts=dict(updated=0,unchanged=0,withdrawn=0,metadata_only=0)
@@ -267,11 +267,13 @@ def sync(db, api, account, enrollment, force=False, report=False):
             files=inventory(api,enrollment)
             problems={}
             controls,filing=drive_filing(api,files,enrollment["roots"],problems if report else None)
-            outcomes.extend(problems.values())
+            outcomes.extend(r for fid,r in problems.items() if only is None or fid in only)
             old={key:(meta,enabled,source) for key,meta,enabled,source in db.execute(
                 "SELECT id,drive,import_enabled,folder_source FROM documents WHERE account=%s AND drive->>'source'='drive-api'",(account,))}
             for fid,f in files.items():
+                if only is not None and fid not in only:continue
                 if fid in controls:
+                    if only is not None and fid not in problems:outcomes.append(dict(state="imported",key=fid,item=f["name"]))
                     continue
                 key=document_id(fid)
                 previous,enabled,old_source=old.pop(key,(None,True,None))
@@ -336,13 +338,13 @@ def sync(db, api, account, enrollment, force=False, report=False):
                     continue
                 try:
                     with db.transaction():outcome=store_file()
-                    outcomes.append(dict(state=outcome,item=f["name"]))
+                    outcomes.append(dict(state=outcome,item=f["name"],key=fid))
                 except Exception as exc:
-                    outcomes.append(dict(state="failed",item=f["name"],reason=type(exc).__name__))
-            if old:
+                    outcomes.append(dict(state="failed",key=fid,item=f["name"],reason=type(exc).__name__))
+            if old and only is None:
                 counts["withdrawn"]=db.execute("DELETE FROM documents WHERE account=%s AND id=ANY(%s)",(account,list(old))).rowcount
         if report:counts["outcomes"]=outcomes
-        if any(r["state"]=="failed" for r in outcomes):return counts
+        if only is not None or any(r["state"]=="failed" for r in outcomes):return counts
         db.execute("""INSERT INTO google_drive_cursor VALUES(%s,%s,%s,now()) ON CONFLICT(account) DO UPDATE SET
             page_token=excluded.page_token,reconciled_at=CASE WHEN %s THEN now() ELSE google_drive_cursor.reconciled_at END""",
             (account,Jsonb(enrollment),token,dirty))
@@ -369,10 +371,11 @@ if __name__=="__main__":
         config=json.loads(args.config.read_text())
         creds,_=google.auth.default(scopes=["https://www.googleapis.com/auth/drive.readonly"])
     report=config.pop("manual_report",False) if args.oauth_stdin else False
+    keys=config.pop("manual_keys",None) if args.oauth_stdin else None
     enrollment=enroll(config)
     try:
         with AuthorizedSession(creds) as session, psycopg.connect(os.environ["DATABASE_URL"]) as db:
-            counts=sync(db,Drive(session,enrollment["shared_drive"]),config["account"],enrollment,args.reconcile,report)
+            counts=sync(db,Drive(session,enrollment["shared_drive"]),config["account"],enrollment,args.reconcile or keys is not None,report,None if keys is None else set(keys))
         log.info("drive.synced",extra={"fields":{k:v for k,v in counts.items() if k!="outcomes"}})
         print(json.dumps(counts))
     except Exception:

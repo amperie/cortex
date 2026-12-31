@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"uat"))
-from personal_drive import personal_scopes
+from personal_drive import personal_scopes, capture_selected
 
 spec=importlib.util.spec_from_file_location("publisher",Path(__file__).resolve().parents[1]/"uat/publish-personal-drive.py")
 publisher=importlib.util.module_from_spec(spec);spec.loader.exec_module(publisher)
@@ -40,6 +40,18 @@ class PersonalDriveTest(unittest.TestCase):
                 self.assertEqual(result.returncode==0,complete)
                 self.assertEqual(target.read_bytes(),b"new" if complete else b"old")
                 self.assertEqual((base/"blobs"/digest).read_bytes(),b"file")
+
+    def test_retry_reads_only_selected_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"drive"
+            folder=root/"notes"
+            folder.mkdir(parents=True)
+            (folder/"ok.txt").write_bytes(b"already captured")
+            (folder/"repair.txt").write_bytes(b"now readable")
+            archive=Path(tmp)/"retry"
+            captured=capture_selected(root,"owner",["notes"],archive,only=["notes/repair.txt"])
+            self.assertEqual([r["path"] for r in captured["items"]],["notes/repair.txt"])
+            self.assertFalse((archive/"blobs"/hashlib.sha256(b"already captured").hexdigest()).exists())
 
     def test_capture_partition_dedup_and_subset_refresh(self):
         with tempfile.TemporaryDirectory() as tmp:

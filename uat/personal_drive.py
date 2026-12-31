@@ -75,23 +75,28 @@ def publish_originals(root, archive, items):
             finally:
                 temp.unlink(missing_ok=True)
 
-def capture_selected(mount, owner, folders, archive, on_error=None):
+def capture_selected(mount, owner, folders, archive, on_error=None, only=None):
     """Archive descendants of explicitly selected folders, preserving Drive-relative paths."""
     import hashlib
     root = mount.resolve(strict=True)
     if not isinstance(folders, list) or not 1 <= len(folders) <= 500:
         raise ValueError("Select at least one Drive folder")
+    selected=None if only is None else set(only)
+    subtrees=tuple(k for k in selected or () if k.endswith("/"))
+    def included(path):
+        return selected is None or path in selected or (path+"/").startswith(subtrees)
     paths = set()
     for folder in folders:
         if not isinstance(folder, str) or "\\" in folder or any(p in ("", ".", "..") for p in folder.split("/")):
             raise ValueError("Invalid Drive folder")
+        if selected is not None and not any(k==folder or k.startswith(folder+"/") for k in selected):continue
         path = root/folder
         try:
             if not path.is_relative_to(root) or path.resolve(strict=True) != path or not path.is_dir():
                 raise ValueError("Drive folder moved or unavailable")
         except (ValueError,OSError) as exc:
             if not on_error:raise
-            on_error(folder,exc)
+            on_error(folder+"/",exc)
             continue
         paths.add(path)
     blobs = archive/"blobs"
@@ -99,17 +104,19 @@ def capture_selected(mount, owner, folders, archive, on_error=None):
     items = []
     def fail(error):
         if not on_error:raise error
-        on_error(str(error.filename),error)
+        on_error(Path(error.filename).relative_to(root).as_posix()+"/",error)
     for path in sorted(paths):
         if any(parent in paths for parent in path.parents):
             continue
         for parent, dirs, files in os.walk(path, followlinks=False, onerror=fail):
             parent = Path(parent)
             dirs[:] = [d for d in dirs if (parent/d).resolve() == parent/d]
-            items.append({"path":parent.relative_to(root).as_posix(),"kind":"folder"})
+            relative=parent.relative_to(root).as_posix()
+            if included(relative):items.append({"path":relative,"kind":"folder"})
             for name in files:
                 source = parent/name
                 row = {"path":source.relative_to(root).as_posix(),"kind":"file"}
+                if not included(row["path"]):continue
                 items.append(row)
                 try:
                     if source.resolve() != source or source.suffix.lower() in (".lnk",".gshortcut"):

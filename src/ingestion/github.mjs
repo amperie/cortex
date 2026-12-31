@@ -134,13 +134,15 @@ export function repoFiles(bytes){
   });
 }
 
-export async function saveRepository(db,account,repo,snapshot){
+export async function saveRepository(db,account,repo,snapshot,keys=null){
+  const only=keys&&new Set(keys);
   const {name,commit,files}=snapshot,paths=[],outcomes=[];
   const client=await db.connect();
   try{
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify(['github',account,repo])]);
     for(const {path,text} of files){
+      if(only&&!only.has(path))continue;
       paths.push(path);
       await client.query("SAVEPOINT repo_file");
       try{
@@ -156,7 +158,7 @@ export async function saveRepository(db,account,repo,snapshot){
       }
       await client.query('RELEASE SAVEPOINT repo_file');
     }
-    await client.query(`UPDATE documents SET folder_source=folder_source||'{"present":false}',updated=now()
+    if(!only)await client.query(`UPDATE documents SET folder_source=folder_source||'{"present":false}',updated=now()
       WHERE account=$1 AND kind='github' AND folder_source->>'repo'=$2 AND folder_source->>'present'='true' AND NOT (folder_source->>'path'=ANY($3::text[]))`,[account,repo,paths]);
     await client.query('COMMIT');
     return {name,commit,outcomes,files:files.length,textFiles:files.filter(f=>f.text!==undefined).length};

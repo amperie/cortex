@@ -57,6 +57,15 @@ test('manual scan keeps readable siblings and protects prior records on an incom
     return {saved:1};
   },r=>outcomes.push(r));
   assert.deepEqual(outcomes.map(r=>[r.state,r.item]),[['failed','bad.md'],['imported','good.md']]);
+  await writeFile(join(dir,'bad.md'),'Repaired');
+  const retried=[];
+  await syncMarkdown(root,[{id:'1',folder:'notes'}],async(action,b)=>{
+    if(action==='markdown-start')return {token:'retry'};
+    assert.equal(b.partial,true);
+    assert.deepEqual(b.files.map(f=>f.path),['bad.md']);
+    return {saved:1};
+  },r=>retried.push(r.item),['bad.md']);
+  assert.deepEqual(retried,['bad.md']);
 });
 
 test('file swaps, changed filesystem IDs, identical copies and missing files',()=>{

@@ -231,13 +231,15 @@
   }
   const report=document.querySelector('#ingest-outcomes'),retry=document.querySelector('#retry-ingest-index');
   let receipt='',rendered='';
-  retry.onclick=async()=>{
-    retry.disabled=true;
-    try{await api('manual-ingest',{action:'retry-index',id:receipt});await load()}
+  const retryItems=document.querySelector('#retry-ingest-items');
+  for(const [button,action] of [[retry,'retry-index'],[retryItems,'retry-items']])button.onclick=async()=>{
+    button.disabled=true;
+    try{await api('manual-ingest',{action,id:receipt});await load()}
     catch(e){status.textContent=e.message}
-    finally{retry.disabled=false}
+    finally{button.disabled=false}
   };
   function showOutcomes(state){
+    retryItems.hidden=state.pending||!state.canRetryItems;
     receipt=state.id;retry.hidden=state.pending||state.phase!=='Indexing incomplete';
     const rows=state.outcomes||[],key=JSON.stringify(rows);
     if(key===rendered)return;
