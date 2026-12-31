@@ -132,6 +132,14 @@ try{
  await js('selector.value="middle";selector.dispatchEvent(new Event("change"));cards.firstChild.firstChild.click()');
  await until('cards.firstChild.querySelector(":scope > section")');
  assert.equal(await js('cards.firstChild.querySelectorAll("details").length'),0);
+ await js(`const graphView=[...plot.querySelectorAll('select')].find(s=>s.querySelector('option[value=graph]')),edgeMode=[...plot.querySelectorAll('select')].find(s=>s.querySelector('option[value=semantic]'));
+   selector.value='narrow';selector.dispatchEvent(new Event('change'));graphView.value='graph';graphView.dispatchEvent(new Event('change'))`);
+ assert.match(await js('cards.textContent'),/No shared sources/);
+ await js("edgeMode.value='semantic';edgeMode.dispatchEvent(new Event('change'));cards.querySelector('.topic-edge').click()");
+ assert.match(await js("cards.querySelector('[data-edge=semantic]').textContent"),/Cosine similarity/);
+ assert(await js("cards.querySelectorAll('[data-edge=semantic] blockquote').length>=2"));
+ await js("edgeMode.value='connectivity';edgeMode.dispatchEvent(new Event('change'))");
+ assert.equal(await js("cards.querySelectorAll('[data-edge]').length"),0);
  console.log('Three-level topic discovery, drill-down, filtering and reclustering passed');
 }finally{if(ws?.readyState===1){ws.send(JSON.stringify({id:9999,method:'Browser.close'}));await delay(250);ws.close()}browser?.kill();app?.kill();clearInterval(pulse);model.closeAllConnections();model.close();await db.end()}
 });

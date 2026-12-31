@@ -1,3 +1,4 @@
+import {renderTopicGraph} from './topic-graph.js';
 const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text||''});
 export function topicsView(root,status,account,records,signal,openMember){
   const form=el('form'),label=el('label','Scope '),projects=document.createElement('select'),go=el('button','Discover topics');
@@ -37,6 +38,10 @@ export function topicsView(root,status,account,records,signal,openMember){
   const filter=el('label','Show level ');filter.append(level);panel.append(discover,filter);
   const cross=el('input'),crossLabel=el('label');cross.type='checkbox';
   crossLabel.append(cross,' At least two assigned projects');panel.append(crossLabel);
+  const view=el('select'),edges=el('select'),viewLabel=el('label','View '),edgeLabel=el('label','Edges '),graphState={};
+  view.add(new Option('Tree','tree'));view.add(new Option('Graph','graph'));
+  edges.add(new Option('Shared-source connectivity','connectivity'));edges.add(new Option('Semantic similarity','semantic'));
+  viewLabel.append(view);edgeLabel.append(edges);panel.append(viewLabel,edgeLabel);edgeLabel.hidden=true;
   panel.append(el('small','Higher similarity makes groups tighter. Middle and broad compare the evidence centers of child topics.'));
   cards.before(panel);
   function resetTree(){
@@ -69,11 +74,13 @@ export function topicsView(root,status,account,records,signal,openMember){
     }
     for(const n of tree.levels[level.value])if(!cross.checked||n.projects.length>=2)cards.append(branch(level.value,n));
     if(!cards.childElementCount)cards.append(el('p',cross.checked?'No clusters at this level cover two assigned projects.':'No clusters at this level.'));
+    if(view.value==='graph')renderTopicGraph(cards,tree,level.value,cross.checked,edges.value,graphState,openMember);
     status.textContent=levels.map(k=>tree.levels[k].length+' '+k).join(' · ')+' · '+tree.unclustered+' of '+tree.items+' items outside topics.';
     if(tree.namingError)status.textContent+=' '+tree.namingError+' Run discovery again to retry.';
     else if(tree.loading)status.textContent+=' Naming topics…';
   }
   cross.onchange=level.onchange=()=>{if(tree)renderTree()};
+  view.onchange=edges.onchange=()=>{edgeLabel.hidden=view.value!=='graph';if(tree)renderTree()};
   discover.onclick=async()=>{
     const epoch=++generation,thresholds=Object.fromEntries(levels.map(k=>[k,Number(sliders[k].input.value)]));
     sessionStorage.setItem(storageKey(),JSON.stringify(thresholds));tree=null;cards.replaceChildren();
@@ -94,7 +101,7 @@ export function topicsView(root,status,account,records,signal,openMember){
           if(event.tree){tree=event.tree;tree.loading=true;panel.disabled=level.disabled=false;renderTree()}
           else if(event.done){done=true;tree.loading=false;tree.namingError=event.namingError;status.textContent=status.textContent.replace(' Naming topics…','')+(event.namingError?' '+event.namingError:'')}
           else{const n=tree.levels[event.level].find(n=>n.id===event.id);Object.assign(n,{label:event.label,summary:event.summary});
-            const title=cards.querySelector('[data-topic="'+event.id+'"]');if(title){title.textContent=n.label;title.parentElement.title=n.summary||''}}
+            for(const title of cards.querySelectorAll('[data-topic="'+event.id+'"]')){title.textContent=n.label;title.title=n.summary||''}}
         }
       }}finally{await reader.cancel()}
     }catch(e){if(!signal.aborted&&epoch===generation)status.textContent=e.message}

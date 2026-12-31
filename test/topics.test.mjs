@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {discover,groupItems,unit} from '../src/search/topic-clusters.mjs';
+import {discover,groupItems,hierarchy,unit} from '../src/search/topic-clusters.mjs';
+test('graph edges distinguish source overlap from centroid similarity at each level',()=>{
+ const leaf=(id,angle,sources)=>({id,members:sources.map((s,i)=>({...item(id+i,angle,s),label:s}))});
+ const graph={};
+ hierarchy([leaf('a',0,['same','same','left']),leaf('b',2,['same','right']),leaf('c',.1,['third'])],{middle:.98,broad:.3},graph);
+ const [edge]=graph.narrow.connectivity;
+ assert.deepEqual(edge.shared,['same']);assert.equal(edge.count,1);assert.equal(edge.overlap,1/3);
+ assert.deepEqual(graph.narrow.semantic.map(e=>[e.a,e.b,e.count]),[['a','c',0]]);
+ assert.equal(graph.middle.connectivity.length,1);
+ assert.equal(graph.middle.connectivity[0].count,1);
+});
 const item=(id,angle,source=id)=>({id,source,vector:unit([Math.cos(angle),Math.sin(angle)])});
 test('exact cross-source clusters reject outliers, duplicate sources, and chains',()=>{
  const data=[item('a',0),item('b',0.4),item('c',0.8),item('d',2,'same'),item('e',2.01,'same')];

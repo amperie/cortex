@@ -140,16 +140,16 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
   const descriptions=new Map(saved.rows.map(({topic_key,name,summary})=>[topic_key,{name,summary}]));
   const naming={pool,control,account,project,policy,model,profile,config};
   if(action==='hierarchy'){
-    const levels=hierarchy(clusters.map(c=>({...c,name:descriptions.get(c.id)?.name})),b.thresholds);
+    const graph={},levels=hierarchy(clusters.map(c=>({...c,name:descriptions.get(c.id)?.name})),b.thresholds,graph);
     const groups=new Map(clusters.map(c=>[c.id,c])),names=new Map();
-    const members=Object.fromEntries(clusters.map(c=>[c.id,c.members.map(({id,label,project,sourceLabel,evidence})=>({id,label,project,sourceLabel,evidence}))]));
+    const members=Object.fromEntries(clusters.map(c=>[c.id,c.members.map(({id,label,project,source,sourceLabel,evidence})=>({id,label,project,source,sourceLabel,evidence}))]));
     const coverage=new Map();
     for(const level of ['narrow','middle','broad'])for(const n of levels[level]){
       const projects=n.children?n.children.flatMap(id=>coverage.get(id)):members[n.id].map(m=>m.project);
       n.projects=[...new Set(projects.filter(p=>p&&p!=='Unassigned'))].sort();
       coverage.set(n.id,n.projects);
     }
-    const tree={model,thresholds:b.thresholds,levels,items:items.length,unclustered:items.length-levels.narrow.reduce((n,c)=>n+c.count,0),members};
+    const tree={model,thresholds:b.thresholds,levels,graph,items:items.length,unclustered:items.length-levels.narrow.reduce((n,c)=>n+c.count,0),members};
     progress?.({tree});
     let namingError;
     for(const level of ['narrow','middle','broad'])for(const node of levels[level]){

@@ -204,7 +204,7 @@ http
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
         return res.end(await readFile(new URL('./web/guidance.html',import.meta.url)));
       }
-      if(req.method==='GET' && ['/manual-ingest.js','/query-methods.mjs','/query-lab.js','/topics-ui.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/model-routing.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
+      if(req.method==='GET' && ['/manual-ingest.js','/query-methods.mjs','/query-lab.js','/topics-ui.js','/topic-graph.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/model-routing.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
         res.writeHead(200,{'Content-Type':'text/javascript'});
         return res.end(await readFile(new URL('./web'+path,import.meta.url)));
       }
@@ -275,8 +275,8 @@ http
         manualWriter=writer && run.manual && !!device;
         if(writer && run.manual && !manualWriter)fail(403);
         if(writer && !admin && !manualWriter)device=['ingest-worker',{accounts:[run.account]}];
-        if(run.status==='ready')await ensureIngestSchema(selected,run.started);
         const readBase=(route.startsWith('/api/evidence/guidance')||['/api/catalog','/api/inspect','/api/topics','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
+        if(run.status==='ready'&&!readBase)await ensureIngestSchema(selected,run.started);
         const opts={connectionString:databaseUrl(readBase||DATABASE_URL,selected),max:4};
         if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
         pool=scopedPool=new pg.Pool(opts);

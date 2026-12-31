@@ -1,0 +1,89 @@
+{
+  "database": "ingest_20261228_195102_b230fb10",
+  "count": 13970,
+  "runs": [
+    {
+      "triple": [
+        0.18,
+        0.28,
+        0.38
+      ],
+      "ms": 204974.30000019073,
+      "status": "4 broad · 11 middle · 34 narrow · 84 of 385 items outside topics."
+    }
+  ],
+  "sample": [
+    {
+      "id": "cdf765f391a7f9851afc8df6b50ce2d091a3725e28c33ce92a8fac2f9d1c1083",
+      "title": "MLflow Test Script Development · NURESA + neuralsignal · 6 items",
+      "items": [
+        {
+          "title": "Create a minimal MLflow test script and execute it against a GCP MLflow instance.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "Then I’ll add the smallest script that creates/logs a run, including an empty artifact, and try to execute it against the configured GCP MLflow instance."
+        },
+        {
+          "title": "Handle MLflow configuration and Databricks integration for smoke testing.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "yaml`, override the experiment to `test`, log a tiny metric/param, create an empty local file under `runs/`, and upload it as an artifact."
+        },
+        {
+          "title": "Install MLflow in a separate virtual environment and run a smoke test.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "I’ll install just `mlflow` into the existing `."
+        },
+        {
+          "title": "Split multi-RunPod use into staged configs for MLflow experiments",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "That is valid but not a good multi-RunPod use of money/time, so I’m going to split this into staged configs: source/control first, then overlay/composition once the source M+C packets exist in MLflow."
+        },
+        {
+          "title": "Plan to run stage 1 to create M+C packets and baselines, then run full composition config in MLflow",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "The intended flow is: run stage 1 to create the three M+C packets and baselines in the new MLflow experiment, then run the full composition config with normal MLflow skipping so the overlay jobs fan out."
+        },
+        {
+          "title": "Run targeted tests for CLI output and MLflow behavior",
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "excerpt": "I’m inspecting the exact diff and then I’ll run the focused CLI tests that cover `ns train` JSON output and MLflow failure behavior."
+        }
+      ]
+    },
+    {
+      "id": "6bff40ab02865e766f7a898ef418ba2f817d1accd2fa101e15a6c9ca1a15f5a3",
+      "title": "Update Config Reader and Progress… · NURESA + neuralsignal · 3 items",
+      "items": [
+        {
+          "title": "Update the config reader to include config path metadata and ensure the display line is stable before the first event.",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "The config reader currently records `config_dir` but not the actual config file path, so I’m adding a `config_path` field at load time and displaying it in the progress `Run` pane."
+        },
+        {
+          "title": "Progress rendering and CLI run setup",
+          "project": "E:\\Programming\\NURESA",
+          "excerpt": "I’m adding the progress-rendering assertion next, including the constructor path so direct programmatic runs are covered too."
+        },
+        {
+          "title": "Add explicit progress callbacks and checkpoints",
+          "project": "E:\\Programming\\neuralsignal\\neuralsignal",
+          "excerpt": "I’m going to add an explicit progress callback into `train_s1` and have the CLI print clear checkpoints like reading shards, preparing data, fitting the model, saving outputs, and MLflow reporting."
+        }
+      ]
+    }
+  ],
+  "connected": [
+    {
+      "edge": "1 shared source",
+      "topic": "Update Config Reader and Progress…NURESA + neuralsignal"
+    }
+  ],
+  "proof": "Shared-source evidence\n\n1 shared source · 3 sources in the selected topic, 2 in its neighbor · 25% overlap.\n\nAdd training CLI progress logging\nMLflow Test Script DevelopmentRun targeted tests for CLI output and MLflow behavior\nE:\\Programming\\neuralsignal\\neuralsignal\nI’m inspecting the exact diff and then I’ll run the focused CLI tests that cover `ns train` JSON output and MLflow failure behavior.\nNow I’m running targeted trainer tests.\n- [neuralsignal/training/s1.\nUpdate Config Reader and Progress…Add explicit progress callbacks and checkpoints\nE:\\Programming\\neuralsignal\\neuralsignal\nI’m going to add an explicit progress callback into `train_s1` and have the CLI print clear checkpoints like reading shards, preparing data, fitting the model, saving outputs, and MLflow reporting.\nI’m adding the shard-level checkpoints now with the same newline-safe edit path.\npy): added progress checkpoints for reading shards, selecting features, preparing labels, splitting data, fitting XGBoost, scoring, saving outputs, and MLflow reporting.",
+  "semantic": [
+    {
+      "edge": "0.465 cosine · 1 shared source",
+      "topic": "Update Config Reader and Progress…NURESA + neuralsignal"
+    }
+  ],
+  "semanticProof": "Semantic similarity\n\nCosine similarity of the evidence centroids: 0.465. 1 shared source. Sample evidence from each topic follows.\n\nMLflow Test Script DevelopmentCreate a minimal MLflow test script and execute it against a GCP MLflow instance.\nE:\\Programming\\NURESA\nThen I’ll add the smallest script that creates/logs a run, including an empty artifact, and try to execute it against the configured GCP MLflow instance.\nI’ll compile it first to catch syntax/import path mistakes, then run it against the configured tracking URI.\nvenv`, then run the smoke test.\nvenv-mlflow-smoke` inside the workspace, install only `mlflow` and `pyyaml` there, and use that environment to run the script.\nyaml` directly with `pyyaml`.\nI’m updating the script to translate that local config into `DATABRICKS_HOST`/`DATABRICKS_TOKEN` at runtime and to use `/Shared/test`, matching the existing `/Shared/nuresa` experiment path style.\nI’ll rerun the smoke test and capture the final run ID.\nHandle MLflow configuration and Databricks integration for smoke testing.\nE:\\Programming\\NURESA\nyaml`, override the experiment to `test`, log a tiny metric/param, create an empty local file under `runs/`, and upload it as an artifact.\nI’ll force reinstall the MLflow packages to get the versions back in sync, avoiding a full project sync.\nI’m rerunning the same install with a longer timeout.\n` as a profile name, not as a raw host URL; I’m checking the local API/config files for an existing host/token setup before changing the script.\nI’m updating the script to translate that local config into `DATABRICKS_HOST`/`DATABRICKS_TOKEN` at runtime and to use `/Shared/test`, matching the existing `/Shared/nuresa` experiment path style.\nUpdate Config Reader and Progress…Update the config reader to include config path metadata and ensure the display line is stable before the first event.\nE:\\Programming\\NURESA\nThe config reader currently records `config_dir` but not the actual config file path, so I’m adding a `config_path` field at load time and displaying it in the progress `Run` pane.\nread()`, rather than bolting it onto the CLI, because that keeps registry/search/dry-run/sweep paths consistent and avoids losing it when configs are expanded.\nThe display line needs to be stable before the first event, so I’m storing the config path on the progress object at construction time rather than depending on whichever stage is current.\nProgress rendering and CLI run setup\nE:\\Programming\\NURESA\nI’m adding the progress-rendering assertion next, including the constructor path so direct programmatic runs are covered too.\nThe behavior is now wired for normal CLI runs: `run_config()` loads the YAML through `ConfigReader`, sweep expansion preserves the metadata, and `BaseExperiment` passes it into the live console through the merged config.",
+  "reopened": "Run targeted tests for CLI output and MLflow behavior"
+}

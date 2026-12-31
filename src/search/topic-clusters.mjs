@@ -53,15 +53,16 @@ export function discover(items,threshold=defaultThreshold,keep=independent){
 
 // Parent similarity compares normalized centroids of the underlying evidence,
 // so a small child cluster does not outweigh a much larger sibling.
-export function hierarchy(leaves,thresholds){
+export function hierarchy(leaves,thresholds,graph){
   const tiers={narrow:[],middle:[],broad:[]};
   let current=leaves.map(({id,members,custom,name})=>{
     const total=Array(members[0].vector.length).fill(0);
     for(const m of members)for(let i=0;i<total.length;i++)total[i]+=m.vector[i];
     const node={id,label:custom||name||members[0].label,count:members.length};
     tiers.narrow.push(node);
-    return {...node,total,vector:unit(total)};
+    return {...node,total,vector:unit(total),sources:new Set(members.map(m=>m.source))};
   });
+  if(graph)graph.narrow=topicEdges(current);
   for(const level of ['middle','broad']){
     const groups=discover(current,thresholds[level],g=>g.length>0);
     for(const item of current)if(!item.vector)groups.push([item]);
@@ -70,10 +71,38 @@ export function hierarchy(leaves,thresholds){
       const total=group[0].total.map((_,i)=>group.reduce((n,x)=>n+x.total[i],0));
       const label=group.slice().sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id)).slice(0,2).map(x=>x.label).join(' · ');
       const node={id,label,count:group.reduce((n,x)=>n+x.count,0),children};
-      tiers[level].push(node);return {...node,total,vector:unit(total)};
+      tiers[level].push(node);return {...node,total,vector:unit(total),sources:new Set(group.flatMap(x=>[...x.sources]))};
     });
+    if(graph)graph[level]=topicEdges(current);
   }
   return tiers;
+}
+
+export function topicEdges(nodes){
+  const connected=[],nearest=nodes.map(()=>[]);
+  const owners=new Map(),overlaps=nodes.map(()=>new Map());
+  for(const [i,n] of nodes.entries())for(const source of n.sources){
+    if(!owners.has(source))owners.set(source,[]);
+    const previous=owners.get(source);
+    for(const j of previous){
+      if(!overlaps[j].has(i))overlaps[j].set(i,[]);
+      overlaps[j].get(i).push(source);
+    }
+    previous.push(i);
+  }
+  function offer(list,edge){
+    list.push(edge);list.sort((a,b)=>b.cosine-a.cosine||a.a.localeCompare(b.a)||a.b.localeCompare(b.b));
+    if(list.length>5)list.pop();
+  }
+  for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+    const x=nodes[i],y=nodes[j],shared=overlaps[i].get(j)||[];
+    const edge={a:x.id,b:y.id,count:shared.length,overlap:shared.length/(x.sources.size+y.sources.size-shared.length),shared};
+    if(shared.length)connected.push(edge);
+    if(!x.vector||!y.vector)continue;
+    const cosine=x.vector.reduce((sum,v,k)=>sum+v*y.vector[k],0);
+    if(cosine>0){edge.cosine=Math.min(1,cosine);offer(nearest[i],edge);offer(nearest[j],edge)}
+  }
+  return {connectivity:connected,semantic:[...new Set(nearest.flat())]};
 }
 
 export function groupItems(snapshot,project){
