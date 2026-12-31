@@ -143,6 +143,8 @@
         <fieldset><legend>What will be imported</legend><div id="ingest-preview" style="white-space:pre-line" aria-live="polite"></div></fieldset>
         <button id="ingest-check" disabled>Check sources without importing</button>
         <button id="ingest-run" disabled>Run ingest</button> <output id="ingest-status" role="status"></output>
+        <button type="button" id="retry-ingest-index" hidden>Retry indexing only</button>
+        <div id="ingest-outcomes" aria-label="Import outcomes"></div>
       </form>
       <details id="github-connection"><summary>Connect GitHub repositories</summary>
         <form><label>Cortex workspace <select name="account" required></select></label>

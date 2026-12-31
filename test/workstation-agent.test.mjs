@@ -85,9 +85,10 @@ test('downloaded agent reports both libraries, imports selected IDs and watches 
     calls.push({op,body,headers:req.headers});
     let result={};
     if(op==='worker-picker'&&body.chats&&!assigned){
-      assigned=true;result={id:'job',database:'ingest_test',chatIds:['archived'],writerKey:'fixture'};
+      assigned=true;result={id:'job',database:'ingest_test',chatIds:['active','gone','archived'],writerKey:'fixture'};
     }
     if(op==='policy')result={revision:'1',chats:[],projects:[],folders:[{id:'1',kind:'files',folder:'notes',origin:'test'}]};
+    if(op==='discover'&&body.id==='active'){res.writeHead(422);res.end('{}');return}
     if(op==='discover')result={revision:'1',effective:'include',import_mode:'full'};
     if(op==='import')result={skipped:[]};
     res.end(JSON.stringify(result));
@@ -117,7 +118,7 @@ test('downloaded agent reports both libraries, imports selected IDs and watches 
     assert.deepEqual(calls.find(c=>c.body.chats).body.chats.map(c=>[c.id,c.archived]),[['active',false],['archived',true]]);
     assert.equal(calls.find(c=>c.body.chats).body.chats.find(c=>c.id==='archived').projectless,true);
     assert.deepEqual(calls.filter(c=>c.op==='import').map(c=>[c.body.id,c.headers['x-cortex-device'],c.headers['x-cortex-database']]),[['archived','w11','ingest_test']]);
-    assert.equal(calls.find(c=>c.body.outcome)?.body.outcome,'completed');
+    assert.deepEqual(Object.fromEntries(calls.find(c=>c.body.outcome).body.results.map(r=>[r.item,r.state])),{active:'failed',gone:'skipped',archived:'imported'});
     const files=calls.filter(c=>c.op==='folder-file');
     assert.equal(files.length,1);assert.equal(files[0].body.base64,'AP8=');
     assert.deepEqual(files[0].body.metadata.map(m=>m.body),['Root description','project: Demo']);

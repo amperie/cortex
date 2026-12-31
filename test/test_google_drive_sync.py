@@ -73,6 +73,18 @@ class DriveTests(unittest.TestCase):
                         sync(db,api,"notes",scope,force=True)
                         return db.execute("SELECT record,passage,project FROM hydrated_passages WHERE account='notes' AND kind='document'").fetchall()
                     (record,passage,project),=projected()
+                    bad={**note,"id":"bad","name":"unavailable.md"}
+                    files["bad"]=bad
+                    normal=api.content.side_effect
+                    def sometimes_offline(f):
+                        if f["id"]=="bad":raise RuntimeError("Unavailable file")
+                        return normal(f)
+                    api.content.side_effect=sometimes_offline
+                    result=sync(db,api,"notes",scope,force=True,report=True)
+                    self.assertIn(("failed","unavailable.md"),[(r["state"],r["item"]) for r in result["outcomes"]])
+                    self.assertTrue(any(r["item"]=="test.md" and r["state"]=="skipped" for r in result["outcomes"]))
+                    del files["bad"]
+                    api.content.side_effect=normal
                     self.assertEqual(project,"Initial")
                     search="SELECT record,part FROM hydrated_passages WHERE account='notes' AND words @@ plainto_tsquery('simple','transferability')"
                     self.assertEqual(db.execute(search).fetchall(),[(record,"metadata.md")])

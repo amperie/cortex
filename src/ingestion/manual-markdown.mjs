@@ -5,7 +5,9 @@ const client=new pg.Client({connectionString:process.env.DATABASE_URL});
 await client.connect();
 try{
   await client.query('BEGIN');
-  await syncMarkdown(root,[{folder,id}],(action,body)=>markdownRequest(client,device,{...body,account},action.slice(9),id));
+  const results=[];
+  await syncMarkdown(root,[{folder,id}],(action,body)=>markdownRequest(client,device,{...body,account},action.slice(9),id),r=>results.push(r));
   await client.query(process.argv.includes('--check',7)?'ROLLBACK':'COMMIT');
+  console.log(JSON.stringify(process.argv.includes('--check',7)?results.filter(r=>r.state!=='imported'):results));
 }catch(error){await client.query('ROLLBACK');throw error}
 finally{await client.end()}

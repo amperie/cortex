@@ -491,7 +491,15 @@ http
         const scope=[device[0],b.account];
         if(b.id){
           if(!['completed','Selected conversations could not all be imported'].includes(b.outcome))fail(400);
-          await pool.query('UPDATE worker_chat_requests SET outcome=$4,writer_key=\'\' WHERE device=$1 AND account=$2 AND id=$3 AND outcome IS NULL',[...scope,b.id,b.outcome]);
+          let outcome=b.outcome;
+          if(b.results){
+            const job=(await pool.query('SELECT chat_ids FROM worker_chat_requests WHERE device=$1 AND account=$2 AND id=$3',[...scope,b.id])).rows[0];
+            if(!job)fail(409);
+            const remaining=new Set(job.chat_ids);
+            if(!Array.isArray(b.results)||b.results.some(r=>!r||!remaining.delete(r.item)||!['imported','skipped','deferred','failed'].includes(r.state)||typeof r.reason!=='string'||r.reason.length>500)||remaining.size)fail(400);
+            outcome=JSON.stringify(b.results.map(({item,state,reason})=>({item,state,reason})));
+          }
+          await pool.query('UPDATE worker_chat_requests SET outcome=$4,writer_key=\'\' WHERE device=$1 AND account=$2 AND id=$3 AND outcome IS NULL',[...scope,b.id,outcome]);
           return send(200,{});
         }
         if(b.poll===true){

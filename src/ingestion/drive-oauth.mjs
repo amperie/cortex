@@ -19,7 +19,7 @@ export function runImporter(input,database=process.env.DATABASE_URL){
       env:Object.fromEntries(Object.entries({...process.env,DATABASE_URL:database}).filter(([k])=>/^(PATH|SystemRoot|TEMP|TMP|HOME|USERPROFILE|LANG|DATABASE_URL|SSL_CERT_FILE|REQUESTS_CA_BUNDLE|CORTEX_LOG_.*)$/i.test(k)))
     });
     let output='';child.stdout.setEncoding('utf8');
-    child.stdout.on('data',part=>{output+=part;if(output.length>4096)child.kill()});
+    child.stdout.on('data',part=>{output+=part;if(output.length>(input.manual_report?64*1024*1024:4096))child.kill()});
     child.on('error',reject);child.stdin.on('error',()=>{});
     child.on('close',code=>{try{if(code!==0)throw Error();resolve(JSON.parse(output))}catch{reject(Error('Drive import failed'))}});
     child.stdin.end(JSON.stringify(input));

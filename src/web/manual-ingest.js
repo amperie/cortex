@@ -217,13 +217,35 @@
     }
     if(offline.children.length>1)list.append(offline);
   }
+  const report=document.querySelector('#ingest-outcomes'),retry=document.querySelector('#retry-ingest-index');
+  let receipt='',rendered='';
+  retry.onclick=async()=>{
+    retry.disabled=true;
+    try{await api('manual-ingest',{action:'retry-index',id:receipt});await load()}
+    catch(e){status.textContent=e.message}
+    finally{retry.disabled=false}
+  };
+  function showOutcomes(state){
+    receipt=state.id;retry.hidden=state.pending||state.phase!=='Indexing incomplete';
+    const rows=state.outcomes||[],key=JSON.stringify(rows);
+    if(key===rendered)return;
+    rendered=key;report.replaceChildren();
+    for(const group of ['imported','skipped','deferred','failed']){
+      const items=rows.filter(r=>r.state===group);
+      if(!items.length)continue;
+      const details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('ul');
+      summary.textContent=group[0].toUpperCase()+group.slice(1)+' ('+items.length+')';
+      for(const r of items){const li=document.createElement('li');li.textContent=[r.source,r.item,r.reason].filter(Boolean).join(' · ');list.append(li)}
+      details.append(summary,list);report.append(details);
+    }
+  }
   async function load(){
     if(tab.hidden)return;
     const version=++generation;
     try{
       const state=await api('manual-ingest');
       if(version!==generation)return;
-      render(state.sources);busy=state.pending;
+      render(state.sources);busy=state.pending;showOutcomes(state);
       status.textContent=[state.pending?'Queued or running':state.phase,state.database,state.detail].filter(Boolean).join(' · ') ||
         (state.sources.length?'Ready':'Waiting for source inventory');
     }catch(error){if(version===generation)status.textContent=error.message}

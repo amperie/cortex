@@ -26,7 +26,13 @@ def save(path, value):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(value), encoding="utf8")
     tmp.chmod(0o644)
-    tmp.replace(path)
+    for attempt in range(10):
+        try:
+            tmp.replace(path)
+            return
+        except PermissionError:
+            if os.name!="nt" or attempt==9:raise
+            time.sleep(.05*(attempt+1))
 
 
 def catalog(db, config, home, corpus):
@@ -163,43 +169,49 @@ def catalog(db, config, home, corpus):
     return sources
 
 
-def execute(job, sources, live, home, status):
+def execute(job, sources, live, home, status, outcomes=None):
     destination=job["destination"]
     name=job["name"]
     if destination not in ("live","new") or (destination=="new" and not re.fullmatch(r"ingest_[a-z0-9_]{1,56}",name)) or (destination=="live" and name):
         raise ValueError("Invalid destination")
+    if outcomes is None:outcomes=[]
+    outcomes.extend(job.get("initialOutcomes",[]))
+    def record(state,item,reason=""):
+        outcomes.append(dict(state=state,item=item,reason=reason))
     selected=[]
     seen=set()
     for choice in job["sources"]:
         ident=choice["id"]; scope=choice["filter"]
+        if ident not in sources:
+            record("skipped",ident,"Source disappeared from inventory")
+            continue
         meta,data=sources[ident]
-        if (meta["optIn"] and choice.get("enableOnce") is not True) or ident in seen or meta["unavailable"] or not isinstance(scope,str) or len(scope)>512 or (scope and not meta["filter"]):
+        if meta["unavailable"]:
+            record("deferred",meta["label"],meta["unavailable"])
+            continue
+        if (meta["optIn"] and choice.get("enableOnce") is not True) or ident in seen or not isinstance(scope,str) or len(scope)>512 or (scope and not meta["filter"]):
             raise ValueError("Invalid or unavailable source")
         if meta["kind"]=="w11-drive":
             data=(*data,choice.get("folders"))
         if "chats" in meta:
             eligible={c["id"] for c in meta["chats"] if not scope or c["project"]==scope}
             chosen=choice.get("chatIds",sorted(eligible))
-            if not chosen or not set(chosen)<=eligible:raise ValueError("Chat selection changed. Refresh sources.")
+            for cid in chosen:
+                if cid not in eligible:record("skipped",cid,"No longer in the selected inventory")
+            chosen=[cid for cid in chosen if cid in eligible]
+            if not chosen:continue
             meta=meta|{"chatIds":chosen}
         elif "chatIds" in choice:raise ValueError("Unexpected chat selection")
         seen.add(ident);selected.append((meta,data,scope))
-    if not selected:raise ValueError("Select a source")
-    # A metrics pass already enumerates runs. Submit all selected datasets
-    # of one enrollment to the connector in the same transaction.
-    grouped={}
+    if not selected and not outcomes:raise ValueError("Select a source")
     work=[]
     for meta,data,scope in selected:
-        if meta["kind"] in ("mlflow-experiment","mongo-states"):
-            group=json.dumps(data,sort_keys=True)
-            if group not in grouped:
-                grouped[group]=set()
-                work.append((meta|{"datasets":grouped[group]},data,scope))
-            grouped[group].update(("mlflow-runs","mlflow-metrics") if meta["kind"]=="mlflow-experiment" else ("mongo-states",))
-        else:work.append((meta,data,scope))
+        if meta["kind"]=="mlflow-experiment":meta=meta|{"datasets":{"mlflow-runs","mlflow-metrics"}}
+        if meta["kind"]=="mongo-states":meta=meta|{"datasets":{"mongo-states"}}
+        work.append((meta,data,scope))
     checks=[]
     skipped=[]
-    for meta,data,scope in work:
+    def check(meta,data,scope):
         kind=meta["kind"]
         status("Checking source",meta["label"])
         if "chatIds" in meta:
@@ -225,30 +237,32 @@ def execute(job, sources, live, home, status):
                         if "skip" in choices or "include" not in choices:
                             ids.discard(chat["id"])
                             skipped.append(chat["id"])
+                            record("skipped",chat["id"],"Excluded by live import rules")
                             print(f'Skipping {chat["title"]} ({chat["id"]}): excluded by live import rules.',flush=True)
                 meta["chatIds"]=[cid for cid in meta["chatIds"] if cid in ids]
             amount=f'{len(meta["chatIds"])} chats'
         elif kind=="mounted-drive":
             root,manifest=data
             items=[i for i in manifest["items"] if not scope or i["path"]==scope or i["path"].startswith(scope.rstrip("/")+"/")]
-            if not items:raise ValueError("No matching Drive items")
-            for digest in {i["sha256"] for i in items if i.get("sha256")}:
-                if not re.fullmatch("[0-9a-f]{64}",digest):raise ValueError("Invalid Drive blob ID")
-                with (root/"blobs"/digest).open("rb") as stream:
-                    h=hashlib.sha256()
-                    while chunk:=stream.read(1024*1024):h.update(chunk)
-                if h.hexdigest()!=digest:raise ValueError("Drive original failed checksum")
+            if not items:return "No matching Drive items"
+            for item in items:
+                try:verify_blob(root,item)
+                except (OSError,ValueError) as exc:
+                    record("failed",item["path"],str(exc))
+                    meta.setdefault("invalid",set()).add(item["path"])
             amount=f"{len(items)} items"
         elif kind.startswith("saved-"):
             count=live.execute("SELECT count(*) FROM documents WHERE account=%s AND kind=%s AND import_enabled AND strpos(lower(title),lower(%s))>0",(meta["account"],data,scope)).fetchone()[0]
-            if not count:raise ValueError("No matching saved documents")
-            server("node","src/ingestion/manual-documents.mjs",meta["account"],data,scope,"--check",env={"CORTEX_TARGET_DSN":os.environ["DATABASE_URL"]})
+            if not count:return "No matching saved documents"
+            if job.get("verifyOnly"):outcomes.extend(server("node","src/ingestion/manual-documents.mjs",meta["account"],data,scope,"--check",env={"CORTEX_TARGET_DSN":os.environ["DATABASE_URL"]}) or [])
             amount=f"{count} documents"
         elif kind=="w11-drive":
             mount,owner,folders=data
-            with tempfile.TemporaryDirectory(dir=home) as tmp:
-                manifest=capture_selected(mount,owner,folders,Path(tmp))
-            amount=f'{len(manifest["items"])} Drive items'
+            amount=f"{len(folders)} selected folders"
+            if job.get("verifyOnly"):
+                with tempfile.TemporaryDirectory(dir=home) as tmp:
+                    manifest=capture_selected(mount,owner,folders,Path(tmp),lambda path,exc:record("failed",path,failure_reason(exc)))
+                amount=f'{len(manifest["items"])} checked entries'
         elif kind.startswith(("mongo-","mlflow-")):
             if "mongo-states" in meta["datasets"]:
                 from pymongo import MongoClient
@@ -268,11 +282,20 @@ def execute(job, sources, live, home, status):
             amount="folder access verified"
         elif kind=="folder-markdown":
             device,inbox,folder,fid,_=data
-            subprocess.run(["node",str(release/"src/ingestion/manual-markdown.mjs"),device,meta["account"],str(inbox),folder,fid,"--check"],check=True)
+            if job.get("verifyOnly"):
+                outcomes.extend(json.loads(subprocess.check_output(["node",str(release/"src/ingestion/manual-markdown.mjs"),device,meta["account"],str(inbox),folder,fid,"--check"])))
             amount="folder scanned"
         else:raise ValueError("Unsupported source: "+kind)
         checks.append(meta["label"]+" · "+amount)
-    if name:
+    ready=[]
+    for meta,data,scope in work:
+        try:
+            reason=check(meta,data,scope)
+            if reason:record("skipped",meta["label"],reason)
+            elif meta.get("chatIds",True):ready.append((meta,data,scope))
+        except Exception as exc:record("failed",meta["label"],failure_reason(exc))
+    work=sorted(ready,key=lambda item:item[0]["kind"]=="worker-codex")
+    if name and work:
         provision=os.getenv("CORTEX_PROVISION_DSN")
         if not provision:raise ValueError("New databases require CORTEX_PROVISION_DSN in the checkout .env")
         with psycopg.connect(provision,connect_timeout=10) as admin:
@@ -284,7 +307,7 @@ def execute(job, sources, live, home, status):
     if job.get("verifyOnly"):
         status("Checks completed","; ".join(checks))
         return
-    if not work:return "Nothing to import. "+summary
+    if not work:return ("Nothing to import. "+summary).strip()
     dsn=os.environ["DATABASE_URL"]
     key=secrets.token_hex(32)
     created=False
@@ -311,12 +334,18 @@ def execute(job, sources, live, home, status):
         with psycopg.connect(dsn,autocommit=True) as target:
             for meta,data,scope in work:
                 status("Waiting for Windows agent" if meta["kind"]=="worker-codex" else "Importing",meta["label"])
-                import_one(target,meta|{"requestId":job["id"]},data,scope,home,name,key,dsn)
+                try:
+                    result=import_one(target,meta|{"requestId":job["id"]},data,scope,home,name,key,dsn)
+                    if isinstance(result,list):outcomes.extend(r|{"source":meta["label"]} for r in result)
+                    else:record("imported",meta["label"])
+                except TimeoutError:
+                    for item in meta.get("chatIds",[meta["label"]]):
+                        record("deferred",item,meta["label"]+" did not respond before the deadline")
+                except Exception as exc:
+                    target.execute("SELECT 1")
+                    record("failed",meta["label"],failure_reason(exc))
         status("Indexing",name or "Live database")
-        env={"DATABASE_URL":dsn, "CORTEX_EMBED_REVISION":os.environ["CORTEX_EMBED_REVISION"]}
-        if name:env["CORTEX_HINDSIGHT_BANK"]=name
-        server("node","src/hindsight.mjs","--wait",env=env)
-        server("node","deploy/run-passage-index.mjs",env=env)
+        run_indexes(dsn,name,outcomes)
         if created:live.execute("UPDATE ingest_runs SET status='ready',finished=now(),writer_hash=NULL WHERE name=%s",(name,))
     except BaseException:
         if created:live.execute("UPDATE ingest_runs SET status='failed',finished=now(),writer_hash=NULL WHERE name=%s",(name,))
@@ -324,9 +353,40 @@ def execute(job, sources, live, home, status):
     return " · ".join(filter(None,[f'{len(job["sources"])} source selections processed',summary]))
 
 
+def failure_reason(exc):
+    if isinstance(exc,subprocess.CalledProcessError):return "Importer exited with code "+str(exc.returncode)
+    return str(exc) if isinstance(exc,(ValueError,FileNotFoundError)) else type(exc).__name__
+
+
+def verify_blob(root,item):
+    digest=item.get("sha256")
+    if not digest:return
+    if not re.fullmatch("[0-9a-f]{64}",digest):raise ValueError("Invalid Drive blob ID")
+    with (root/"blobs"/digest).open("rb") as stream:
+        checksum=hashlib.sha256()
+        while chunk:=stream.read(1024*1024):checksum.update(chunk)
+        if checksum.hexdigest()!=digest:raise ValueError("Drive original failed checksum")
+
+
+def run_indexes(dsn,name,outcomes):
+    env={"DATABASE_URL":dsn,"CORTEX_EMBED_REVISION":os.environ.get("CORTEX_EMBED_REVISION","")}
+    if name:env["CORTEX_HINDSIGHT_BANK"]=name
+    for label,args in (("Hindsight",("src/hindsight.mjs","--wait")),("Passage index",("deploy/run-passage-index.mjs",))):
+        try:server("node",*args,env=env)
+        except Exception as exc:outcomes.append(dict(state="deferred",item=label,reason=failure_reason(exc),index=True))
+
+
 def server(*args,env):
     flags=[part for key in env for part in ("-e",key)]
-    subprocess.run(["docker","exec",*flags,"cortex-server-1",*args],env=os.environ|env,check=True)
+    report=args[1] in ("src/ingestion/manual-documents.mjs","src/ingestion/manual-github.mjs","src/ingestion/manual-drive.mjs")
+    completed=subprocess.run(["docker","exec",*flags,"cortex-server-1",*args],env=os.environ|env,check=True,
+                             stdout=subprocess.PIPE if report else None,text=True)
+    if report and completed.stdout.strip():
+        value=json.loads(completed.stdout)
+        return value if isinstance(value,list) else value.get("outcomes")
+
+
+AGENT_WAIT_SECONDS=300
 
 
 def import_one(db,meta,data,scope,home,name,key,dsn):
@@ -336,11 +396,14 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
         with psycopg.connect(os.environ["DATABASE_URL"],autocommit=True) as control:
             control.execute("INSERT INTO worker_chat_requests(id,request_id,device,account,database_name,chat_ids,writer_key) VALUES(%s,%s,%s,%s,%s,%s::jsonb,%s)",(ident,meta["requestId"],data[0],account,name,json.dumps(meta["chatIds"]),key if name else ""))
             try:
-                while True:
+                deadline=time.monotonic()+AGENT_WAIT_SECONDS
+                while time.monotonic()<deadline:
                     outcome=control.execute("SELECT outcome FROM worker_chat_requests WHERE id=%s",(ident,)).fetchone()[0]
-                    if outcome=="completed":break
+                    if outcome=="completed":return [dict(state="imported",item=cid) for cid in meta["chatIds"]]
+                    if outcome and outcome.startswith("["):return json.loads(outcome)
                     if outcome:raise ValueError(outcome)
-                    time.sleep(2)
+                    time.sleep(min(2,max(0,deadline-time.monotonic())))
+                else:raise TimeoutError()
             finally:control.execute("DELETE FROM worker_chat_requests WHERE id=%s",(ident,))
     elif kind.startswith(("mlflow-","mongo-")):
         from mlflow_mongo import sync
@@ -349,27 +412,24 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
         from mounted_drive import ingest
         mount,owner,folders=data
         archive=home/"drive-sources"
-        manifest=capture_selected(mount,owner,folders,archive)
-        with db.transaction():ingest(db,archive,account,manifest)
+        failures=[]
+        manifest=capture_selected(mount,owner,folders,archive,lambda path,exc:failures.append(dict(state="failed",item=path,reason=failure_reason(exc))))
+        return failures+import_drive_items(db,archive,account,manifest)
     elif kind=="mounted-drive":
-        from mounted_drive import ingest
         root,m=data
-        items=[o for o in m["items"] if not scope or o["path"]==scope or o["path"].startswith(scope.rstrip("/")+"/")]
-        if scope and not items:raise ValueError("No matching Drive path")
-        publish_originals(root,home/"drive-sources",items)
-        with db.transaction():ingest(db,root,account,m|{"items":items})
+        items=[o for o in m["items"] if o["path"] not in meta.get("invalid",()) and (not scope or o["path"]==scope or o["path"].startswith(scope.rstrip("/")+"/"))]
+        return import_drive_items(db,root,account,m|{"items":items},home/"drive-sources")
     elif kind.startswith("saved-"):
-        server("node","src/ingestion/manual-documents.mjs",account,data,scope,env={"CORTEX_TARGET_DSN":dsn})
+        return server("node","src/ingestion/manual-documents.mjs",account,data,scope,env={"CORTEX_TARGET_DSN":dsn})
     elif kind=="github-repo":
-        server("node","src/ingestion/manual-github.mjs",account,data,env={"CORTEX_TARGET_DSN":dsn})
+        return server("node","src/ingestion/manual-github.mjs",account,data,env={"CORTEX_TARGET_DSN":dsn})
     elif kind=="drive-api":
-        server("node","src/ingestion/manual-drive.mjs",account,data,env={"CORTEX_TARGET_DSN":dsn})
+        return server("node","src/ingestion/manual-drive.mjs",account,data,env={"CORTEX_TARGET_DSN":dsn})
     elif kind=="folder-markdown":
         device,inbox,folder,fid,origin=data
         if name:
             db.execute("INSERT INTO watched_folders(id,device,account,kind,folder,enabled,origin) OVERRIDING SYSTEM VALUE VALUES(%s,%s,%s,'markdown',%s,true,%s)",(int(fid),device,account,folder,origin))
-        subprocess.run(["node",str(release/"src/ingestion/manual-markdown.mjs"),device,account,str(inbox),folder,fid],
-                       env=os.environ|{"DATABASE_URL":dsn},check=True)
+        return json.loads(subprocess.check_output(["node",str(release/"src/ingestion/manual-markdown.mjs"),device,account,str(inbox),folder,fid],env=os.environ|{"DATABASE_URL":dsn}))
     else:
         if kind.startswith("folder-"):
             device,inbox,folder,_,_=data
@@ -385,10 +445,27 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
                   "checkpoint":"/state/checkpoint.json","feeds":[feed|{"root":"/chosen"}]}
             if "chatIds" in meta:conf["chatIds"]=meta["chatIds"]
             Path(tmp,"worker.json").write_text(json.dumps(conf))
-            run_worker(tmp,root,credential,key if name else "")
+            report=Path(tmp)/"checkpoint.json.results"
+            try:run_worker(tmp,root,credential,key if name else "")
+            except subprocess.CalledProcessError:
+                if not report.exists():raise
+            results=json.loads(report.read_bytes()) if report.exists() else None
         if name and root.parent==Path(os.environ["CORTEX_CORPUS"])/"real":
             from real_corpus import register_sources
-            with db.transaction():register_sources(db,root.parent.parent,account,home/"chat-originals",root,scope,set(meta["chatIds"]))
+            with db.transaction():register_sources(db,root.parent.parent,account,home/"chat-originals",root,scope,{r["item"] for r in results if r["state"]=="imported"} if results is not None else set(meta["chatIds"]))
+        return results
+
+
+def import_drive_items(db,root,account,manifest,archive=None):
+    from mounted_drive import ingest
+    results=[]
+    for row in manifest["items"]:
+        try:
+            if archive:publish_originals(root,archive,[row])
+            with db.transaction():ingest(db,root,account,manifest|{"items":[row]})
+            results.append(dict(state="imported",item=row["path"]))
+        except Exception as exc:results.append(dict(state="failed",item=row["path"],reason=failure_reason(exc)))
+    return results
 
 
 def run_worker(tmp,root,credential,key):
@@ -398,18 +475,39 @@ def run_worker(tmp,root,credential,key):
         env=os.environ|{"WORKER_TOKEN":credential,"CORTEX_RUN_KEY":key},check=True)
 
 
+def completion(outcomes):
+    if any(o.get("index") for o in outcomes):return "Indexing incomplete"
+    if outcomes and all(o["state"]=="failed" for o in outcomes):return "Failed"
+    if any(o["state"] in ("failed","deferred") for o in outcomes):return "Completed with issues"
+    return "Completed"
+
+
 def process_request(home,control):
     request=control/"manual-request"
     refresh=control/"manual-refresh"
     job=None
+    outcomes=[]
     has_request=request.exists()
     def status(phase,detail=""):
-        save(control/"manual-status.json",{"id":job["id"] if job else None,"phase":phase,"detail":detail,
+        save(control/"manual-status.json",{"id":job["id"] if job else None,"phase":phase,"detail":detail,"outcomes":outcomes,
                                            "database":(job["name"] or "live") if job else None})
     try:
         refresh.unlink(missing_ok=True)
         job=json.loads(request.read_bytes()) if has_request else None
         with psycopg.connect(os.environ["DATABASE_URL"],autocommit=True) as live:
+            if job and job.get("indexOnly"):
+                last=json.loads((control/"manual-status.json").read_bytes())
+                if last["id"]!=job["previous"] or last["database"]!=(job["name"] or "live") or last["phase"]!="Indexing incomplete":
+                    raise ValueError("Indexing receipt changed")
+                outcomes.extend(o for o in last["outcomes"] if not o.get("index"))
+                dsn=os.environ["DATABASE_URL"]
+                if job["name"]:
+                    if not re.fullmatch(r"ingest_[a-z0-9_]{1,56}",job["name"]):raise ValueError("Invalid index destination")
+                    dsn=urlunsplit(urlsplit(dsn)._replace(path="/"+job["name"]))
+                status("Indexing")
+                run_indexes(dsn,job["name"],outcomes)
+                status(completion(outcomes),"Index-only retry")
+                return
             sources=catalog(live,read_config(),home,Path(os.environ["CORTEX_CORPUS"]))
             save(control/"manual-sources.json",[m for m,_ in sources.values()])
             if job:
@@ -417,15 +515,15 @@ def process_request(home,control):
                 last=json.loads(receipt.read_bytes()) if receipt.exists() else {}
                 if last.get("id")==job["id"]:
                     live.execute("DELETE FROM worker_chat_requests WHERE request_id=%s",(job["id"],))
-                    if last["phase"] in ("Failed","Completed"):return
+                    if last["phase"] in ("Failed","Completed","Completed with issues","Checks completed","Indexing incomplete"):return
                     row=live.execute("SELECT status FROM ingest_runs WHERE name=%s AND manual_request->>'id'=%s",(job["name"],job["id"])).fetchone()
                     if row==("ready",):
                         status("Completed");return
                     live.execute("UPDATE ingest_runs SET status='failed',writer_hash=NULL,finished=now() WHERE name=%s AND manual_request->>'id'=%s AND status='loading'",(job["name"],job["id"]))
                     raise ValueError("Interrupted run. Inspect the destination before resubmitting.")
                 status("Starting")
-                summary=execute(job,sources,live,home,status)
-                if not job.get("verifyOnly"):status("Completed",summary)
+                summary=execute(job,sources,live,home,status,outcomes)
+                if not job.get("verifyOnly"):status(completion(outcomes),summary)
     except Exception as error:
         status("Failed",str(error) if isinstance(error,ValueError) else type(error).__name__+" · see cortex-manual-ingest.service journal")
         raise

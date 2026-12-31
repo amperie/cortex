@@ -30,31 +30,66 @@ async function readNote(file){
   }finally{await handle.close()}
 }
 
-export async function syncMarkdown(inbox,folders,call){
+export async function syncMarkdown(inbox,folders,call,report){
   const {token}=await call('markdown-start',{});
   const files=[],paths=new Map(),metadata=[];
+  const blocked=[],metadataKeys=new Set();
+  let partial=false;
+  function failed(path,error){
+    if(!report)throw error;
+    partial=true;report({state:'failed',item:path,reason:error.message});
+  }
   async function visit(root,folderId,prefix=''){
     const dir=join(root,prefix);
     if(await realpath(dir)!==dir)throw Error('Aliased Markdown directory');
     for(const e of await readdir(dir,{withFileTypes:true})){
       const path=prefix?prefix+'/'+e.name:e.name;
-      if(e.isDirectory()){await visit(root,folderId,path);continue}
+      if(e.isDirectory()){try{await visit(root,folderId,path)}catch(e){failed(path,e)}continue}
       if(!e.isFile()||!extension.test(e.name))continue;
-      const file=join(root,path),{body,key,created}=await readNote(file);
+      const file=join(root,path);
+      let note;
+      const descriptor=e.name.toLowerCase()==='metadata.md';
+      try{
+        note=await readNote(file);
+        if(report&&descriptor){
+          folderDescriptions([{folderId,path,body:note.body}],new Map([[folderId,true]]));
+          const key=JSON.stringify([folderId,prefix]);
+          if(metadataKeys.has(key))throw Error('Duplicate folder metadata');
+          metadataKeys.add(key);
+        }
+      }catch(e){
+        failed(path,e);
+        if(descriptor)blocked.push({folderId,prefix:prefix?prefix+'/':''});
+        continue;
+      }
+      const {body,key,created}=note;
       if(e.name.toLowerCase()==='metadata.md'){metadata.push({folderId,path,body,...(created&&{created})});continue}
       const hash=digest(body);
       files.push({folderId,path,key,hash,created});paths.set(hash,file);
     }
   }
   for(const f of folders)await visit(await inboxPath(inbox,f.folder),f.id);
-  const finish=()=>call('markdown-sync',{token,files,metadata});
-  const {needed}=await finish();
-  if(!needed?.length)return;
-  for(const hash of needed){
-    const {body}=await readNote(paths.get(hash));
-    await call('markdown-body',{token,hash,body});
+  if(report){
+    for(let i=files.length-1;i>=0;i--)if(blocked.some(b=>b.folderId===files[i].folderId&&files[i].path.startsWith(b.prefix))){
+      report({state:'deferred',item:files[i].path,reason:'Folder metadata needs repair'});files.splice(i,1);
+    }
+    const keys=new Set(),duplicates=new Set();
+    for(const f of files)if(f.key?.startsWith('note:')){if(keys.has(f.key))duplicates.add(f.key);keys.add(f.key)}
+    for(let i=files.length-1;i>=0;i--)if(duplicates.has(files[i].key)){failed(files[i].path,Error('Duplicate cortex_id'));files.splice(i,1)}
   }
-  if((await finish()).needed?.length)throw Error('Markdown scan requires retry');
+  const finish=()=>call('markdown-sync',{token,files,metadata,...(partial&&{partial:true})});
+  const {needed}=await finish();
+  for(const hash of needed||[]){
+    try{
+      const {body}=await readNote(paths.get(hash));
+      await call('markdown-body',{token,hash,body});
+    }catch(e){
+      if(!report)throw e;
+      for(let i=files.length-1;i>=0;i--)if(files[i].hash===hash){failed(files[i].path,e);files.splice(i,1)}
+    }
+  }
+  if(needed?.length&&(await finish()).needed?.length)throw Error('Markdown scan requires retry');
+  if(report)for(const f of files)report({state:'imported',item:f.path});
 }
 
 // Reserve all strong matches before trying paths, so a rename into an old name
@@ -168,7 +203,7 @@ export async function markdownRequest(db,device,b,action,onlyFolder=null){
     await db.query('UPDATE documents SET folder_source=$3,title=$4,updated=now() WHERE account=$1 AND id=$2 AND folder_source IS DISTINCT FROM $3::jsonb',[b.account,id,source,title]);
   }
   const missing=[...remaining].filter(r=>r.folder_source.present).map(r=>r.id);
-  if(missing.length)await db.query(`UPDATE documents SET folder_source=folder_source||'{"present":false}'::jsonb,updated=now() WHERE account=$1 AND id=ANY($2::text[])`,[b.account,missing]);
+  if(missing.length&&!(onlyFolder&&b.partial))await db.query(`UPDATE documents SET folder_source=folder_source||'{"present":false}'::jsonb,updated=now() WHERE account=$1 AND id=ANY($2::text[])`,[b.account,missing]);
   await db.query('DELETE FROM markdown_staging WHERE account=$1 AND device=$2',scope);
   await db.query('UPDATE watched_folders SET last_markdown_scan=now() WHERE account=$1 AND device=$2 AND id=ANY($3::bigint[])',[...scope,[...folders.keys()]]);
   return {saved:b.files.length};

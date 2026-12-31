@@ -171,9 +171,10 @@ def inventory(api, enrollment):
     return files
 
 
-def drive_filing(api, files, roots):
+def drive_filing(api, files, roots, problems=None):
     parents={fid:next((p for p in f.get("parents",[]) if p in files),None)
              for fid,f in files.items()}
+    blocked=set()
     descriptors={}
     controls=set()
     for fid,f in files.items():
@@ -183,27 +184,32 @@ def drive_filing(api, files, roots):
         parent=parents[fid]
         if not parent or not f.get("capabilities",{}).get("canDownload"):
             continue
-        if parent in descriptors:
-            raise ValueError("Multiple metadata.md files in one Drive folder")
-        pages,coverage=api.content(f)
-        latest=api.metadata(fid)
-        if not latest or latest.get("trashed") or latest["version"]!=f["version"] or not latest.get("capabilities",{}).get("canDownload"):
-            raise RuntimeError("Drive metadata changed during capture; retry")
-        body="\n".join(pages)
-        if coverage!="text" or "\0" in body or len(body.encode())>1_500_000:
-            raise ValueError("Unreadable Drive folder metadata")
-        lines=body.lstrip("\ufeff").splitlines()
-        if lines[:1]==["---"]:
-            lines=lines[1:lines.index("---",1)]
-        entry={"fileId":fid,"body":body}
-        for line in lines:
-            match=re.fullmatch(r"(project|idea):[ \t]*(.*)",line,re.I)
-            if match:
-                field,value=match[1].lower(),match[2].strip()
-                if not value or len(value)>512 or field in entry:
-                    raise ValueError("Invalid or repeated Drive folder metadata field")
-                entry[field]=value
-        descriptors[parent]=entry
+        try:
+            if parent in descriptors:
+                raise ValueError("Multiple metadata.md files in one Drive folder")
+            pages,coverage=api.content(f)
+            latest=api.metadata(fid)
+            if not latest or latest.get("trashed") or latest["version"]!=f["version"] or not latest.get("capabilities",{}).get("canDownload"):
+                raise RuntimeError("Drive metadata changed during capture; retry")
+            body="\n".join(pages)
+            if coverage!="text" or "\0" in body or len(body.encode())>1_500_000:
+                raise ValueError("Unreadable Drive folder metadata")
+            lines=body.lstrip("\ufeff").splitlines()
+            if lines[:1]==["---"]:
+                lines=lines[1:lines.index("---",1)]
+            entry={"fileId":fid,"body":body}
+            for line in lines:
+                match=re.fullmatch(r"(project|idea):[ \t]*(.*)",line,re.I)
+                if match:
+                    field,value=match[1].lower(),match[2].strip()
+                    if not value or len(value)>512 or field in entry:
+                        raise ValueError("Invalid or repeated Drive folder metadata field")
+                    entry[field]=value
+            descriptors[parent]=entry
+        except Exception as exc:
+            if problems is None:raise
+            problems[fid]=dict(state="failed",item=f["name"]+" ("+fid+")",reason=type(exc).__name__)
+            blocked.add(parent)
     filing={}
     for fid,f in files.items():
         if fid in controls or f["mimeType"]==FOLDER or not parents[fid]:
@@ -217,6 +223,9 @@ def drive_filing(api, files, roots):
             if parent in roots:
                 break
             parent=parents[parent]
+        if blocked.intersection(chain):
+            problems[fid]=dict(state="deferred",item=f["name"],reason="Folder metadata needs repair")
+            continue
         chain.reverse()
         hierarchy=[files[p]["name"] for p in chain[1:]]
         metadata=[{**descriptors[p],"path":"/".join([*hierarchy[:i],"metadata.md"])}
@@ -233,8 +242,9 @@ def drive_filing(api, files, roots):
     return controls,filing
 
 
-def sync(db, api, account, enrollment, force=False):
+def sync(db, api, account, enrollment, force=False, report=False):
     from psycopg.types.json import Jsonb
+    outcomes=[]
     counts=dict(updated=0,unchanged=0,withdrawn=0,metadata_only=0)
     with db.transaction():
         db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",("drive-api:"+account,))
@@ -255,7 +265,9 @@ def sync(db, api, account, enrollment, force=False):
             dirty=bool(db.execute("SELECT 1 FROM documents WHERE account=%s AND drive->>'source'='drive-api' AND NOT drive ? 'timeChecked' LIMIT 1",(account,)).fetchone())
         if dirty:
             files=inventory(api,enrollment)
-            controls,filing=drive_filing(api,files,enrollment["roots"])
+            problems={}
+            controls,filing=drive_filing(api,files,enrollment["roots"],problems if report else None)
+            outcomes.extend(problems.values())
             old={key:(meta,enabled,source) for key,meta,enabled,source in db.execute(
                 "SELECT id,drive,import_enabled,folder_source FROM documents WHERE account=%s AND drive->>'source'='drive-api'",(account,))}
             for fid,f in files.items():
@@ -263,60 +275,74 @@ def sync(db, api, account, enrollment, force=False):
                     continue
                 key=document_id(fid)
                 previous,enabled,old_source=old.pop(key,(None,True,None))
-                source=filing.get(fid)
-                parent=next((document_id(p) for p in f.get("parents",[]) if p in files),None)
-                meta={"source":"drive-api","fileId":fid,"version":f["version"],"mimeType":f["mimeType"],
-                      "parent":parent,"canDownload":bool(f.get("capabilities",{}).get("canDownload"))}
-                meta["timeChecked"]=True
-                meta.update({k:f[k] for k in ("createdTime","modifiedTime") if f.get(k)})
-                if previous and previous.get("version")==meta["version"] and previous.get("canDownload")==meta["canDownload"] and not previous.get("timeChecked"):
-                    previous={**previous,**meta}
-                    db.execute("UPDATE documents SET drive=%s WHERE account=%s AND id=%s",(Jsonb(previous),account,key))
-                if previous and (all(previous.get(k)==v for k,v in meta.items()) or
-                                 (not enabled and meta["canDownload"])):
-                    if old_source!=source:
-                        db.execute("UPDATE documents SET folder_source=%s,updated=now() WHERE account=%s AND id=%s",
-                                   (Jsonb(source) if source else None,account,key))
+                if fid in problems and f.get("capabilities",{}).get("canDownload"):continue
+                def store_file():
+                    nonlocal previous
+                    source=filing.get(fid)
+                    parent=next((document_id(p) for p in f.get("parents",[]) if p in files),None)
+                    meta={"source":"drive-api","fileId":fid,"version":f["version"],"mimeType":f["mimeType"],
+                          "parent":parent,"canDownload":bool(f.get("capabilities",{}).get("canDownload"))}
+                    meta["timeChecked"]=True
+                    meta.update({k:f[k] for k in ("createdTime","modifiedTime") if f.get(k)})
+                    if previous and previous.get("version")==meta["version"] and previous.get("canDownload")==meta["canDownload"] and not previous.get("timeChecked"):
+                        previous={**previous,**meta}
+                        db.execute("UPDATE documents SET drive=%s WHERE account=%s AND id=%s",(Jsonb(previous),account,key))
+                    if previous and (all(previous.get(k)==v for k,v in meta.items()) or
+                                     (not enabled and meta["canDownload"])):
+                        if old_source!=source:
+                            db.execute("UPDATE documents SET folder_source=%s,updated=now() WHERE account=%s AND id=%s",
+                                       (Jsonb(source) if source else None,account,key))
+                            counts["updated"]+=1
+                            return "imported"
+                        counts["unchanged"]+=1
+                        return "skipped"
+                    try:
+                        pages,coverage=api.content(f)
+                        if sum(map(len,pages))>1_500_000:
+                            raise TooLarge()
+                    except TooLarge:
+                        pages,coverage=[],"too_large"
+                    if pages:
+                        latest=api.metadata(fid)
+                        if not latest or latest.get("trashed") or latest["version"]!=f["version"] or not latest.get("capabilities",{}).get("canDownload"):
+                            raise RuntimeError("Drive file changed during capture; retry")
+                    pages=[page.replace("\0","") for page in pages]
+                    meta["coverage"]="empty" if coverage=="text" and not any(p.strip() for p in pages) else coverage
+                    if meta["coverage"]!="text":
+                        counts["metadata_only"]+=1
+                    if coverage=="restricted" and previous:
+                        # Purge prior passage versions as well as current excerpts.
+                        db.execute("DELETE FROM documents WHERE account=%s AND id=%s",(account,key))
+                    if previous and previous.get("coverage")=="text" and pages and db.execute(
+                        "SELECT pages=%s FROM documents WHERE account=%s AND id=%s",(Jsonb(pages),account,key)).fetchone()[0]:
+                        db.execute("UPDATE documents SET title=%s,url=%s,drive=%s,folder_source=%s,updated=now() WHERE account=%s AND id=%s",
+                                   (f["name"],f.get("webViewLink"),Jsonb(meta),Jsonb(source) if source else None,account,key))
                         counts["updated"]+=1
-                        continue
-                    counts["unchanged"]+=1
+                        return "skipped"
+                    db.execute("""INSERT INTO documents(account,id,title,url,kind,pages,drive,import_enabled,folder_source)
+                        VALUES(%s,%s,%s,%s,'google-drive',%s,%s,%s,%s) ON CONFLICT(account,id) DO UPDATE
+                        SET title=excluded.title,url=excluded.url,pages=excluded.pages,drive=excluded.drive,
+                        folder_source=excluded.folder_source,updated=now()""",
+                        (account,key,f["name"],f.get("webViewLink"),Jsonb(pages),Jsonb(meta),enabled,Jsonb(source) if source else None))
+                    db.execute("DELETE FROM document_links WHERE account=%s AND id=%s",(account,key))
+                    if pages:
+                        db.execute("""INSERT INTO document_links SELECT account,id,ordinality,f.* FROM documents
+                            CROSS JOIN LATERAL jsonb_array_elements_text(pages) WITH ORDINALITY p(body,ordinality)
+                            CROSS JOIN LATERAL cortex_link_facts(body) f WHERE account=%s AND id=%s""",(account,key))
+                    counts["updated"]+=1
+                    return "imported"
+                if not report:
+                    store_file()
                     continue
                 try:
-                    pages,coverage=api.content(f)
-                    if sum(map(len,pages))>1_500_000:
-                        raise TooLarge()
-                except TooLarge:
-                    pages,coverage=[],"too_large"
-                if pages:
-                    latest=api.metadata(fid)
-                    if not latest or latest.get("trashed") or latest["version"]!=f["version"] or not latest.get("capabilities",{}).get("canDownload"):
-                        raise RuntimeError("Drive file changed during capture; retry")
-                pages=[page.replace("\0","") for page in pages]
-                meta["coverage"]="empty" if coverage=="text" and not any(p.strip() for p in pages) else coverage
-                if meta["coverage"]!="text":
-                    counts["metadata_only"]+=1
-                if coverage=="restricted" and previous:
-                    # Purge prior passage versions as well as current excerpts.
-                    db.execute("DELETE FROM documents WHERE account=%s AND id=%s",(account,key))
-                if previous and previous.get("coverage")=="text" and pages and db.execute(
-                    "SELECT pages=%s FROM documents WHERE account=%s AND id=%s",(Jsonb(pages),account,key)).fetchone()[0]:
-                    db.execute("UPDATE documents SET title=%s,url=%s,drive=%s,folder_source=%s,updated=now() WHERE account=%s AND id=%s",
-                               (f["name"],f.get("webViewLink"),Jsonb(meta),Jsonb(source) if source else None,account,key))
-                    counts["updated"]+=1
-                    continue
-                db.execute("""INSERT INTO documents(account,id,title,url,kind,pages,drive,import_enabled,folder_source)
-                    VALUES(%s,%s,%s,%s,'google-drive',%s,%s,%s,%s) ON CONFLICT(account,id) DO UPDATE
-                    SET title=excluded.title,url=excluded.url,pages=excluded.pages,drive=excluded.drive,
-                    folder_source=excluded.folder_source,updated=now()""",
-                    (account,key,f["name"],f.get("webViewLink"),Jsonb(pages),Jsonb(meta),enabled,Jsonb(source) if source else None))
-                db.execute("DELETE FROM document_links WHERE account=%s AND id=%s",(account,key))
-                if pages:
-                    db.execute("""INSERT INTO document_links SELECT account,id,ordinality,f.* FROM documents
-                        CROSS JOIN LATERAL jsonb_array_elements_text(pages) WITH ORDINALITY p(body,ordinality)
-                        CROSS JOIN LATERAL cortex_link_facts(body) f WHERE account=%s AND id=%s""",(account,key))
-                counts["updated"]+=1
+                    with db.transaction():outcome=store_file()
+                    outcomes.append(dict(state=outcome,item=f["name"]))
+                except Exception as exc:
+                    outcomes.append(dict(state="failed",item=f["name"],reason=type(exc).__name__))
             if old:
                 counts["withdrawn"]=db.execute("DELETE FROM documents WHERE account=%s AND id=ANY(%s)",(account,list(old))).rowcount
+        if report:counts["outcomes"]=outcomes
+        if any(r["state"]=="failed" for r in outcomes):return counts
         db.execute("""INSERT INTO google_drive_cursor VALUES(%s,%s,%s,now()) ON CONFLICT(account) DO UPDATE SET
             page_token=excluded.page_token,reconciled_at=CASE WHEN %s THEN now() ELSE google_drive_cursor.reconciled_at END""",
             (account,Jsonb(enrollment),token,dirty))
@@ -342,11 +368,12 @@ if __name__=="__main__":
     else:
         config=json.loads(args.config.read_text())
         creds,_=google.auth.default(scopes=["https://www.googleapis.com/auth/drive.readonly"])
+    report=config.pop("manual_report",False) if args.oauth_stdin else False
     enrollment=enroll(config)
     try:
         with AuthorizedSession(creds) as session, psycopg.connect(os.environ["DATABASE_URL"]) as db:
-            counts=sync(db,Drive(session,enrollment["shared_drive"]),config["account"],enrollment,args.reconcile)
-        log.info("drive.synced",extra={"fields":counts})
+            counts=sync(db,Drive(session,enrollment["shared_drive"]),config["account"],enrollment,args.reconcile,report)
+        log.info("drive.synced",extra={"fields":{k:v for k,v in counts.items() if k!="outcomes"}})
         print(json.dumps(counts))
     except Exception:
         log.error("drive.sync_failed")

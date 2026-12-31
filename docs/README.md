@@ -208,3 +208,7 @@ Open **Import inventory** from the Cortex home page, or visit `/imports`, using 
 Ordinary chat scans keep per-turn receipts in the worker checkpoint. An unchanged source file is skipped before parsing; a changed file sends new or edited turns with their original positions. Full-transcript workers can recover receipts from an authorized metadata-only manifest after checkpoint loss. A deliberate **Re-import** queues a full replay for the next worker scan. Project exclusions still take precedence.
 
 An identical PDF submission still transfers its bytes so Cortex can verify its hash. Cortex checks the account's existing document before invoking the PDF parser. Renaming an identical PDF updates its metadata. Explicit document re-import reprocesses the archived original PDF or saved webpage capture. Dataset pause and replay requests take effect on the next connector run; an unchanged replay creates no additional source versions.
+
+### Manual ingest outcomes
+
+After **Run ingest**, expand **Imported**, **Skipped**, **Deferred**, or **Failed** in the Ingest tab. Entries identify the chat, file, or source and include the reason when available. A policy exclusion or vanished item is skipped. A Windows agent that has not answered within five minutes is deferred. Independent sources run before the agent wait. If indexing fails after capture, **Retry indexing only** operates on the same destination and preserves the capture results.

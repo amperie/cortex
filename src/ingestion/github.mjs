@@ -135,22 +135,30 @@ export function repoFiles(bytes){
 }
 
 export async function saveRepository(db,account,repo,snapshot){
-  const {name,commit,files}=snapshot,paths=[];
+  const {name,commit,files}=snapshot,paths=[],outcomes=[];
   const client=await db.connect();
   try{
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify(['github',account,repo])]);
     for(const {path,text} of files){
       paths.push(path);
+      await client.query("SAVEPOINT repo_file");
+      try{
       const id=createHash('sha256').update(JSON.stringify(['github',repo,path])).digest('hex');
       const url='https://github.com/'+name+'/blob/'+commit+'/'+path.split('/').map(encodeURIComponent).join('/');
       await saveDocument(client,{account,title:path,kind:'github'},{id,url,pages:[text||path],links:[]});
       const source={project:name,repo,commit,path,origin:'GitHub',present:true,content:text===undefined?'metadata':'text'};
       await client.query('UPDATE documents SET folder_source=$3,updated=now() WHERE account=$1 AND id=$2 AND folder_source IS DISTINCT FROM $3::jsonb',[account,id,source]);
+      outcomes.push({state:'imported',item:path});
+      }catch(e){
+        await client.query('ROLLBACK TO SAVEPOINT repo_file');
+        outcomes.push({state:'failed',item:path,reason:'Could not store repository entry'});
+      }
+      await client.query('RELEASE SAVEPOINT repo_file');
     }
     await client.query(`UPDATE documents SET folder_source=folder_source||'{"present":false}',updated=now()
       WHERE account=$1 AND kind='github' AND folder_source->>'repo'=$2 AND folder_source->>'present'='true' AND NOT (folder_source->>'path'=ANY($3::text[]))`,[account,repo,paths]);
     await client.query('COMMIT');
-    return {name,commit,files:files.length,textFiles:files.filter(f=>f.text!==undefined).length};
+    return {name,commit,outcomes,files:files.length,textFiles:files.filter(f=>f.text!==undefined).length};
   }catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}
 }

@@ -28,29 +28,48 @@ export async function manualState(dir){
 }
 export async function queueManual(dir,body){
   if(!dir)reject(503,'Manual ingest unavailable');
-  const {sources}=await manualState(dir);
+  const previous=await manualState(dir);
+  const {sources}=previous;
+  if(body.action==='retry-index'){
+    if(previous.pending||previous.phase!=='Indexing incomplete'||previous.id!==body.id)reject(409,'This indexing receipt is no longer current.');
+    const name=previous.database==='live'?'':previous.database;
+    if(name&&!ingestName.test(name))reject(400,'Invalid destination');
+    return enqueue(dir,{id:randomUUID(),previous:previous.id,name,indexOnly:true});
+  }
   if(!['live','new'].includes(body.destination) || (body.destination==='new' && !(typeof body.name==='string' && ingestName.test(body.name))) ||
     (body.destination==='live' && body.name))reject(400,'Invalid destination');
   if(!Array.isArray(body.sources)||!body.sources.length||body.sources.length>500)reject(400,'Choose sources');
-  const ids=new Set();
-  const selections=body.sources.map(choice=>{
+  const ids=new Set(),initialOutcomes=[];
+  const selections=body.sources.flatMap(choice=>{
     if(!choice || typeof choice!=='object')reject(400,'Invalid source selection');
     const {id,filter=''}=choice;
-    const source=sources.find(s=>s.id===id && !s.unavailable);
-    if(!source||(source.optIn && choice.enableOnce!==true)||ids.has(id)||typeof filter!=='string'||filter.length>512||filter.includes('\0')||(filter&&!source.filter))reject(400,'Invalid source selection');
+    if(typeof id!=='string'||!id||id.length>512||ids.has(id))reject(400,'Invalid source selection');
+    ids.add(id);
+    const source=sources.find(s=>s.id===id);
+    if(!source||source.unavailable){
+      initialOutcomes.push({state:source?'deferred':'skipped',item:source?.label||id,reason:source?.unavailable||'Source no longer in inventory'});
+      return [];
+    }
+    if(!source||(source.optIn && choice.enableOnce!==true)||typeof filter!=='string'||filter.length>512||filter.includes('\0')||(filter&&!source.filter))reject(400,'Invalid source selection');
     const folders=choice.folders;
     if(source.kind==='w11-drive'){
       if(!Array.isArray(folders)||!folders.length||folders.length>500||!folders.every(validFolder))reject(400,'Select valid Drive folders');
     }else if(folders!==undefined)reject(400,'Unexpected Drive folders');
     const eligible=source.chats?.filter(c=>!filter.trim()||c.project===filter.trim()).map(c=>c.id);
-    const chatIds=choice.chatIds??eligible;
+    let chatIds=choice.chatIds??eligible;
     if(chatIds!==undefined){
       const allowed=new Set(eligible);
-      if(!eligible||!Array.isArray(chatIds)||!chatIds.length||new Set(chatIds).size!==chatIds.length||chatIds.some(k=>!allowed.has(k)))reject(400,'Choose available chats');
+      if(!eligible||!Array.isArray(chatIds)||!chatIds.length||new Set(chatIds).size!==chatIds.length||chatIds.some(k=>typeof k!=='string'||k.length>512))reject(400,'Choose available chats');
+      for(const id of chatIds)if(!allowed.has(id))initialOutcomes.push({state:'skipped',item:id,reason:'Chat no longer in selected scope'});
+      chatIds=chatIds.filter(id=>allowed.has(id));if(!chatIds.length)return [];
     }
-    ids.add(id);return {id,filter:filter.trim(),...(chatIds&&{chatIds}),...(folders && {folders:[...new Set(folders)]}),...(source.optIn&&{enableOnce:true})};
+    return {id,filter:filter.trim(),...(chatIds&&{chatIds}),...(folders && {folders:[...new Set(folders)]}),...(source.optIn&&{enableOnce:true})};
   });
-  const job={id:randomUUID(),destination:body.destination,name:body.name||'',sources:selections,verifyOnly:body.verifyOnly===true};
+  if(!selections.length)reject(400,'No selected sources or chats remain available');
+  const job={id:randomUUID(),destination:body.destination,name:body.name||'',sources:selections,initialOutcomes,verifyOnly:body.verifyOnly===true};
+  return enqueue(dir,job);
+}
+async function enqueue(dir,job){
   const tmp=dir+'/'+job.id+'.tmp';
   try{
     await writeFile(tmp,JSON.stringify(job),{flag:'wx',mode:0o644});

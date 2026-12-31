@@ -28,6 +28,8 @@ const conf=workerId?config.workers?.[workerId]:process.argv[2]&&!process.argv[2]
 if(!conf)throw Error('Select a configured worker with CORTEX_WORKER_ID or supply a worker file');
 const uploadTurns=config.ingestion?.uploadTurns??12;
 if(!Number.isInteger(uploadTurns)||uploadTurns<1||uploadTurns>500)throw Error('ingestion.uploadTurns must be between 1 and 500');
+const itemResults=new Map();
+const result=(id,state,reason='')=>itemResults.set(id,{item:id,state,reason:reason.slice(0,500)});
 const probe = process.argv.includes("--probe");
 const trayDir=!probe&&!process.argv.includes('--once')&&process.env.CORTEX_AGENT_STATUS_DIR;
 const trayFlag=name=>join(trayDir,name);
@@ -233,7 +235,8 @@ async function servePicker(){
     let outcome='completed';
     try{await promisify(execFile)(process.execPath,[fileURLToPath(import.meta.url),path,'--once'],{env,windowsHide:true})}
     catch{outcome='Selected conversations could not all be imported'}
-    await api('worker-picker',{account,id:job.id,outcome});
+    const results=await readFile(options.checkpoint+'.results','utf8').then(JSON.parse).catch(()=>undefined);
+    await api('worker-picker',{account,id:job.id,outcome,...(results&&{results})});
   }finally{await rm(dir,{recursive:true,force:true})}
 }
 async function cycle() {
@@ -266,7 +269,6 @@ async function cycle() {
   }
   for (const configured of feeds) {
     let feed=configured;
-    const processed=selected && new Set();
     let uploadedTurns=0, skippedTurns=0, chats = 0,
       turns = 0,
       errors = 0;
@@ -337,9 +339,10 @@ async function cycle() {
               cache[fileKey(path)]=pendingPaths.has(path)?{version:value,retryAt:Date.now()+3600000}:value;
             },
           };
+      let unreadable=false;
       for await (const chat of scan(feed, checkpoint)) {
         if (chat.failure) {
-          errors++;
+          unreadable=true;errors++;
           continue;
         }
         if(conf.manual && conf.project && chat.project!==conf.project)continue;
@@ -348,31 +351,38 @@ async function cycle() {
         turns += chat.turns.length;
         if (probe) continue;
         const { turns: messages, attachmentSource, ...metadata } = chat;
-        const policy = await api("discover", {
-          account: feed.account,
-          ...metadata,feedKind:feed.kind,needsManifest:!cache[JSON.stringify([feed.account,chat.id])]?.generation,
-        });
-        const key = JSON.stringify([feed.account, chat.id]);
-        const rules = [chatRules.get(chat.id), projectRules.get(chat.project)];
-        if (
-          policy.revision !== revision ||
-          policy.effective !== "include" ||
-          rules.includes("skip") ||
-          (!(conf.manual && conf.database) && !rules.includes("include"))
-        ) {
-          delete cache[key];
-          continue;
-        }
         try{
-          const receipt=await upload(chat,feed.account,policy.revision,feed,policy);
-          uploadedTurns+=receipt.uploaded;skippedTurns+=receipt.skipped;
-          if(receipt.pending)pendingPaths.add(attachmentSource.source);
-          else processed?.add(chat.id);
-        }catch(error){if(!error.analysisPending)throw error;if(!feed.folderId)await spoolChat(feed,chat);pendingPaths.add(attachmentSource.source);errors++;}
+          const policy = await api("discover", {
+            account: feed.account,
+            ...metadata,feedKind:feed.kind,needsManifest:!cache[JSON.stringify([feed.account,chat.id])]?.generation,
+          });
+          const key = JSON.stringify([feed.account, chat.id]);
+          const rules = [chatRules.get(chat.id), projectRules.get(chat.project)];
+          if (
+            policy.revision !== revision ||
+            policy.effective !== "include" ||
+            rules.includes("skip") ||
+            (!(conf.manual && conf.database) && !rules.includes("include"))
+          ) {
+            delete cache[key];
+            if(selected)result(chat.id,'skipped','Policy excluded this chat or changed during capture');
+            continue;
+          }
+          try{
+            const receipt=await upload(chat,feed.account,policy.revision,feed,policy);
+            uploadedTurns+=receipt.uploaded;skippedTurns+=receipt.skipped;
+            if(receipt.pending)pendingPaths.add(attachmentSource.source);
+            if(selected)result(chat.id,receipt.pending?'deferred':'imported',receipt.pending?'Attachment unavailable':'');
+          }catch(error){if(!error.analysisPending)throw error;if(selected)result(chat.id,'deferred','Awaiting import analysis');if(!feed.folderId&&!selected)await spoolChat(feed,chat);pendingPaths.add(attachmentSource.source);errors++;}
+        }catch(error){
+          if(!selected)throw error;
+          result(chat.id,'failed',error.message);errors++;
+        }
       }
-      if(processed && processed.size!==selected.size)throw Error('Some selected chats were unavailable or skipped');
+      if(selected)for(const id of selected)if(!itemResults.has(id))result(id,unreadable?'failed':'skipped',unreadable?'Could not read selected chat':'Chat is no longer available');
     } catch (e) {
       errors++;
+      if(selected)for(const id of selected)if(!itemResults.has(id))result(id,'failed','Source scan failed');
       log.warn('capture.feed_failed',{feed:feed.kind});
     }
     if (!probe && !feed.settingsOnly)
@@ -437,6 +447,8 @@ do {
     }
   }
   changes.retain(activeScans);
+  if(conf.manual&&conf.chatIds&&process.argv.includes('--once'))
+    await writeFile(state+'.results',JSON.stringify([...itemResults.values()]),{mode:0o600});
   if (probe || process.argv.includes("--once")) break;
   if(trayDir){
     if(!passFailed&&conf.enabled!==false)await writeFile(trayFlag('success'),'');

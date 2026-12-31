@@ -43,6 +43,22 @@ test('recursive manifests preserve identity across a folder rename and text edit
   }),{code:'ENOENT'});
 });
 
+test('manual scan keeps readable siblings and protects prior records on an incomplete manifest',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'cortex-partial-notes-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const dir=join(root,'notes');await mkdir(dir);
+  await writeFile(join(dir,'bad.md'),Buffer.from([255]));
+  await writeFile(join(dir,'good.md'),'Valid research note');
+  const outcomes=[];
+  await syncMarkdown(root,[{id:'1',folder:'notes'}],async(action,b)=>{
+    if(action==='markdown-start')return {token:'fixture'};
+    assert.equal(b.partial,true);
+    assert.deepEqual(b.files.map(f=>f.path),['good.md']);
+    return {saved:1};
+  },r=>outcomes.push(r));
+  assert.deepEqual(outcomes.map(r=>[r.state,r.item]),[['failed','bad.md'],['imported','good.md']]);
+});
+
 test('file swaps, changed filesystem IDs, identical copies and missing files',()=>{
   const row=(id,path,key,hash)=>({id,folder_source:{folderId:'1',path,key,hash}});
   const a=row('a','a.md','one','a'),b=row('b','b.md','two','b');
