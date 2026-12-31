@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {mkdtemp,realpath,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {watchedPath,validFolder} from '../src/ingestion/watched-folders.mjs';
@@ -17,7 +17,7 @@ test('file enrollment accepts a Windows folder and keeps upload paths relative',
 });
 
 test('Windows worker reads the explicit folder and skips an unchanged rerun',{skip:process.platform!=='win32'},async t=>{
-  const root=await mkdtemp(join(tmpdir(),'cortex-watched-'));
+  const root=await mkdtemp(join(await realpath(tmpdir()),'cortex-watched-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
   await writeFile(join(root,'finding.md'),'fixture');
   const folder={folder:watchedPath('files',root),id:'1',account:'codex-w11'},cache={},uploads=[];

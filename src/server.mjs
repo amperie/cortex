@@ -298,7 +298,7 @@ http
         if(writer && run.manual && !manualWriter)fail(403);
         if(writer && !admin && !manualWriter)device=['ingest-worker',{accounts:[run.account]}];
         const readBase=(route.startsWith('/api/evidence/guidance')||['/api/catalog','/api/inspect','/api/topics','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
-        if(run.status==='ready'&&!readBase)await ensureIngestSchema(selected,run.started);
+        if(run.status==='ready')await ensureIngestSchema(selected,run.started);
         const opts={connectionString:databaseUrl(readBase||DATABASE_URL,selected),max:4};
         if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
         pool=scopedPool=new pg.Pool(opts);
