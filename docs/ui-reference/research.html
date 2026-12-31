@@ -90,7 +90,7 @@ function inspect(i,focus=true){
 function selectRecord(i,on){selected[on?'add':'delete'](i);$('#actions').innerHTML=tools()}
 function tools(){return selected.size?'<b>'+selected.size+' selected</b>'+action('Ask about selection','askSelected()')+action('Add selection to context','bulkPin()')+action('Clear','selected.clear();render()'):action('Select all matches','selectMatches()')+action('Find connections','connections()')}
 function selectMatches(){hits().forEach(i=>selected.add(i));render()}
-function connections(){mode='Connections';location.hash='explore'}
+function connections(){location.hash='connections'}
 function askSelected(){frozen=[...selected];newQuestion()}
 function bulkPin(){for(const i of selected){cite(i);if(!included.has('r'+i))included.set('r'+i,{...materials.get('r'+i),note:''})}render();syncContext('Selection added')}
 function search(){
@@ -136,11 +136,11 @@ function ask(){
  return composer+result+'<div class="row section"><h2>Available evidence</h2>'+go('Ideas','Develop an idea →','link end')+'</div>'+ids.map(hit).join('')
 }
 const tree=[
- ['Engineering',-1],['Background jobs',0],['Ingestion',0],['Job ownership',1],['Worker recovery',1],['Retries',1],['Claim before start',3,0],['Worker timeout',4,1],['Batch checkpoints',5,2],['Overlapping runs',2,3]
+ ['Engineering',-1],['Background jobs',0],['Ingestion',0],['Job ownership',1],['Worker recovery',1],['Retries',1],['Claim before start',3,0],['Worker timeout',4,1],['Batch checkpoints',5,2],['Overlapping runs',2,3],['Write guard',3,4],['Duplicate batch',5,5],['Handoff protocol',4,6],['Restart drill',5,7],['Source identity',2,8]
 ]
 let focusId=1,trail=[],listMode=innerWidth<680
 function members(n){
- if(tree[n].length===3)return eligible().includes(tree[n][2])?[tree[n][2]]:[]
+ if(tree[n].length===3)return visible().includes(tree[n][2])?[tree[n][2]]:[]
  return tree.flatMap((v,i)=>v[1]===n?members(i):[])
 }
 function moveTo(n){
@@ -159,15 +159,8 @@ function hierarchy(){
  if(!ids.length)return controls+'<p class=section>No material here in this scope.</p>'+action('Return to root','moveTo(0)')
  const above=parent<0?'':(listMode?'<small>Parent</small>':'')+node(parent)
  const below=children.length?(listMode?'<small>Children</small>':'')+'<div class=branches>'+children.map(i=>'<div>'+node(i)+'</div>').join('')+'</div>':''
- return controls+'<div class="row sub">'+[...path,title].join(' / ')+'</div><div class="'+(listMode?'outline':'tree')+'">'+above+'<div id=focusNode tabindex=-1>'+title+'<small>'+ids.length+' matching excerpt'+(ids.length===1?'':'s')+'</small></div>'+below+'</div>'+pin('topic'+id,title,'Topic · Example hierarchy',ids.map(i=>records[i][3]).join(' · '))+'<h2 class=section>Supporting material</h2>'+ids.map(hit).join('')
+ return controls+'<div class="row sub">'+[...path,title].join(' / ')+'</div><div class="'+(listMode?'outline':'tree')+'">'+above+'<div id=focusNode tabindex=-1>'+title+'<small>'+ids.length+' matching excerpt'+(ids.length===1?'':'s')+'</small></div>'+below+'</div>'+pin('topic'+id,title,'Topic · Example hierarchy',ids.map(i=>library[i][3]).join(' · '))+'<h2 class=section>Supporting material</h2>'+ids.map(i=>'<div class="row line">'+sourceLink(i)+'<small>'+library[i][0]+'</small>'+refPin(i)+'</div>').join('')
 }
-function explore(){
- const types=['Relevant','Topics','Library','Timeline','Connections','Hierarchy']
- const ids=eligible()
- const insight=ids.includes(0)&&ids.includes(1)?'Researcher’s job claim and Quorum’s timeout address different parts of a handoff. Compare how each handles a slow worker.':'Review the available examples before assuming they apply to your task.'
- return '<div class=label>Explore</div><h1>'+ (mode==='Relevant'?'Relevant to my work':mode)+'</h1><div class="row tabs">'+types.map((s,i)=>action(s,"setView("+i+")",mode===s?'active':'')).join('')+'</div>'+(mode==='Hierarchy'?hierarchy():(mode==='Connections'||mode==='Relevant'?'<div class=box><b>Suggested connection</b><p>'+insight+'</p>'+pin('connect'+ids.join('-'),'Job ownership and timeouts','Suggested connection',insight)+'</div>':'')+(mode==='Timeline'?'<p class=sub>Newest first · December</p>':'')+ids.map(i=>(mode==='Topics'?'<h2 class=section>'+['Ownership','Recovery','Retries','Ingestion'][i]+'</h2>':'')+hit(i)).join('')+(ids.length?'':'No examples in this scope.'))
-}
-function setView(i){mode=['Relevant','Topics','Library','Timeline','Connections','Hierarchy'][i];render()}
 function projects(){return '<div class=label>Project overview · Example</div><h1>Cortex</h1><p class=answer>Manual and scheduled imports can include the same source. The overlap policy is still open.</p>'+pin('project','Cortex','Project brief','Define an overlap policy for manual and scheduled imports.')+'<div class=box><b>Next decision</b><p>Should the second request wait, join or skip?</p>'+pin('decision','Next decision','Cortex · Open question','Should the second request wait, join or skip?')+action('Set as working context','useProject()')+'</div>'+hit(3)+go('Explore','Explore previous approaches →')}
 function useProject(){openWorking();$('#projectName').value='Cortex';$('#taskText').value='Prevent duplicate work when manual and scheduled ingests overlap.'}
 function ideaView(){return '<div class=label>Ideas · This preview only</div><h1>Capture an idea</h1><textarea id=thought rows=4 placeholder="What would you try next?"></textarea><div class="row section"><label><input type=checkbox id=attach checked style="width:auto"> Include context ('+included.size+')</label>'+action('Save idea','saveIdea()','primary end')+'</div>'+ideas.map(([s,refs],i)=>'<div class=hit><h3>'+safe(s)+'</h3><small>'+safe(refs.join(' · ')||'No linked material')+'</small>'+pin('idea'+i,'Idea '+(i+1),'My idea',safe(s))+'</div>').join('')}
@@ -175,11 +168,17 @@ function saveIdea(){let t=$('#thought').value.trim();if(!t)return;ideas.push([t,
 function render(){
  const previous=route
  if(previous==='Search')scrollYSearch=scrollY
- if(location.hash==='#hierarchy'&&route!=='Explore')mode='Hierarchy'
- route=location.hash==='#hierarchy'?'Explore':pages.find(s=>s.toLowerCase()===location.hash.slice(1))||'Search'
+ const sub=views.find(v=>location.hash==='#'+v.toLowerCase());mode=sub||'Relevant'
+ route=sub?'Explore':pages.find(s=>s.toLowerCase()===location.hash.slice(1))||'Search'
  $('nav').innerHTML=pages.map(n=>go(n,n,n===route?'active':'')).join('')+'<a target=_blank href="operations.html#ingest">Ingest</a><a target=_blank href="operations.html#admin">Admin</a>'
+ if(route==='Explore'){
+  $('#original').close()
+  if(previous!=='Explore')scrollTo(0,0)
+  $('main').innerHTML=explore()
+  return
+ }
  const rail=(route==='Search'?filterMenu():'')+'<div class="label recent">Resume work</div>'+action('Overlapping jobs','newQuestion(example)','item')+go('Projects','Cortex ingestion','item')+go('Ideas','My ideas ('+ideas.length+')','item')+'<hr>'+action('Edit context','openWorking()','item active')
- const ids=route==='Explore'&&mode==='Hierarchy'?members(focusId):route==='Search'?hits():route==='Projects'?[3]:route==='Ask'&&frozen?frozen:eligible()
+ const ids=route==='Search'?hits():route==='Projects'?[3]:route==='Ask'&&frozen?frozen:eligible()
  if(!ids.includes(current))current=ids[0]
  $('main').innerHTML='<div class=grid><aside class=rail>'+rail+'</aside><article tabindex=-1>'+[search,ask,explore,projects,ideaView][pages.indexOf(route)]()+'</article><aside tabindex=-1 class=reader></aside></div>'
  if(route==='Ideas')$('.reader').innerHTML='<h2>Working material</h2>'+([...included.values()].map(x=>'<p class=quote>'+safe(x.title)+'</p>').join('')||'Add excerpts from Search to link them to an idea.')
@@ -197,7 +196,7 @@ function setFilter(button){
  document.querySelector('[data-filter="'+key+'"].active').focus({preventScroll:true})
 }
 function changeScope(value){scope=value;submitted='';render()}
-</script><style>
+</script><link rel="stylesheet" href="explore.css"><dialog id="original" aria-label="Source excerpt"></dialog><script src="explore.js"></script><style>
 #working{padding:12px 3%;border-bottom:1px solid var(--line);font-size:14px;background:white}
 .dark #working,.dark dialog{background:#121e34}
 #contextButton{max-width:100%;overflow-wrap:anywhere;color:var(--accent)}
@@ -243,7 +242,7 @@ function syncContext(message=''){
 }
 function addMaterial(button){
  const key=button.dataset.key
- if(included.has(key))return openWorking()
+ if(included.has(key)){document.querySelector("#original").close();return openWorking()}
  included.set(key,{...materials.get(key),note:''})
  syncContext('Added '+materials.get(key).title)
 }
