@@ -32,6 +32,7 @@ export function catalog({version,gpu,routes,tasks,localRuntime}){
       tasks={...tasks,guidance:{...limits,routes:ordered,maxAttempts:Math.min(limits.maxAttempts,ordered.length)}};
     }
   }
+  if(tasks?.answer_synthesis && !tasks.search_assessment)tasks={...tasks,search_assessment:{...tasks.answer_synthesis}};
   return {version,gpu,routes,tasks,...(localRuntime&&{localRuntime})};
 }
 export const allowedSettings=new Set(('HOST PORT CORTEX_LAN_UI_ORIGIN HINDSIGHT_URL CORTEX_OPEN_UI_ORIGIN CORTEX_URL CORTEX_PROJECT CORTEX_ACCOUNT CORTEX_MCP_PROFILE CORTEX_LOG_FILE CORTEX_LOG_FILE_LEVEL CORTEX_LOG_CONSOLE_LEVEL CORTEX_LEASED_CHAT_URL CORTEX_EMBED_URL CORTEX_EMBED_REVISION CORTEX_EVIDENCE_SYNTHESIS CORTEX_MAINTENANCE_SCHEDULE CORTEX_REPLAY_CONTROL CORTEX_INBOX_ROOT CORTEX_MINIO_ENDPOINT CORTEX_MINIO_BUCKET CORTEX_MINIO_REGION CORTEX_HINDSIGHT_BANK CORTEX_HINDSIGHT_PROJECT CORTEX_HINDSIGHT_READ_ONLY CORTEX_DRIVE_PYTHON').split(' '));

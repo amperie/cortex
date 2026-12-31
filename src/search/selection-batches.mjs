@@ -4,7 +4,8 @@ const answerGuidance='Lead with the conclusion. Develop it in as many substantiv
 
 export function promptBuilder(job,result,history,limit){
   const context={question:job.question,conversation:[],groups:[],summaries:[]};
-  const prompt=(items,partial)=>guidance+' '+(partial?batchGuidance:answerGuidance)+'\n'+JSON.stringify({...context,allowedCitationIds:items.map(r=>r.id),evidence:items});
+  const conclusion=job.assess?'Use at most three short sentences. Summarize what the results establish, interpret it for the query, and identify consequential contradictions or missing evidence. Cite each claim.':answerGuidance;
+  const prompt=(items,partial)=>guidance+' '+(partial?batchGuidance:conclusion)+'\n'+JSON.stringify({...context,allowedCitationIds:items.map(r=>r.id),evidence:items});
   const fits=(items,partial=true)=>Buffer.byteLength(prompt(items,partial))+160<=limit;
   // Leave room for evidence in every call, including the summaries being combined.
   const reserve=Math.min(1800,Math.floor(limit/2));
@@ -17,7 +18,7 @@ export function promptBuilder(job,result,history,limit){
   for(const pair of [...history].reverse())if(!add(context.conversation,pair,true))break;
   for(const group of result.groups)if(!add(context.groups,group))break;
   for(const summary of result.summaries)if(!add(context.summaries,summary))break;
-  return {prompt,fits,historyTurns:context.conversation.length};
+  return {prompt,fits,concise:job.assess,historyTurns:context.conversation.length};
 }
 
 function* pieces(row,fits){
@@ -55,15 +56,15 @@ export async function summarizeBatches(rows,builder,ask){
   let notes=[],leafBatches=0,sequence=0,reductions=0;
   async function summarize(items,lineage,partial){
     const ids=new Set(items.map(r=>r.id));
-    const accept=v=>['supported','partial','insufficient'].includes(v?.assessment) && Array.isArray(v.claims) && v.claims.length>0 && v.claims.length<=(partial?(lineage?Math.max(1,Math.min(3,Math.floor(items.length/2))):6):12) &&
-      v.claims.every(c=>typeof c?.text==='string' && c.text.trim() && c.text.length<=(partial?450:2000) &&
+    const accept=v=>['supported','partial','insufficient'].includes(v?.assessment) && Array.isArray(v.claims) && v.claims.length>0 && v.claims.length<=(partial?(lineage?Math.max(1,Math.min(3,Math.floor(items.length/2))):6):builder.concise?3:12) &&
+      v.claims.every(c=>typeof c?.text==='string' && c.text.trim() && c.text.length<=(partial||builder.concise?450:2000) &&
         (!partial||builder.fits(Array(2).fill({id:'n0000000000000',summary:c.text}))) &&
         Array.isArray(c.citations) && c.citations.length>0 && c.citations.every(id=>ids.has(String(id))));
     const response=await ask(builder.prompt(items,partial),accept,++sequence);
     if(response.status!=='completed'||!accept(response.value))throw Object.assign(Error('Incomplete batch synthesis'),{receipt:{status:'pending',reason:response.reason||'Batch answer unavailable'}});
     const claims=response.value.claims.map(c=>({text:c.text,citations:[...new Set(c.citations.flatMap(id=>lineage?lineage.get(String(id)):[String(id)]))]}));
     if(lineage && items.every(i=>i.assessment==='insufficient') && response.value.assessment!=='insufficient'){
-      return {...response,assessment:'insufficient',claims:(partial?items.slice(0,1):items).map(i=>({text:i.summary,citations:lineage.get(i.id)}))};
+      return {...response,assessment:'insufficient',claims:(partial?items.slice(0,1):builder.concise?items.slice(0,3):items).map(i=>({text:i.summary,citations:lineage.get(i.id)}))};
     }
     const assessment=response.value.assessment;
     return {...response,assessment,claims};

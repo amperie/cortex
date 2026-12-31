@@ -157,7 +157,7 @@ export async function evidenceRequest(pool,op,b,bank,projects){
       const inference=b.inference??'auto';
       if(!['auto','local','remote'].includes(inference))bad('Unknown inference preference');
       const id=randomUUID();
-      await db.query('INSERT INTO evidence_questions(id,selection,question,result) VALUES($1,$2,$3,$4)',[id,b.selection,b.question,{inference}]);
+      await db.query('INSERT INTO evidence_questions(id,selection,question,result) VALUES($1,$2,$3,$4)',[id,b.selection,b.question,{inference,...b.assess===true&&{assess:true}}]);
       return {id,state:'queued'};
     }
     if(op==='result'){
@@ -256,7 +256,7 @@ export async function investigateNext(pool,explain) {
   try {
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     await db.query("UPDATE evidence_questions SET state='completed' WHERE state='synthesizing' AND finished<now()-interval '3 minutes'");
-    const {rows:[job]}=await db.query(`SELECT q.id,q.selection,q.question,coalesce(q.result->>'inference','auto') AS inference,s.account,s.project,s.filters FROM evidence_questions q
+    const {rows:[job]}=await db.query(`SELECT q.id,q.selection,q.question,q.result->>'assess'='true' AS assess,coalesce(q.result->>'inference','auto') AS inference,s.account,s.project,s.filters FROM evidence_questions q
       JOIN evidence_sets s ON s.id=q.selection WHERE state='queued' ORDER BY q.created FOR UPDATE OF q SKIP LOCKED LIMIT 1`);
     if(!job){await db.query('COMMIT');return false;}
     await db.query("SELECT set_config('cortex.account',$1,true),set_config('cortex.project',$2,true)",[job.account,job.project]);

@@ -112,11 +112,20 @@ for(const m of methods){
   for(const f of m.fields){
     const label=node('label',f.label);label.append(control(f));form.append(label);
   }
+  let assessment,assessmentPanel;
+  if(['search','passages','full-text','vectors','recall-passages','records'].includes(m.id)){
+    const label=node('label','Assess results'),toggle=node('input'),output=node('section');
+    toggle.type='checkbox';output.hidden=true;output.setAttribute('aria-live','polite');
+    label.prepend(toggle);form.append(label);
+    assessment=resultAssessment(output,toggle);
+    assessmentPanel=output;
+    account.addEventListener('change',assessment.clear);project.addEventListener('change',assessment.clear);
+  }
   const submit=node('button',m.id==='select'?'Freeze selection':'Run query');submit.type='submit';form.append(submit);
   status.setAttribute('role','status');
   const details=node('details'),request=node('pre'),response=node('pre');
   details.append(node('summary','Request body'),request);
-  panel.append(form,status,links,details,response);group.panel.append(panel);
+  panel.append(form,status);if(assessmentPanel)panel.append(assessmentPanel);panel.append(links,details,response);group.panel.append(panel);
   views.set(m.id,{group,panel,form,method:m});
   form.oninput=e=>{
     const key=e.target.name;
@@ -133,7 +142,7 @@ for(const m of methods){
   form.onsubmit=async e=>{
     e.preventDefault();
     if(!account.reportValidity()||(!m.accountOnly&&!project.reportValidity()))return;
-    submit.disabled=true;links.replaceChildren();response.textContent='';request.textContent='';status.textContent='Running…';
+    assessment?.clear();submit.disabled=true;links.replaceChildren();response.textContent='';request.textContent='';status.textContent='Running…';
     if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null}
     try{
       const values=Object.fromEntries(new FormData(form)),body=requestBody(m,account.value.trim(),project.value.trim(),values);
@@ -149,6 +158,14 @@ for(const m of methods){
       try{data=JSON.parse(raw)}catch{response.textContent=raw;return}
       response.textContent=JSON.stringify(data,null,2);
       if(!res.ok||!data)return;
+      if(assessment&&sentScope===scope())assessment.show(body.account,body.project,body.task||body.query,data.hits||[],data.cutoff,
+        (id,isPassage,source)=>{
+          if(scope()!==sentScope)return;
+          const dest=views.get(isPassage?'cited-passage':'cited-record');
+          dest.form.elements.source_project.value=source;
+          dest.form.elements.namedItem(isPassage?'passage':'version').value=id;
+          open(dest.method.id);dest.form.requestSubmit();
+        });
       if(m.id==='timeline'){
         if(data.projectCoverage){
           for(const {project,sources} of data.projectCoverage)if(sources.length)links.append(node('p',project+' date coverage · '+sources.map(s=>s.source+' / '+s.time_basis.replaceAll('_',' ')+': '+s.events).join(' · ')));

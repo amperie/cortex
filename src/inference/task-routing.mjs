@@ -3,6 +3,7 @@ const descriptions={
   chat_summary:'Summaries, topic naming and grouping related records',
   query_plan:'Intent and query planning',
   answer_synthesis:'Evidence-based answers',
+  search_assessment:'Search result assessments',
   guidance:'Project guidance and experiment recommendations',
   memory_reflect:'Memory reflection and maintenance'
 };

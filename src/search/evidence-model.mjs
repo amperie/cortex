@@ -27,13 +27,14 @@ async function* selectionRows(pool,job){
   }
 }
 export async function explainSelection(pool,config,job,result,localEndpoint,control=pool,profile={}) {
+  const task=job.assess?'search_assessment':'answer_synthesis';
   const db=await pool.connect();
   let history,selectionRoute;
   try {
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     await db.query("SELECT set_config('cortex.account',$1,true),set_config('cortex.project',$2,true)",[job.account,job.project]);
     const rule=profile.selectionModel;
-    if(job.inference!=='local' && job.filters?.passages?.length && rule?.documents?.length){
+    if(!job.assess && job.inference!=='local' && job.filters?.passages?.length && rule?.documents?.length){
       const {rows:[{allowed}]}=await db.query(`SELECT count(*)=$5 AND bool_and(current AND kind='document' AND record=ANY($4::text[])) AS allowed
         FROM hydrated_passages WHERE account=$1 AND project=$2 AND passage=ANY($3::bigint[])`,
         [job.account,job.project,job.filters.passages,rule.documents,job.filters.passages.length]);
@@ -63,11 +64,11 @@ export async function explainSelection(pool,config,job,result,localEndpoint,cont
       await client.query('COMMIT');
       const destinations=selectionRoute?['openai']:job.inference==='local'?[]:(profile.cloudDestinations??[]).filter(p=>['openai','anthropic'].includes(p));
       return {authorized,allocation:job.inference==='remote'?null:await liveAllocation(control,config.gpu),
-        policies:[destinations],workspaceDailyUsd:destinations.length?config.tasks.answer_synthesis.dailyCloudUsd:0};
+        policies:[destinations],workspaceDailyUsd:destinations.length?config.tasks[task].dailyCloudUsd:0};
     }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
   };
-  const gateway=createGateway({config,pool:control,localEndpoint,readState,attemptTimeoutMs:30000,cloudCostBounds:{openai:0.05,...(selectionRoute&&{[selectionRoute]:config.routes[selectionRoute].adminReservationUsd})}});
-  const builder=promptBuilder(job,result,history,config.tasks.answer_synthesis.maxInputTokens);
+  const gateway=createGateway({config,pool:control,localEndpoint,readState,attemptTimeoutMs:30000,cloudCostBounds:{openai:0.05,...job.assess&&Object.fromEntries(config.tasks[task].routes.map(id=>[id,config.routes[id].adminReservationUsd])),...(selectionRoute&&{[selectionRoute]:config.routes[selectionRoute].adminReservationUsd})}});
+  const builder=promptBuilder(job,result,history,config.tasks[task].maxInputTokens);
   let processed=0;
   async function* rows(){
     for await(const row of selectionRows(pool,job)){processed++;yield row;}
@@ -79,7 +80,7 @@ export async function explainSelection(pool,config,job,result,localEndpoint,cont
     response=await summarizeBatches(rows(),builder,async(prompt,accept,sequence)=>{
       const pulse=await pool.query("UPDATE evidence_questions SET finished=now() WHERE id=$1 AND state='synthesizing'",[job.id]);
       if(!pulse.rowCount)throw Error('Investigation is no longer active');
-      return gateway({workspace:job.account,task:'answer_synthesis',id:'selection:'+job.id+':'+sequence,
+      return gateway({workspace:job.account,task,id:'selection:'+job.id+':'+sequence,
         sourceVersion:job.selection,prompt,accept,selectionRoute,commit:async()=>{}});
     });
   }catch(e){if(e.receipt)return e.receipt;throw e;}

@@ -205,7 +205,7 @@ http
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
         return res.end(await readFile(new URL('./web/guidance.html',import.meta.url)));
       }
-      if(req.method==='GET' && ['/manual-ingest.js','/query-methods.mjs','/query-lab.js','/topics-ui.js','/topic-graph.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/model-routing.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
+      if(req.method==='GET' && ['/manual-ingest.js','/query-methods.mjs','/query-lab.js','/topics-ui.js','/topic-graph.js','/inspector.js','/graph-hierarchy.mjs','/database-picker.js','/model-routing.js','/result-assessment.js','/review-tabs.js','/maintenance-ui.js','/document-rank.mjs','/drive-ui.js','/original-preview.js'].includes(path)){
         res.writeHead(200,{'Content-Type':'text/javascript'});
         return res.end(await readFile(new URL('./web'+path,import.meta.url)));
       }

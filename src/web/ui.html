@@ -189,7 +189,8 @@
       <div id="model-routing"></div>
     </section>
     <section aria-label="Memory search"><h2>Search imported memories</h2>
-      <form id="memory-search"><label>Workspace <select name="workspace" required></select></label> <label>Search memories <input name="query" maxlength="1000" required></label> <button>Search</button></form>
+      <form id="memory-search"><label>Workspace <select name="workspace" required></select></label> <label>Search memories <input name="query" maxlength="1000" required></label> <label><input type="checkbox" id="memory-assess"> Assess results</label> <button>Search</button></form>
+      <section id="memory-assessment" aria-live="polite" hidden></section>
       <div id="memory-results" aria-live="polite"></div>
     </section>
     <details><summary>Connector diagnostics</summary><p>Last check-in and scan outcome for each import source.</p><div id="workers"></div></details>
@@ -222,8 +223,9 @@
         <label>Project <select name="project" required></select></label>
         <label>Find <input name="query" placeholder="Run ID or words"></label>
         <select name="kind" aria-label="Record type"><option value="">All records</option><option value="run">Runs</option><option value="metric">Metric histories</option><option value="state">Mongo publications</option></select>
+        <label><input type="checkbox" id="evidence-assess"> Assess results</label>
         <button>Search evidence</button> <button type="button" id="evidence-passages">Find source passages</button></form>
-      <p id="evidence-status" role="status"></p><div id="evidence-list"></div>
+      <p id="evidence-status" role="status"></p><section id="evidence-assessment" aria-live="polite" hidden></section><div id="evidence-list"></div>
       <button id="evidence-more" hidden>More results</button>
       <button id="evidence-all">Select all matching</button>
       <button id="evidence-pick">Use checked records</button>
@@ -262,6 +264,7 @@
     <div id="list"></div>
     <dialog id="reader" aria-labelledby="chat-heading"><header><div><h2 id="chat-heading"></h2><small id="count"></small></div><button id="close-reader" autofocus>Close</button></header><div id="messages"></div></dialog>
   </main>
+  <script src="/result-assessment.js"></script>
   <script>
     let busy = false;
     const el = (tag, value) => {
@@ -542,20 +545,28 @@
       if(ref.has("chat") && ref.has("turn"))
         readChat({id:ref.get("chat"),account:ref.get("account"),title:"Conversation"},ref.get("turn"));
     }
+    const memoryAssessment=resultAssessment(document.querySelector('#memory-assessment'),document.querySelector('#memory-assess'));
+    document.querySelector('#memory-search [name=workspace]').addEventListener('change',()=>memoryAssessment.clear());
     document.querySelector("#memory-search").onsubmit=async event=>{
       event.preventDefault();
       const results=document.querySelector("#memory-results"), search=event.target;
       const q=search.elements.query.value.trim();if(!q)return;
+      memoryAssessment.clear();
+      const account=search.elements.workspace.value.trim();
       search.querySelector("button").disabled=true;results.textContent="Searching…";
       try{
-        const {hits}=await api("recall",{account:search.elements.workspace.value.trim(),query:q});
+        const {hits}=await api("recall",{account,query:q});
+        if(account!==search.elements.workspace.value.trim())return;
+        const citations=new Map();
         results.replaceChildren();
         for(const h of hits){
           const link=el("a",h.title+" · "+(h.role||h.kind+" · "+h.part)+(h.position!=null?" · message "+(h.position+1):""));
           link.href="#"+new URLSearchParams(h.turn?{account:h.account,chat:h.id,turn:h.turn}:{account:h.account,project:h.project,passage:h.passage});
           link.onclick=event=>{if(link.hash===location.hash){event.preventDefault();openCitation();}};
+          citations.set(h.passage,link);
           const entry=el("p");entry.append(link,el("small",h.excerpt));results.append(entry);
         }
+        memoryAssessment.show(account,null,q,hits,null,id=>citations.get(id)?.click());
         if(!hits.length)results.textContent="No matching imported memories.";
       }catch(e){results.textContent=e.message;}finally{search.querySelector("button").disabled=false;}
     };

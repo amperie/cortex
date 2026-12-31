@@ -94,7 +94,7 @@ tasks:
     maxInputTokens: 6144
     maxOutputTokens: 1536
     dailyCloudUsd: 5
-  answer_synthesis:
+  answer_synthesis: &answer_synthesis
     output: cited_answer
     routes:
       - local
@@ -107,6 +107,10 @@ tasks:
     maxInputTokens: 6144
     maxOutputTokens: 1536
     dailyCloudUsd: 5
+  search_assessment:
+    <<: *answer_synthesis
+    routes: [local, claude, openai]
+    maxAttempts: 3
   guidance:
     output: cited_answer
     routes: [local, guidance-openai, claude]

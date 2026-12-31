@@ -1,7 +1,7 @@
 import { readConfig,catalog } from "./config.mjs";
 import { pathToFileURL } from "node:url";
 
-const outputs = { import_relevance:"evidence_json", chat_summary:"cited_summary", query_plan:"plan_json", answer_synthesis:"cited_answer", memory_reflect:"evidence_json" };
+const outputs = { import_relevance:"evidence_json", chat_summary:"cited_summary", query_plan:"plan_json", answer_synthesis:"cited_answer", search_assessment:"cited_answer", memory_reflect:"evidence_json" };
 const credentials = { openrouter:"OPENROUTER_API_KEY", anthropic:"ANTHROPIC_API_KEY", openai:"OPENAI_API_KEY" };
 const positive = n => Number.isSafeInteger(n) && n > 0;
 // One in flight and enough waiters to form a full local batch. Keep pool

@@ -23,9 +23,15 @@
   const call=(op,body)=>api('evidence/'+op,{...scope,...body});
   const action=fn=>async event=>{event?.preventDefault();try{await fn();}catch(e){status(e.message);}};
   function button(label,fn){const b=el('button',label);b.onclick=action(fn);return b;}
+  const assessment=resultAssessment(by('assessment'),by('assess'));
+  let visibleHits=[];
+  function resetAssessment(){visibleHits=[];assessment.clear();}
+  function assess(hits){
+    assessment.show(scope.account,scope.project,scope.query,hits,scope.cutoff,(ref,isPassage)=>action(()=>isPassage?passage(ref):detail(ref))());
+  }
   form.addEventListener('change',e=>{
     if(!['account','project'].includes(e.target.name))return;
-    generation++;scope=cursor=selection=null;all=false;picks.clear();omitted.clear();
+    resetAssessment();generation++;scope=cursor=selection=null;all=false;picks.clear();omitted.clear();
     for(const id of ['list','detail','answer'])by(id).replaceChildren();
     by('more').hidden=true;status('Choose Search evidence or Find source passages.');
   });
@@ -52,14 +58,14 @@
     const hash=new URLSearchParams(location.hash.slice(1));
     if(!hash.has('passage')&&!hash.has('source')){by('detail').replaceChildren();return;}
     const account=hash.get('account'),project=hash.get('project');
-    if(scope?.account!==account||scope?.project!==project){generation++;selection=null;by('list').replaceChildren();by('answer').replaceChildren();}
+    if(scope?.account!==account||scope?.project!==project){resetAssessment();generation++;selection=null;by('list').replaceChildren();by('answer').replaceChildren();}
     scope={...scope,account,project};form.elements.account.value=account;form.elements.project.value=project;
     if(hash.has('passage'))await passage(hash.get('passage'),false);else await detail(hash.get('source'),false);
   }
   window.addEventListener('popstate',action(restore));document.addEventListener('cortex-connected',action(restore));
   action(restore)();
   by('passages').onclick=action(async()=>{
-    generation++;scope=Object.fromEntries(new FormData(form));selection=null;cursor=null;picks.clear();omitted.clear();all=false;
+    resetAssessment();generation++;scope=Object.fromEntries(new FormData(form));selection=null;cursor=null;picks.clear();omitted.clear();all=false;
     const epoch=generation,data=await call('passages',{query:scope.query,groupChats:true});
     if(epoch!==generation)return;
     passageIds=data.groups.flatMap(group=>group.passages);
@@ -81,6 +87,7 @@
       }else row.append(button(group.hit.excerpt,()=>passage(group.hit.passage)));
       by('list').append(row);
     }
+    assess(data.hits);
     status(Object.entries(data.channels).map(([k,v])=>k+': '+v).join(' · '));
   });
   async function page(){
@@ -98,10 +105,11 @@
       };
       row.append(check,button(hit.kind+' · '+hit.title,()=>detail(hit.version)));by('list').append(row);
     }
+    visibleHits.push(...data.hits);assess(visibleHits);
   }
   form.onsubmit=action(async()=>{
     passageIds=null;by('all').disabled=by('pick').disabled=false;
-    generation++;scope=Object.fromEntries(new FormData(form));cursor=selection=null;all=false;picks.clear();omitted.clear();
+    resetAssessment();generation++;scope=Object.fromEntries(new FormData(form));cursor=selection=null;all=false;picks.clear();omitted.clear();
     for(const id of ['detail','list','answer'])by(id).replaceChildren();
     await page();
   });
