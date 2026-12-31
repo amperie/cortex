@@ -1,4 +1,6 @@
-# Cortex knowledge navigator
+# Cortex operator guide
+
+The [architecture diagram and API/MCP reference](../README.md) describe the deployed components, request paths, and client interfaces.
 
 Open **Guidance** to preview the architectural and coding advice an agent would receive for a project, inspect sources or edit owner-managed standards. MCP clients use `get_guidance` with the same project brief and task. See the [reference set, enrollment and qualification notes](guidance-reference.md).
 
@@ -11,7 +13,7 @@ Cortex turns imported chats, documents and experiment records into searchable pa
 
 Open **Ingest** and choose a destination. **New ingest database** starts with an editable timestamped name. **Live database** uses the existing archive and its chat import rules. A run never replaces a named database. The button queues one request on the host and shows its current source, destination and outcome. Periodic ingestion schedules keep their existing settings.
 
-**All available sources** selects the reachable, enabled inputs and leaves filters empty. Inspect the workspace and collection next to each checkbox. Narrow a chat feed to an exact project, a mounted Drive snapshot to a relative folder or file, or archived PDFs and web captures by title. MLflow runs, metric histories and Mongo publications are independently selectable. An unchecked structured enrollment marked **Enable for this run only** requires an explicit click. A disconnected Drive connection or a folder on another workstation identifies where access is needed.
+**All available sources** selects reachable inputs eligible for that preset. Narrow a mounted Drive snapshot to a relative folder or file, or archived PDFs and web captures by title. Choose MLflow experiments individually. Each selection includes runs and metric history. MongoDB research-state collections have separate checkboxes.
 
 **Test projects and research reading sources** selects the available NURESA, agent_swarm, NeuralSignal and Franki frozen collections plus the research@nuresa.ai mounted Drive. It uses the configured corpus and displays actual item counts. The historical 51-chat run had 21 NURESA chats and ten from each other project. Choosing this preset against a newer corpus includes its additional matching chats. See the [acceptance baseline](acceptance-testing.md).
 
@@ -24,6 +26,8 @@ On the Z440, place a ChatGPT export ZIP or its extracted `conversations.json` fi
 For **Local Codex chats**, expose the Windows Codex `sessions` and `archived_sessions` directories read-only as those two subdirectories of `/mnt/cortex-w11-codex` on the ingest host. Include a read-only `session_index.jsonl` there for saved conversation titles. Use a dedicated parent directory containing just these inputs. Set `localCodex.mountPath` to use another location. Refresh sources, expand a project, and check individual conversations. Archived chats carry an Archived label.
 
 **MLflow experiments** queries the tracking servers in `syncSources` on refresh. Select an experiment by name to import its runs and metric history. Previously enrolled experiments retain their configured parameter and metric filters. Newly discovered experiments include all recorded parameters and metrics. **MongoDB collections** lists the separately configured research-state collections.
+
+Additional tracking servers are listed in `mlflowTrackers`. The **NURESA Databricks** entry uses `databricks://nuresa`. Configure a Databricks CLI profile named `nuresa` for the account running the manual ingest service on the Z440, with read access to the NURESA workspace experiments. Verify access as that service user with `databricks experiments search-experiments --profile nuresa --limit 1`, then refresh sources. Cortex lists the experiments visible to that profile and imports those you select.
 
 **Check sources without importing** checks the selected conversations, source files, worker access, and destination. A new database requires a working `CORTEX_PROVISION_DSN`. Live imports honor existing project and chat exclusions. **Run ingest** repeats the checks before writing. A successful check describes source availability at that moment. The run reports its own completion and indexing status.
 

@@ -66,7 +66,8 @@
       chats:new Set(Array.from(c.closest('.source-row').querySelectorAll('details input:checked'),b=>b.value))}]));
     list.replaceChildren();signature=key;
     const offline=document.createElement('details'),caption=document.createElement('summary');
-    caption.textContent='Unavailable sources ('+sources.filter(s=>s.unavailable&&s.kind!=='w11-drive').length+')';offline.append(caption);
+    const inlineStatus=s=>s.label==='Local Codex chats'||s.kind==='mlflow-experiment';
+    caption.textContent='Unavailable sources ('+sources.filter(s=>s.unavailable&&s.kind!=='w11-drive'&&!inlineStatus(s)).length+')';offline.append(caption);
     const next=sources.find(s=>s.kind==='w11-drive');
     if(!drive || next?.id!==drive.id || next?.unavailable!==drive.unavailable){
       ++browseVersion;selected.clear();reading=[];drive=next;panel.hidden=!drive;
@@ -123,7 +124,7 @@
       }
       if(s.detail||s.account){const detail=document.createElement('small');detail.textContent=s.detail||'Account '+s.account;row.append(detail)}
       if(s.unavailable)row.append(' · '+s.unavailable);
-      if(s.unavailable){offline.append(row);continue}
+      if(s.unavailable&&!inlineStatus(s)){offline.append(row);continue}
       const name=group(s);
       if(!sections.has(name)){
         const section=document.createElement('section'),heading=document.createElement('h3');

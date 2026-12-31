@@ -63,12 +63,13 @@ def catalog(db, config, home, corpus):
         available=any((root/d).is_dir() for d in ("sessions","archived_sessions"))
         feed=dict(kind="codex-local",account=account,sessionLibrary=True,includeCompressed=True)
         add("codex-local",str(root),"Local Codex chats",account,(owner,root,feed),
-            unavailable="Local Codex session folders offline" if not available else "" if owner else "Workspace has no worker grant")
+            unavailable=f"Windows library offline. Mount sessions and archived_sessions under {root}, then refresh sources." if not available else "" if owner else "Workspace has no worker grant")
     for root in sorted((corpus/"real").glob("*")):
         if root.is_dir():
             add("codex-local",str(root),"Frozen chats · "+root.name,account,(owner,root,dict(kind="codex-local",account=account)),
                 "Exact project","" if owner else "Workspace has no worker grant")
-    trackers={}
+    labels={(t["account"],t["tracking_uri"]):t["label"] for t in config.get("mlflowTrackers",[])}
+    trackers={key:{} for key in labels}
     for name,source in config.get("syncSources",{}).items():
         trackers.setdefault((source["account"],source["tracking_uri"]),{})[str(source["experiment_id"])]=source
         if source.get("collection"):
@@ -77,13 +78,15 @@ def catalog(db, config, home, corpus):
     for (ac,uri),enrolled in trackers.items():
         origin=urlsplit(uri).hostname or ac
         if urlsplit(uri).port:origin+=":"+str(urlsplit(uri).port)
+        origin=labels.get((ac,uri),origin)
         try:
             from mlflow import MlflowClient
             from mlflow_mongo import paged
             client=MlflowClient(tracking_uri=uri)
             experiments=list(paged(lambda token:client.search_experiments(max_results=100,page_token=token)))
         except Exception:
-            add("mlflow-experiment",[ac,uri],"MLflow on "+origin,ac,None,unavailable="Could not list experiments. Check the tracking server and refresh.")
+            reason=f"Check the {urlsplit(uri).netloc} Databricks profile on the ingest host and refresh." if uri.startswith("databricks://") else "Check the tracking server and refresh."
+            add("mlflow-experiment",[ac,uri],origin,ac,None,unavailable="Could not list experiments. "+reason)
             continue
         if not experiments:
             add("mlflow-experiment",[ac,uri],"MLflow on "+origin,ac,None,unavailable="No active experiments")

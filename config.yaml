@@ -313,6 +313,10 @@ personalDrive:
   readingFolder: 06 Reading Library
   mountPath: /mnt/cortex-w11-my-drive
   supplementalSnapshot: corpus-expanded-20261229/drive-sources
+mlflowTrackers:
+  - label: NURESA Databricks
+    account: nuresa
+    tracking_uri: databricks://nuresa
 syncSources:
   blind-6-2:
     enabled: false
