@@ -74,3 +74,13 @@ The MCP client launches **`node src/evidence-mcp.mjs`** and communicates over **
 | `worker` | `memory_watch`, `memory_policy`, `memory_discover`, `memory_import`, `memory_attachment`, `memory_health`, `memory_markdown_start`, `memory_markdown_body`, `memory_markdown_sync`, `memory_document`. Document import requires the corresponding worker grant in authenticated deployments. |
 
 [Technical architecture](docs/memory-system-technical-architecture.md) · [Source layout](src/README.md) · [Operator guide](docs/README.md)
+
+## Personal search acceptance tests
+
+From the repository root, run the full suite against live Cortex with Node 22 or later. This PowerShell command saves the private evidence and HTML report in a new folder under your temporary directory.
+
+~~~powershell
+node eval/personal-acceptance/full.mjs http://z440.lan:8840 live (Join-Path $env:TEMP ("cortex-uat-" + (Get-Date -Format yyyyMMdd-HHmmss)))
+~~~
+
+The suite checks source retrieval, topic browsing, structured records, reasoning across sources, and questions about selected results. See [Running and interpreting the acceptance suite](docs/personal-search-uat.md) for saved-ingest runs, phase commands, and scoring.
