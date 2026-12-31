@@ -82,7 +82,7 @@ export function registerOperations(server,profile,{url,token,account,project}){
     if(role!==profile && role!=='both')continue;
     server.registerTool('memory_'+name,{description,inputSchema},async input=>{
       const target=new URL('/api/'+path,url);
-      const headers={authorization:'Bearer '+token,'content-type':'application/json'};
+      const headers={...(token&&{authorization:'Bearer '+token}),'content-type':'application/json'};
       const body={...input,account,project};
       if(path==='drive'){
         if(driveCookie)headers.cookie=driveCookie;

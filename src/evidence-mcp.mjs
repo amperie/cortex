@@ -8,15 +8,15 @@ import {log} from './logging.mjs';
 import {guidanceInput} from './guidance/guidance.mjs';
 
 const {CORTEX_URL,CORTEX_TOKEN,CORTEX_ACCOUNT:account,CORTEX_PROJECT:project="Unassigned"}=process.env;
-if(!CORTEX_URL || !CORTEX_TOKEN || !account)throw Error('Set CORTEX_URL, CORTEX_TOKEN, CORTEX_ACCOUNT');
+if(!CORTEX_URL || !account)throw Error('Set CORTEX_URL and CORTEX_ACCOUNT');
 const url=new URL(CORTEX_URL);
-if(url.protocol!=='https:' && !(url.protocol==='http:' && ['127.0.0.1','localhost','[::1]'].includes(url.hostname)))throw Error('HTTPS or loopback required');
+if(url.protocol!=='https:' && !(url.protocol==='http:' && (!CORTEX_TOKEN||['127.0.0.1','localhost','[::1]'].includes(url.hostname))))throw Error('HTTPS or loopback required');
 const server=new McpServer({name:'cortex-evidence',version:'1.0.0'});
 function register(name,op,description,inputSchema,defaults={}){
   if(process.env.CORTEX_MCP_PROFILE==='worker')return;
   server.registerTool(name,{description,inputSchema},async input=>{
     const response=await callApi(name,new URL('/api/evidence/'+op,url),{method:'POST',redirect:'error',
-      headers:{authorization:'Bearer '+CORTEX_TOKEN,'content-type':'application/json',...((op.startsWith('guidance')||['search','get','query-read','passages','passage','connections','connection-feedback'].includes(op))&&process.env.CORTEX_DATABASE&&{'x-cortex-database':process.env.CORTEX_DATABASE})},
+      headers:{...(CORTEX_TOKEN&&{authorization:'Bearer '+CORTEX_TOKEN}),'content-type':'application/json',...((op.startsWith('guidance')||['search','get','query-read','passages','passage','connections','connection-feedback'].includes(op))&&process.env.CORTEX_DATABASE&&{'x-cortex-database':process.env.CORTEX_DATABASE})},
       body:JSON.stringify({...defaults,...input,account,project}),signal:AbortSignal.timeout(['guidance','connections'].includes(op)?Math.max(120000,((config.investigation?.budgets.deadlineSeconds??120)+(config.investigation?.transportGraceSeconds??30))*1000):15000)});
     if(!response.ok) return {isError:true,content:[{type:'text',text:'Evidence request failed ('+response.status+')'}]};
     return {content:[{type:'text',text:JSON.stringify(await response.json())}]};
@@ -41,7 +41,7 @@ if((process.env.CORTEX_MCP_PROFILE||'project')==='project')server.registerTool('
     edit:z.enum(['rename','dismiss','merge','split']).optional(),name:z.string().optional(),other:z.string().optional(),members:z.array(z.string()).optional()}
 },async input=>{
   const r=await callApi('memory_topics',new URL('/api/topics',url),{method:'POST',
-    headers:{authorization:'Bearer '+CORTEX_TOKEN,'content-type':'application/json',...(process.env.CORTEX_DATABASE&&{'x-cortex-database':process.env.CORTEX_DATABASE})},
+    headers:{...(CORTEX_TOKEN&&{authorization:'Bearer '+CORTEX_TOKEN}),'content-type':'application/json',...(process.env.CORTEX_DATABASE&&{'x-cortex-database':process.env.CORTEX_DATABASE})},
     body:JSON.stringify({...input,account,project}),signal:AbortSignal.timeout(120000)});
   return {isError:!r.ok,content:[{type:'text',text:await r.text()}]};
 });

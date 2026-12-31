@@ -29,6 +29,8 @@ On the Z440, mount a read-only share of W11’s `I:\My Drive` at `/mnt/cortex-w1
 
 Deliver changes by pushing the release commit to Git. Run the installer locally on the host from a clean checkout containing that commit on an origin remote-tracking branch. Use `./cortex.sh up` and `./cortex.sh down` to start and stop the stack through `cortex-stack.service`.
 
+The Z440 deployment enables `CORTEX_NO_AUTH`. LAN and Tailscale clients have full Cortex access, including administrative operations. Open [Cortex over Tailscale](http://z440.tailc9c279.ts.net:8840/). The proxy listens on the configured private addresses, and the backend listens on loopback. Cortex MCP clients can omit `CORTEX_TOKEN`; workers can omit `WORKER_TOKEN`. Keep the existing Drive encryption key (or its legacy `ADMIN_TOKEN` value) to read stored Google credentials.
+
 Run these commands as the existing Cortex service user. Use a Git checkout in `~/Programming/cortex` and keep the deployed configuration, secrets, corpora and databases in their existing locations. To create the checkout once, run `git clone --branch main https://github.com/amperie/cortex.git ~/Programming/cortex`. If the checkout already exists on the integration branch, run `git -C ~/Programming/cortex switch main`.
 
 ```bash

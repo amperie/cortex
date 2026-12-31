@@ -26,14 +26,16 @@ export function runImporter(input,database=process.env.DATABASE_URL){
 }
 
 export function driveConnector(db,master,{http=fetch,importer=runImporter}={}){
-  const key=createHash('sha256').update('cortex-google-drive-v1\0').update(master).digest();
+  const key=master&&createHash('sha256').update('cortex-google-drive-v1\0').update(master).digest();
   const flows=new Map();
   function seal(value,label){
+    if(!key)reject(503,'Configure CORTEX_DRIVE_SECRET_KEY for Google Drive.');
     const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv);c.setAAD(Buffer.from(label));
     const bytes=Buffer.concat([c.update(value,'utf8'),c.final()]);
     return [iv,c.getAuthTag(),bytes].map(x=>x.toString('base64url')).join('.');
   }
   function open(value,label){
+    if(!key)reject(503,'Configure CORTEX_DRIVE_SECRET_KEY for Google Drive.');
     const [iv,tag,bytes]=value.split('.').map(x=>Buffer.from(x,'base64url'));
     const d=createDecipheriv('aes-256-gcm',key,iv);d.setAAD(Buffer.from(label));d.setAuthTag(tag);
     return Buffer.concat([d.update(bytes),d.final()]).toString();

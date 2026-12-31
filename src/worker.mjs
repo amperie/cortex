@@ -23,12 +23,10 @@ const probe = process.argv.includes("--probe");
 const url = conf.url && new URL(conf.url);
 if (
   !probe &&
-  (!process.env.WORKER_TOKEN ||
-    !url ||
-    (url.protocol !== "https:" &&
-      !["localhost", "127.0.0.1"].includes(url.hostname)))
+  (!url || (url.protocol !== "https:" && !(url.protocol==="http:" &&
+    (!process.env.WORKER_TOKEN || ["localhost", "127.0.0.1","[::1]"].includes(url.hostname)))))
 )
-  throw Error("Configure HTTPS (or localhost) and WORKER_TOKEN");
+  throw Error("Configure an HTTP or HTTPS worker URL; tokens require HTTPS or loopback");
 const state = resolve(conf.checkpoint || "worker-checkpoint.json");
 let cache = {};
 if (!probe) {
@@ -44,7 +42,8 @@ async function api(path, body) {
     headers: {
       ...(conf.manual && process.env.CORTEX_RUN_KEY && {'x-cortex-run-key':process.env.CORTEX_RUN_KEY}),
       ...(conf.database && {"x-cortex-database":conf.database}),
-      Authorization: "Bearer " + process.env.WORKER_TOKEN,
+      ...(process.env.WORKER_TOKEN && {Authorization:"Bearer "+process.env.WORKER_TOKEN}),
+      ...(workerId && {'x-cortex-device':workerId}),
       "Content-Type": "application/json",
     },
     body: body && JSON.stringify(body),

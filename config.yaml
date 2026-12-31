@@ -321,7 +321,8 @@ deployment:
   home: ~/cortex
   runtime:
     settings:
-      HOST: 0.0.0.0
+      CORTEX_NO_AUTH: true
+      HOST: 127.0.0.1
       PORT: 8841
       CORTEX_LAN_UI_ORIGIN: http://z440.lan:8841
       CORTEX_OPEN_UI_ORIGIN: http://z440.lan:8840
@@ -451,8 +452,8 @@ deployment:
           restart: on-failure
           environment:
             DATABASE_URL: ${DATABASE_URL:?required}
-            ADMIN_TOKEN: ${ADMIN_TOKEN:?required}
-            WORKERS: ${WORKERS:?required}
+            ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+            WORKERS: ${WORKERS:-}
             OPENAI_API_KEY: ${OPENAI_API_KEY:-}
             ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
             OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
@@ -523,11 +524,13 @@ deployment:
       admin off
       auto_https disable_redirects
     }
-    http://z440.lan:8840 {
-      bind 0.0.0.0
-      @outside not remote_ip 192.168.89.0/24 192.168.88.0/24 127.0.0.1 ::1
-      respond @outside 403
+    http://:8840 {
+      bind 127.0.0.1 192.168.89.173 100.119.58.15 fd7a:115c:a1e0::242d:3a10
       @home expression `{http.request.uri} == "/"`
       redir @home /?database=ingest_20261228_195102_b230fb10 302
+      reverse_proxy 127.0.0.1:8841
+    }
+    http://:8841 {
+      bind 192.168.89.173 100.119.58.15 fd7a:115c:a1e0::242d:3a10
       reverse_proxy 127.0.0.1:8841
     }

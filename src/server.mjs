@@ -40,16 +40,17 @@ import {saveCandidate,arxivTools} from './investigation/investigation-external.m
 import {entries,revise,parseBrief} from './guidance/guidance.mjs';
 
 const { DATABASE_URL, ADMIN_TOKEN, WORKERS } = process.env;
-if (!DATABASE_URL || !ADMIN_TOKEN || (!WORKERS && !config.workerGrants))
+const noAuth=process.env.CORTEX_NO_AUTH==='1';
+if (!DATABASE_URL || (!noAuth && (!ADMIN_TOKEN || (!WORKERS && !config.workerGrants))))
   throw Error("Configure DATABASE_URL, ADMIN_TOKEN and worker grants");
 const legacyDevices=WORKERS?JSON.parse(WORKERS):{};
 const devices = config.workerGrants ? Object.fromEntries(Object.entries(config.workerGrants).map(([device,{tokenEnv,...grant}])=>
   [device,{...grant,token:tokenEnv?process.env[tokenEnv]:legacyDevices[device]?.token}])) : legacyDevices;
 const tokens = [ADMIN_TOKEN, ...Object.values(devices).map((d) => d.token)];
-if (
+if (!noAuth && (
   tokens.some((t) => typeof t !== "string" || t.length < 24) ||
   new Set(tokens).size !== tokens.length
-)
+))
   throw Error("Use distinct secrets of at least 24 characters");
 const llmConfig=config.routes && validateLlmConfig(catalog(config));
 validateInvestigation(config.investigation,llmConfig);
@@ -255,10 +256,14 @@ http
           "/api/topics","/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === browserOrigin.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
-      const admin = openBrowser || eq(auth, "Bearer " + ADMIN_TOKEN);
+      const admin = noAuth || openBrowser || eq(auth, "Bearer " + ADMIN_TOKEN);
       let device = Object.entries(devices).find(([, d]) =>
-        eq(auth, "Bearer " + d.token),
+        d.token && eq(auth, "Bearer " + d.token),
       );
+      if(noAuth&&!device){
+        const name=req.headers['x-cortex-device']||'local';
+        device=[name,Object.hasOwn(devices,name)?devices[name]:{accounts:[]}];
+      }
       const selected=req.headers['x-cortex-database'];
       if(selected && ['/api/drive','/api/watched-folders'].includes(route))fail(403);
       if(selected && !['/api/manual-ingest','/api/databases','/api/delete-ingest','/api/replay','/api/replay-status','/api/local-inference','/api/remote-inference','/api/model-routing'].includes(path)){
@@ -267,7 +272,7 @@ http
         if(!run || run.status==='deleting')fail(404);
         if(route.startsWith('/api/evidence/guidance')&&run.status!=='ready')fail(409);
         const secret=req.headers['x-cortex-run-key']||auth.slice(7);
-        const writer=run.status==='loading' && run.writer_hash && eq(createHash('sha256').update(secret).digest('hex'),run.writer_hash);
+        const writer=run.status==='loading' && (noAuth || (run.writer_hash && eq(createHash('sha256').update(secret).digest('hex'),run.writer_hash)));
         if(!writer && !admin)fail(403);
         const conversation=req.method==='POST' && ['/api/evidence/select','/api/evidence/ask'].includes(route);
         const maintenance=route==='/api/maintenance' && admin && req.method==='POST' && run.status==='ready';
@@ -314,7 +319,7 @@ http
         if(!llmConfig) fail(404);
         if(req.method==="GET") return send(200,await gpuStatus(pool,llmConfig));
       }
-      if (device?.[1].documentImport === true && path !== "/api/document") fail(403);
+      if (!noAuth && device?.[1].documentImport === true && path !== "/api/document") fail(403);
       if (req.method === "GET" && path.startsWith("/api/watch?") && device) {
         const wanted = new URL(path, "http://localhost").searchParams.get(
           "revision",
@@ -390,13 +395,13 @@ http
         if(!admin || !b)fail(403);
         if(b.action==='pair')return send(200,drive.pairing(driveCookie));
         if(b.action==='claim'){
-          if(!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
+          if(!noAuth&&!eq(auth,'Bearer '+ADMIN_TOKEN))fail(403);
           res.setHeader('Set-Cookie','cortex_drive='+drive.claim(b.code)+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=600');
           return send(200,{choosing:true});
         }
         if(b.action==='setup'){
           const origin=req.headers.origin;
-          if(!origin || new URL(origin).host!==req.headers.host || (browserOrigin && origin!==browserOrigin.origin))fail(403);
+          if(!origin || new URL(origin).host!==req.headers.host || (!noAuth && browserOrigin && origin!==browserOrigin.origin))fail(403);
           return send(200,await drive.setup(b,origin));
         }
         if(b.action==='start'){
