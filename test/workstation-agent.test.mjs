@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {mkdtemp,mkdir,writeFile,rm,readFile} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,rm,readFile,realpath} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -166,7 +166,7 @@ test('browser selects and clears Untitled separately from named projects',{skip:
 });
 
 test('Windows tray can close while the same silent agent keeps capturing', {skip:process.platform!=='win32',timeout:60000}, async()=>{
-  const dir=await mkdtemp(join(tmpdir(),'cortex-tray-'));
+  const dir=await mkdtemp(join(await realpath(tmpdir()),'cortex-tray-'));
   const app=join(dir,'CortexAgent.exe'),status=join(dir,'.agent-status');
   const run=promisify(execFile),uploads=[];
   const server=createServer(async(req,res)=>{
