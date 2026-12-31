@@ -80,7 +80,7 @@ export const operations=[
   ['worker','discover','POST','discover','Report a discovered chat.',{id:str,title:str,projectName:opt,feedKind:opt,needsManifest:z.boolean().optional()}],
   ['worker','import','POST','import','Upload an eligible turn batch.',{id:str,revision:str,turns:z.array(z.object({id:str,role:z.enum(['user','assistant']),text:str,at:opt,parent:opt,previousTurn:opt,previousHash:opt,hasOutputs:z.boolean().optional(),position:z.number().int().optional()})),complete:z.boolean().optional()}],
   ['worker','attachment','POST','attachment','Upload attachment status or bytes.',{id:str,turn:str,name:str,ref:str,status:str,revision:str,base64:opt}],
-  ['worker','health','POST','health','Report feed health.',{kind:str,errors:z.number().int()}],
+  ['worker','health','POST','health','Report feed health.',{kind:str,errors:z.number().int(),uploadErrors:z.number().int().nonnegative().optional(),folderId:str.optional(),revision:str.optional()}],
   ['worker','policy','POST','policy','Read or acknowledge the policy revision.',{ack:opt,inbox:z.boolean().optional()}]
 ];
 

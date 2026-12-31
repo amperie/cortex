@@ -502,7 +502,8 @@ http
       }
       if(path==='/api/folder-file'){
         if(selected||!device||!device[1].accounts.includes(b.account)||device[1].documentImport)fail(403);
-        return send(200,await uploadFolderFile(pool,device[0],b));
+        try{return send(200,await uploadFolderFile(pool,device[0],b))}
+        catch(error){log.warn('ingest.folder_upload_failed',{path:b.path,device:device[0],reason:error.message});throw error}
       }
       if(path==='/api/worker-picker'){
         if(selected||!device||!device[1].accounts.includes(b.account)||device[1].documentImport)fail(403);
@@ -1043,13 +1044,14 @@ http
             [b.account, b.id],
           );
       } else if (path === "/api/health" && device) {
-        if (!str(b.kind) || !Number.isSafeInteger(b.errors) || b.errors < 0)
+        const uploadErrors=b.uploadErrors??null;
+        if (!str(b.kind) || !Number.isSafeInteger(b.errors) || b.errors < 0 || (uploadErrors!==null && (!Number.isSafeInteger(uploadErrors)||uploadErrors<0)))
           fail(400);
         await db.query(
-          "INSERT INTO feeds VALUES($1,$2,$3,now(),$4) ON CONFLICT(device,account,kind) DO UPDATE SET seen=now(), errors=excluded.errors",
-          [device[0], b.account, b.kind, b.errors],
+          "INSERT INTO feeds(device,account,kind,seen,errors,upload_errors) VALUES($1,$2,$3,now(),$4,$5) ON CONFLICT(device,account,kind) DO UPDATE SET seen=now(), errors=excluded.errors,upload_errors=excluded.upload_errors",
+          [device[0], b.account, b.kind, b.errors,uploadErrors],
         );
-        if(!selected && b.folderId && b.revision===rev)await db.query('UPDATE watched_folders SET checked=now(),errors=$4 WHERE device=$1 AND account=$2 AND id=$3 AND enabled',[device[0],b.account,b.folderId,b.errors]);
+        if(!selected && b.folderId && b.revision===rev)await db.query('UPDATE watched_folders SET checked=now(),errors=$4,upload_errors=$5 WHERE device=$1 AND account=$2 AND id=$3 AND enabled',[device[0],b.account,b.folderId,b.errors,uploadErrors]);
       } else if (path === "/api/policy" && device) {
         if (b.ack === undefined) {
           if(!selected && b.inbox===true)result.folders=(await db.query('SELECT id::text,kind,folder,origin,checked FROM watched_folders WHERE device=$1 AND account=$2 AND enabled ORDER BY id',[device[0],b.account])).rows;

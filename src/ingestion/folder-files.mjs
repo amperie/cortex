@@ -23,12 +23,16 @@ export async function syncFiles(inbox,folder,cache,upload,onError=()=>{}){
     const entries=await readdir(dir,{withFileTypes:true});
     const descriptor=entries.find(e=>e.isFile()&&e.name.toLowerCase()==='metadata.md');
     if(descriptor){
-      const body=new TextDecoder('utf-8',{fatal:true}).decode(await readStable(join(dir,descriptor.name),1500000));
-      parents=[...parents,{folderId:folder.id,path:relative+descriptor.name,body}];
+      const path=relative+descriptor.name;
+      try{
+        const body=new TextDecoder('utf-8',{fatal:true}).decode(await readStable(join(dir,descriptor.name),1500000));
+        parents=[...parents,{folderId:folder.id,path,body}];
+      }catch(error){errors++;onError(path,error,'scan');return}
     }
     const context=createHash('sha256').update(JSON.stringify([root,folder.account,folder.origin,parents])).digest('hex');
     for(const entry of entries){
       const path=relative+entry.name,local=join(dir,entry.name);
+      let stage="scan";
       try{
         if(entry.isDirectory()){await visit(local,path+'/',parents);continue}
         if(!entry.isFile()||entry===descriptor)continue;
@@ -37,9 +41,10 @@ export async function syncFiles(inbox,folder,cache,upload,onError=()=>{}){
         const key=JSON.stringify(['watched-file',folder.id,path]);
         if(cache[key]===signature)continue;
         const bytes=await readStable(local,fileLimit);
+        stage="upload";
         await upload({folderId:folder.id,path,metadata:parents,base64:bytes.toString('base64')});
         cache[key]=signature;
-      }catch(error){if(++errors===1)onError(path,error)}
+      }catch(error){errors++;onError(path,error,stage)}
     }
   }
   await visit(root,'',[]);

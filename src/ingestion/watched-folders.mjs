@@ -30,7 +30,7 @@ export async function inboxPath(root,folder){
   if(relative(resolve(base,folder),target))throw Error('Watched folder aliases are unsupported');
   return target;
 }
-export const folderFields='id::text,device,account,kind,folder,enabled,checked,errors,origin';
+export const folderFields='id::text,device,account,kind,folder,enabled,checked,errors,upload_errors,origin';
 export async function saveFolder(pool,devices,b){
   const reject=(code,message)=>{throw Object.assign(Error(message),{code})};
   const folder=watchedPath(b?.kind,b?.folder);
@@ -51,7 +51,7 @@ export async function saveFolder(pool,devices,b){
       reject(409,'This folder overlaps another watched folder');
     const args=[b.device,b.account,b.kind,folder,b.enabled,b.origin??''];
     const result=b.id==null?await db.query('INSERT INTO watched_folders(device,account,kind,folder,enabled,origin) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::text',args):
-      await db.query('UPDATE watched_folders SET device=$1,account=$2,kind=$3,folder=$4,enabled=$5,origin=$6,checked=NULL,errors=NULL WHERE id=$7 RETURNING id::text',[...args,b.id]);
+      await db.query('UPDATE watched_folders SET device=$1,account=$2,kind=$3,folder=$4,enabled=$5,origin=$6,checked=NULL,errors=NULL,upload_errors=NULL WHERE id=$7 RETURNING id::text',[...args,b.id]);
     if(!result.rowCount)reject(404,'Unknown watched folder');
     await db.query('UPDATE state SET revision=revision+1 WHERE id=1');
     await db.query('COMMIT');return result.rows[0];

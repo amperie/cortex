@@ -2,6 +2,8 @@ import {createHash,randomUUID} from "node:crypto";
 import {buffer} from "node:stream/consumers";
 import {S3Client,PutObjectCommand,GetObjectCommand,HeadObjectCommand,DeleteObjectCommand} from "@aws-sdk/client-s3";
 
+import '../config.mjs';
+
 const endpoint=process.env.CORTEX_MINIO_ENDPOINT;
 const region=process.env.CORTEX_MINIO_REGION || "us-east-1";
 const bucket=process.env.CORTEX_MINIO_BUCKET || "cortex-files";
@@ -9,10 +11,10 @@ const client=endpoint && new S3Client({endpoint,region,forcePathStyle:true,
   credentials:{accessKeyId:process.env.CORTEX_MINIO_ACCESS_KEY,secretAccessKey:process.env.CORTEX_MINIO_SECRET_KEY}});
 const digest=bytes=>createHash("sha256").update(bytes).digest("hex");
 const key=id=>"cortex/originals/"+id;
-const unavailable=()=>Object.assign(Error("File storage unavailable"),{code:503});
+const unavailable=(reason="File storage unavailable",cause)=>Object.assign(Error(reason,{cause}),{code:503});
 
 export async function reserve(db) {
-  if(!client) throw unavailable();
+  if(!client) throw unavailable("MinIO endpoint is not configured");
   const id=randomUUID();
   await db.query("INSERT INTO file_objects(id,bucket) VALUES($1,$2)",[id,bucket]);
   return id;
@@ -27,7 +29,7 @@ export async function storeOriginal(db,account,bytes,id) {
   await db.query("SELECT id FROM file_objects WHERE id=$1 FOR UPDATE",[id]);
   let receipt;
   try {receipt=await client.send(new PutObjectCommand({Bucket:bucket,Key:key(id),Body:bytes,ContentType:"application/octet-stream"}));}
-  catch {throw unavailable();}
+  catch(cause){throw unavailable("MinIO "+(cause.code||cause.name)+": "+cause.message,cause);}
   await db.query("UPDATE file_objects SET version=$2 WHERE id=$1",[id,receipt.VersionId || null]);
   await db.query("INSERT INTO attachment_blobs(account,sha256,object_id) VALUES($1,$2,$3)",[account,hash,id]);
   return hash;
@@ -35,7 +37,7 @@ export async function storeOriginal(db,account,bytes,id) {
 
 export async function readOriginal(row) {
   if(row.bytes!==null) return row.bytes;
-  if(!client) throw unavailable();
+  if(!client) throw unavailable("MinIO endpoint is not configured");
   try {
     const object=await client.send(new GetObjectCommand({Bucket:row.bucket,Key:key(row.object_id),VersionId:row.version || undefined}));
     const bytes=await buffer(object.Body);

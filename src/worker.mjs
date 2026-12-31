@@ -76,8 +76,8 @@ async function api(path, body) {
     signal: AbortSignal.timeout(path==='import'?180000:35000+(body?.waitSeconds||0)*1000),
   });
   if (!r.ok) {
-    const detail=r.status===503 && path==='import' ? (await r.json().catch(()=>({}))).error : null;
-    throw Object.assign(Error("HTTP "+r.status+" on /api/"+path+(path==="worker-picker" && r.status===409?": ingest request is no longer active":"")),{status:r.status,analysisPending:['Awaiting import analysis','Import needs review'].includes(detail)});
+    const detail=(path==='folder-file'||r.status===503 && path==='import') ? (await r.json().catch(()=>({}))).error : null;
+    throw Object.assign(Error("HTTP "+r.status+" on /api/"+path+(path==="folder-file" && detail?": "+detail:"")+(path==="worker-picker" && r.status===409?": ingest request is no longer active":"")),{status:r.status,analysisPending:['Awaiting import analysis','Import needs review'].includes(detail)});
   }
   return r.json();
 }
@@ -320,12 +320,14 @@ async function cycle() {
         const key=JSON.stringify(['files',inboxRoot,feed.account,feed.folderId,revision]);
         if(!needsScan(key,[{path:await filesPath(inboxRoot,feed.files.folder),recursive:true}]))continue;
         checkpointTouched=true;
-        errors=await syncFiles(inboxRoot,{...feed.files,account:feed.account},cache,body=>api('folder-file',{...body,account:feed.account,revision}),(path,error)=>{
-          failed('Watched folder: '+describe(error));
-          log.warn('capture.folder_file_failed',{folder:feed.files.folder,path,reason:describe(error)});
+        let uploadErrors=0;
+        errors=await syncFiles(inboxRoot,{...feed.files,account:feed.account},cache,body=>api('folder-file',{...body,account:feed.account,revision}),(path,error,stage)=>{
+          if(stage==='upload')uploadErrors++;
+          failed(path+': '+describe(error));
+          log.warn('capture.folder_file_failed',{folder:feed.files.folder,path,stage,reason:describe(error)});
         });
         if(errors){passFailed=true;changes.remove(key)}
-        await api('health',{account:feed.account,kind:'files',errors,folderId:feed.files.id,revision});
+        await api('health',{account:feed.account,kind:'files',errors:errors-uploadErrors,uploadErrors,folderId:feed.files.id,revision});
         if(errors&&process.argv.includes('--once'))process.exitCode=1;
         continue;
       }
@@ -435,7 +437,7 @@ async function cycle() {
     }
     if (!probe && !feed.settingsOnly)
       try {
-        await api("health", { account: feed.account, kind: feed.kind, errors,folderId:feed.folderId,revision });
+        await api("health", { account: feed.account, kind: feed.kind, errors,...(feed.files && {uploadErrors:0}),folderId:feed.folderId,revision });
       } catch (error) {
         failed('Reporting scan health: '+describe(error));
         errors++;

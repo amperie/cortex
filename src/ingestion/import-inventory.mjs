@@ -14,7 +14,7 @@ export async function inventory(pool,params,chatQuery){
     UNION ALL SELECT account,project,'dataset',source,coalesce(label,project),source,enabled,NULL,replay_requested IS NOT NULL FROM source_import_settings)
     SELECT * FROM inventory WHERE ($1='' OR kind=$1) AND ($2='' OR strpos(lower(concat_ws(' ',title,account,project,source,id)),lower($2))>0)
     ORDER BY account,kind,project,id LIMIT 51 OFFSET $3`,[kind,q,offset]);
-  const feeds=(await pool.query('SELECT device,account,kind,seen,errors FROM feeds ORDER BY account,kind,device')).rows;
+  const feeds=(await pool.query('SELECT device,account,kind,seen,errors,upload_errors FROM feeds ORDER BY account,kind,device')).rows;
   const datasets=(await pool.query('SELECT account,project,source FROM source_import_settings ORDER BY account,project,source')).rows;
   const items=rows.slice(0,50);
   const scopes=Map.groupBy(items.filter(i=>i.kind==='dataset'),i=>JSON.stringify([i.account,i.project]));

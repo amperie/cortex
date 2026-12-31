@@ -532,7 +532,7 @@ sh mac-agent.sh stop</pre>
                 " · " +
                 f.kind +
                 " · " +
-                (f.errors ? f.errors + " read error(s)" : "scan succeeded") +
+                ([f.errors && f.errors+(f.kind==="files" && f.upload_errors==null?" unclassified error(s)":" scan error(s)"),f.upload_errors && f.upload_errors+" upload failure(s)"].filter(Boolean).join(" · ") || "scan succeeded") +
                 " · " +
                 new Date(f.seen).toLocaleString(),
             ),

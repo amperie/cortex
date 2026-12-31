@@ -41,7 +41,7 @@ async function show(message=''){
   const request=++epoch,params=new URLSearchParams(new FormData($('filters')));params.set('offset',offset);
   const data=await api('inventory?'+params);if(request!==epoch)return;
   $('content').hidden=false;next=data.next;$('prev').disabled=!offset;$('next').disabled=next===null;
-  $('feeds').replaceChildren(...[...data.feeds.map(f=>f.account+' · '+f.kind+' · '+f.device+(f.errors?' · scan errors':'')),
+  $('feeds').replaceChildren(...[...data.feeds.map(f=>f.account+' · '+f.kind+' · '+f.device+(f.errors?' · '+(f.kind==='files' && f.upload_errors==null?'unclassified errors':'scan errors')+': '+f.errors:'')+(f.upload_errors?' · upload failures: '+f.upload_errors:'')),
     'PDF and web page submissions · navigator or browser extension',
     ...data.datasets.map(d=>d.account+' · '+d.project+' · '+d.source)].map(v=>el('li',v)));
   $('items').replaceChildren();$('status').textContent=message||(!data.items.length?'No matching imports.':'');
