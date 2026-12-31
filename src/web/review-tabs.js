@@ -55,7 +55,7 @@ for(const button of document.querySelectorAll('#review-tabs button'))button.oncl
   history.replaceState(null,'','#'+button.dataset.view);showReview(button.dataset.view);
 };
 showReview(location.hash.startsWith('#queries/')?'queries':['#ingest','#queries','#admin','#maintenance','#explore','#compare'].includes(location.hash)?location.hash.slice(1):
-  new URLSearchParams(location.hash.slice(1)).has('chat')?'explore':'overview');
+  ['chat','explorePassage','exploreRecord'].some(k=>new URLSearchParams(location.hash.slice(1)).has(k))?'explore':'overview');
 reviewForm.onsubmit=async event=>{
   event.preventDefault();
   const {before,after,term,workspace}=Object.fromEntries(new FormData(reviewForm));
@@ -88,21 +88,38 @@ async function reviewMatches(name,account,term){
   const matched=records.filter(r=>JSON.stringify(r).toLowerCase().includes(query) ||
     (r.location==='turns' && hits.has(JSON.stringify([r.metadata.id,r.metadata.turn]))) ||
     r.metadata.citations?.some(c=>hits.has(JSON.stringify([c.chat,c.turn]))));
-  if(!query)return matched;
+  const byId=new Map(records.map(r=>[r.id,r]));
+  const parents=new Map();
+  for(const e of links){
+    if(e.predicate==='has topic member'){
+      if(!parents.has(e.subject))parents.set(e.subject,[]);
+      parents.get(e.subject).push(e.object);continue;
+    }
+    if(!['contains','mentions','uploaded','generated'].includes(e.predicate))continue;
+    if(!parents.has(e.object))parents.set(e.object,[]);
+    parents.get(e.object).push(e.subject);
+  }
+  function origins(r,seen=new Set()){
+    if(!r||seen.has(r.id))return [];
+    if(r.id.startsWith('chat:')||r.id.startsWith('doc:')||r.metadata.key||r.metadata.version)return [r];
+    seen.add(r.id);
+    return [...new Set([...(r.metadata.citations||[]).map(c=>'chat:'+c.chat),...(parents.get(r.id)||[])].flatMap(id=>origins(byId.get(id),seen)))];
+  }
+  const withOrigins=rows=>rows.map(r=>({...r,origins:origins(r)}));
+  if(!query)return withOrigins(matched);
   const projects=new Set(records.filter(r=>r.id.startsWith('chat:')).map(r=>r.metadata.project).filter(Boolean));
   if(records.some(r=>r.id.startsWith('doc:')))projects.add('Unassigned');
   const searches=[];
   for(const project of projects)searches.push({project,...await request('evidence/passages',{project,query})});
   const {rankBatch}=await import('/document-rank.mjs');
   const ranked=rankBatch(records,links,matched,searches);
-  const byId=new Map(records.map(r=>[r.id,r]));
   const represented=new Set();
   for(const r of ranked){
     represented.add(r.id);
     r.support=r.support.map(id=>{represented.add(id);return byId.get(id)});
     r.citingRecords=r.citers.map(id=>({id,label:byId.get(id)?.label||id}));
   }
-  return [...ranked,...matched.filter(r=>!represented.has(r.id))];
+  return withOrigins([...ranked,...matched.filter(r=>!represented.has(r.id))]);
 }
 const find=document.createElement('form');
 const label=el('label','Search imported knowledge '),input=el('input'),matches=el('div');
@@ -131,6 +148,38 @@ function resultGraph(rows){
   }
   svg.setAttribute('width',850);svg.setAttribute('height',y);return svg;
 }
+function citationLink(label,params){
+  const a=el('a',label);a.href='#'+new URLSearchParams(params);
+  a.onclick=e=>{if(a.hash===location.hash){e.preventDefault();openCitation()}};
+  a.style.marginRight='.75rem';return a;
+}
+function sourceDetails(r,account){
+  const m=r.metadata,f=m.folder_source,section=el('div');
+  const chat=r.id.startsWith('chat:');
+  const kind=m.feed_kind||m.archive?.source||f?.external?.source||f?.device||m.source||m.kind||(m.key?'Chat attachment':'Cortex');
+  section.append(el('strong','Source · '+kind+' · '+r.label));
+  const locations=(m.locations||[]).map(x=>({label:x.device,path:x.path,member:x.member}));
+  if(f?.path)locations.push({path:[f.folder?.replace(/[\\/]$/,''),f.path].filter(Boolean).join('/'),label:f.device});
+  if(m.drive?.path)locations.push({path:m.drive.path,label:m.drive.owner});
+  for(const loc of locations){
+    section.append(el('div',[loc.label,loc.path,loc.member].filter(Boolean).join(' · ')));
+    if(/^[a-z]:[\\/]/i.test(loc.path)||loc.path.startsWith('/')){
+      const path=loc.path.replaceAll('\\','/'),a=el('a','Open local file');
+      a.href='file://'+(path.startsWith('/')?'':'/')+path.split('/').map((part,i)=>i===0&&/^[A-Za-z]:$/.test(part)?part:encodeURIComponent(part)).join('/');
+      section.append(a);
+    }
+  }
+  const url=m.url||f?.external?.url||m.payload?.url||m.drive?.webViewLink;
+  if(typeof url==='string'&&/^https?:\/\//i.test(url)){
+    const a=el('a',url);a.href=url;a.target='_blank';a.rel='noopener noreferrer';const line=el('div');line.append(a);section.append(line);
+  }else if(!locations.length)section.append(el('div',m.native_id?'Source record · '+m.native_id:'Original path or URL unavailable'));
+  const ref=originalFileRef(r);
+  if(ref||chat){
+    const b=el('button',ref?'Open stored original':m.archive?'Open original conversation':'Open imported conversation');
+    b.type='button';b.onclick=()=>ref?openOriginal(r.label,{account,...ref}):readChat({account,id:m.id,title:r.label},null,Boolean(m.archive));section.append(b);
+  }
+  return section;
+}
 function renderFound(){
   const rows=[...found];if(sort.value==='citers')rows.sort((a,b)=>(b.citers?.length||0)-(a.citers?.length||0)||(b.score||0)-(a.score||0));
   graphButton.textContent=graphMode?'Show result list':'Show result graph';
@@ -138,24 +187,24 @@ function renderFound(){
   if(graphMode){matches.append(resultGraph(rows));return}
   for(const r of rows){
     const d=el('details');d.append(el('summary',r.label+' · '+r.location));
-    const ref=originalFileRef(r);
-    if(ref){
-      const b=el('button','Open original file');b.onclick=()=>openOriginal(r.label,{account:foundAccount,...ref});d.append(b);
-    }
-    if(r.id.startsWith('chat:')){
-      const b=el('button',r.metadata.archive?'Open original conversation':'Open conversation');b.onclick=()=>readChat({account:foundAccount,id:r.metadata.id,title:r.label},null,Boolean(r.metadata.archive));d.append(b);
-    }
+    const sources=r.origins.length?r.origins:[r];
+    for(const source of sources)d.append(sourceDetails(source,foundAccount));
+    if(r.id.startsWith('page:')||r.metadata.version)d.append(citationLink('Open exact '+(r.metadata.version?'version':'page'),{account:foundAccount,exploreRecord:r.id}));
+    if(r.location==='turns')d.append(citationLink('Open exact turn',{account:foundAccount,chat:r.metadata.id,turn:r.metadata.turn}));
     if(r.votes){
       d.append(el('p',r.score.toFixed(2)+' relevance · '+r.citers.length+' citing records · '+(r.votes.map(v=>v.channel).join(', ')||'record match')));
       for(const v of r.votes){
-        const b=el('button','Open '+v.channel+' passage');b.onclick=async()=>{try{const p=await api('evidence/passage',{account:foundAccount,project:v.project,passage:v.passage});b.replaceWith(el('blockquote',p.excerpt))}catch(e){b.textContent=e.message}};d.append(b);
+        d.append(citationLink('Open '+v.channel+' passage',{account:foundAccount,project:v.project,explorePassage:v.passage}));
       }
       for(const c of r.citingRecords)d.append(el('p','Cited by '+c.label));
     }
     for(const item of r.support||[r]){
       d.append(el('strong',item.label));
+      if(item!==r&&item.id.startsWith('page:'))d.append(citationLink('Open exact page '+item.metadata.page,{account:foundAccount,exploreRecord:item.id}));
+      if(item!==r&&item.location==='turns')d.append(citationLink('Open exact turn',{account:foundAccount,chat:item.metadata.id,turn:item.metadata.turn}));
       for(const c of item.metadata.citations||[]){
-        const a=el('a','Open source passage');a.href='#'+new URLSearchParams({account:foundAccount,chat:c.chat,turn:c.turn,start:c.start,end:c.end});
+        const title=sources.find(source=>source.id==='chat:'+c.chat)?.label||c.chat;
+        const a=citationLink(title+' · turn '+c.turn+' · characters '+c.start+'–'+c.end,{account:foundAccount,chat:c.chat,turn:c.turn,start:c.start,end:c.end});
         d.append(el('blockquote',c.excerpt),a);
       }
       if(!item.metadata.citations)d.append(el('pre',JSON.stringify(item.metadata,null,2)));

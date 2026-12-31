@@ -234,7 +234,7 @@ async function servePicker(){
     let chats,digest;
     if(needsScan(key,roots)||!lastCatalogHash){
       chats=[];
-      for await(const {id,title,project,archived,projectless} of localLibrary(feed,headers))chats.push({id,title,project,archived,projectless});
+      for await(const {id,title,project,archived,projectless,path} of localLibrary(feed,headers))chats.push({id,title,project,archived,projectless,path:resolve(path)});
       digest=hash(JSON.stringify(chats));
     }
     job=await api('worker-picker',digest&&digest!==lastCatalogHash?{account,chats}:{account,poll:true});
@@ -402,7 +402,7 @@ async function cycle() {
         try{
           const policy = await api("discover", {
             account: feed.account,
-            ...metadata,feedKind:feed.kind,needsManifest:!cache[JSON.stringify([feed.account,chat.id])]?.generation,
+            ...metadata,sourcePath:attachmentSource?.source&&resolve(attachmentSource.source),sourceMember:attachmentSource?.entry,feedKind:feed.kind,needsManifest:!cache[JSON.stringify([feed.account,chat.id])]?.generation,
           });
           const key = JSON.stringify([feed.account, chat.id]);
           const rules = [chatRules.get(chat.id), projectRules.get(chat.project)];

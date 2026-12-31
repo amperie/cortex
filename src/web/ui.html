@@ -384,7 +384,7 @@ sh mac-agent.sh stop</pre>
     let requestNumber=0;
     document.querySelector("#close-reader").onclick=()=>reader.close();
     reader.addEventListener('close',()=>{
-      if(new URLSearchParams(location.hash.slice(1)).has('chat')){
+      if(['chat','explorePassage','exploreRecord'].some(key=>new URLSearchParams(location.hash.slice(1)).has(key))){
         const tab=document.querySelector('#review-tabs [aria-pressed="true"]')?.dataset.view||'explore';
         history.replaceState(null,'','#'+tab);
       }
@@ -607,8 +607,34 @@ sh mac-agent.sh stop</pre>
       }
     }
     refresh();refreshGpu();
-    function openCitation(){
+    async function openCitation(){
       const ref=new URLSearchParams(location.hash.slice(1));
+      if(ref.has('explorePassage')||ref.has('exploreRecord')){
+        const n=++requestNumber,account=ref.get('account'),count=document.querySelector('#count');
+        messages.replaceChildren();count.textContent='Loading source�';
+        document.querySelector('#chat-heading').textContent='Source passage';
+        if(!reader.open)reader.showModal();
+        try{
+          const recordId=ref.get('exploreRecord'),project=ref.get('project');
+          const snapshot=foundAccount===account&&found.length?null:await api('inspect',{account});
+          let catalog=snapshot?.records||found.flatMap(r=>[r,...(r.origins||[]),...(r.support||[])]);
+          const passage=recordId?null:await api('evidence/passage',{account,project,passage:ref.get('explorePassage')});
+          const owner=passage?(passage.kind==='chat'?'chat:':'doc:')+passage.record:recordId;
+          if(!snapshot&&!catalog.some(r=>r.id===owner))catalog=(await api('inspect',{account})).records;
+          const record=catalog.find(r=>r.id===owner);
+          let source=record;
+          if(owner.startsWith('page:'))source=catalog.find(r=>r.id==='doc:'+owner.slice(5,owner.lastIndexOf(':')));
+          if(n!==requestNumber)return;
+          if(!record&&!passage)throw Error('Source record unavailable');
+          if(source)messages.append(sourceDetails(source,account));
+          document.querySelector('#chat-heading').textContent=passage?.title||record.label;
+          count.textContent=passage?(passage.kind==='chat'?'Turn ':'Page ')+passage.part+' � characters '+passage.first_char+'�'+(Number(passage.first_char)+Number(passage.char_count)):
+            record.metadata.version?'Version '+record.metadata.version:'Page '+record.metadata.page;
+          messages.append(el('blockquote',passage?.excerpt??record.metadata.text??JSON.stringify(record.metadata.payload,null,2)));
+          if(passage?.kind==='chat')messages.append(citationLink('Show in conversation',{account,chat:passage.record,turn:passage.part,start:passage.first_char,end:Number(passage.first_char)+Number(passage.char_count)}));
+        }catch(error){if(n===requestNumber)count.textContent=error.message}
+        return;
+      }
       if(ref.has("chat") && ref.has("turn"))
         readChat({id:ref.get("chat"),account:ref.get("account"),title:"Conversation"},ref.get("turn"));
     }
@@ -637,7 +663,7 @@ sh mac-agent.sh stop</pre>
         if(!hits.length)results.textContent="No matching imported memories.";
       }catch(e){results.textContent=e.message;}finally{search.querySelector("button").disabled=false;}
     };
-    window.addEventListener("hashchange",openCitation);openCitation();
+    window.addEventListener("hashchange",openCitation);window.addEventListener("DOMContentLoaded",openCitation);
     setInterval(refresh, 10000);
   </script>
   <script src="/navigator.js"></script>

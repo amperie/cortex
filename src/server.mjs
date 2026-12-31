@@ -548,6 +548,10 @@ http
           await pool.query("UPDATE worker_chat_libraries SET seen=now() WHERE device=$1 AND account=$2 AND seen<now()-interval '1 minute'",scope);
         }else{
           if(!Array.isArray(b.chats)||b.chats.some(c=>!c||!str(c.id,512)||!str(c.title,1024)||!str(c.project,2048)||typeof c.archived!=='boolean'))fail(400);
+          const paths=b.chats.filter(c=>str(c.path,8192)).map(({id,path})=>({id,path}));
+          if(paths.length)await pool.query(`INSERT INTO chat_source_locations(account,feed,chat,device,path)
+            SELECT $2,'codex-local',id,$1,path FROM jsonb_to_recordset($3) AS x(id text,path text)
+            ON CONFLICT(account,feed,chat,device) DO UPDATE SET path=excluded.path WHERE chat_source_locations.path<>excluded.path`,[...scope,JSON.stringify(paths)]);
           const chats=b.chats.map(({id,title,project,archived,projectless})=>({id,title,project,archived,...(projectless===true&&{projectless:true})}));
           await pool.query('INSERT INTO worker_chat_libraries(device,account,chats) VALUES($1,$2,$3) ON CONFLICT(device,account) DO UPDATE SET chats=excluded.chats,seen=now()',[...scope,JSON.stringify(chats)]);
         }
@@ -660,7 +664,7 @@ http
         return send(202,{phase:'Queued'});
       }
       if(path==='/api/inspect' && admin)return send(200,await linkSavedTopics(controlPool,
-        await acceptanceSnapshot(pool,b.account,query,b.view==='graph'),b.account,bank,bankStarted));
+        await acceptanceSnapshot(pool,b.account,query,b.view==='graph',controlPool),b.account,bank,bankStarted));
       if(path==='/api/topics'){
         if(!admin)fail(403);
         const stream=b.action==='hierarchy'&&req.headers.accept==='application/x-ndjson';
@@ -963,6 +967,10 @@ http
       } else if (path === "/api/discover" && device) {
         if(b.project==null||b.project==='')b.project=unassigned;
         if (!str(b.id) || !str(b.project) || !str(b.title, 1024)) fail(400);
+        if(str(b.sourcePath,8192)&&str(b.feedKind,64))await controlPool.query(`INSERT INTO chat_source_locations(account,feed,chat,device,path,member) VALUES($1,$2,$3,$4,$5,$6)
+          ON CONFLICT(account,feed,chat,device) DO UPDATE SET path=excluded.path,member=excluded.member
+          WHERE (chat_source_locations.path,chat_source_locations.member) IS DISTINCT FROM (excluded.path,excluded.member)`,
+          [b.account,b.feedKind,b.id,device[0],b.sourcePath,str(b.sourceMember,2048)?b.sourceMember:null]);
         if(manualWriter){
           // Inherit the live policies only for records actually encountered by the selected collector.
           const [project,chat,profile]=await Promise.all([

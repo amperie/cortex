@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {config} from './config.mjs';
 import {graph} from './ingestion/knowledge.mjs';
 import {applyReviews} from './maintenance/maintenance-review.mjs';
 
@@ -19,7 +20,7 @@ export function conversationGraph(records,links){
   return {records:[...records.values()],links:[...edges.values()]};
 }
 
-export async function acceptanceSnapshot(pool,account,policyQuery,groupMessages=false) {
+export async function acceptanceSnapshot(pool,account,policyQuery,groupMessages=false,control=null) {
   const db=await pool.connect();
 
   try {
@@ -37,6 +38,13 @@ export async function acceptanceSnapshot(pool,account,policyQuery,groupMessages=
     const eligible=async sql=>rows(sql+" AND id IN(SELECT id FROM ("+policyQuery+") policy WHERE account=$1 AND effective='include')");
     for(const r of await eligible("SELECT id,title,project,feed_kind,imported,points,to_jsonb(chats)->'source_archive' AS archive FROM chats LEFT JOIN chat_research_digests USING(account,id) WHERE account=$1"))
       add('chat:'+r.id,r.title,'chats / chat_research_digests',r);
+    if(control){
+      const ids=[...records.values()].filter(r=>r.id.startsWith('chat:')).map(r=>r.metadata.id);
+      if(ids.length)for(const row of (await control.query('SELECT chat,feed,device,path,member FROM chat_source_locations WHERE account=$1 AND chat=ANY($2) ORDER BY device',[account,ids])).rows){
+        const m=records.get('chat:'+row.chat).metadata;
+        if(!m.feed_kind||m.feed_kind===row.feed)(m.locations??=[]).push(row);
+      }
+    }
     if(!groupMessages)for(const r of await eligible('SELECT id,turn,decision FROM import_decisions WHERE account=$1')){
       const record=records.get('chat:'+r.id);
       if(record)(record.metadata.classifications??=[]).push({turn:r.turn,...r.decision});
@@ -87,6 +95,13 @@ export async function acceptanceSnapshot(pool,account,policyQuery,groupMessages=
       const {rows:versions}=await db.query('SELECT r.source,r.native_id,v.version,v.payload,v.content_hash,v.event_time,v.time_basis,v.time_precision,v.first_observed_at FROM source_records r JOIN dated_source_versions v ON v.version=r.current_version WHERE r.account=$1 AND r.project=$2 AND r.visible',[account,project]);
       for(const r of versions) {
         const id=key(project,r.source,r.native_id);
+        if(r.source.startsWith('mlflow-')){
+          const connector=Object.values(config.syncSources??{}).find(s=>s.account===account&&s.project===project&&(!r.payload.experiment||s.experiment_id===r.payload.experiment));
+          if(connector?.tracking_uri && /^https?:\/\//.test(connector.tracking_uri)){
+            const tracker=new URL(connector.tracking_uri);
+            if(!tracker.username&&!tracker.password)r.url=tracker.origin+tracker.pathname.replace(/\/$/,'')+'/#/experiments/'+encodeURIComponent(connector.experiment_id)+'/runs/'+encodeURIComponent(r.payload.run||r.native_id);
+          }
+        }
         add(id,r.payload.title,'source_records / source_versions',{project,...r});
         edge('project:'+project,'contains',id);
         const run=r.payload.run_reference || r.payload.run;
