@@ -1,0 +1,235 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=icon href='../../src/web/cortex-icon.png'><title>Cortex · Evidence workspace</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#182f46;font:15px/1.55 "Segoe UI",Arial,sans-serif;--line:#dce4eb;--accent:#063fd4;--soft:#e7efff;--muted:#546981}
+button,a,input{font:inherit;color:inherit}button,a{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:9px;background:none;border:0;padding:0;text-align:left;border-radius:6px;font-weight:600}a:hover,button:hover{background:#edf3f7;color:#0037bc}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #528dde;outline-offset:2px}svg{width:18px;height:18px;flex:none;vertical-align:middle}
+header,nav,.row,.logo{display:flex;align-items:center;gap:14px}header{background:#02033c;color:white;padding:0 3%;gap:4%;min-height:64px}.logo{font-size:21px;font-weight:650;gap:10px;letter-spacing:-.5px}.logo svg{width:32px;height:32px;color:#93deff}nav a{padding:20px 12px 17px;border-radius:0;border-bottom:3px solid transparent;color:#c2d1de;font-size:14px}nav a.active,nav a:hover{color:white;border-color:#26bbff;background:#10175e}header small{margin-left:auto;color:#cfdee8}
+main{max-width:1570px;margin:auto;padding:0 3% 40px}.row{flex-wrap:wrap}.scope{min-height:72px;color:var(--muted);font-size:14px}.scope b{color:#263d52}.end{margin-left:auto}.link{color:var(--accent);font-size:14px}.grid{display:grid;grid-template-columns:248px minmax(0,1fr) 312px;border:1px solid var(--line);border-radius:12px;background:white;overflow:hidden;min-height:calc(100vh - 170px);box-shadow:0 3px 10px #172f4606}
+aside{background:#f9fbfd;padding:26px 15px;border-right:1px solid var(--line)}article{padding:32px clamp(22px,2.6vw,47px);min-width:0}.reader{background:#fbfcfe;border:0;border-left:1px solid var(--line);padding:29px 22px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,2.1vw,32px);line-height:1.22;letter-spacing:-.8px;margin:13px 0 20px}h2{font-size:18px;letter-spacing:-.25px}h3{font-size:15px}.label{font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:1.35px;color:var(--muted)}aside .label{margin:4px 10px 13px}.item{width:100%;padding:13px 11px;font-size:14px;align-items:flex-start;line-height:1.4;margin-bottom:4px;font-weight:500}.item svg{margin-top:2px}.active,.item.active:hover{color:var(--accent);background:var(--soft);font-weight:650}
+hr{border:none;border-top:1px solid var(--line);margin:24px 0}small,.sub{font-size:13px;color:var(--muted);font-weight:400;display:block}.sub{margin-top:5px}.badge,.cite{display:inline-flex;border-radius:5px;background:var(--soft);color:var(--accent);padding:4px 9px;gap:6px;align-items:center;font-size:13px;font-weight:650}.warn{background:#def2ff;color:#123c94}.cite{padding:1px 6px;vertical-align:2px}.answer{font-size:17px;line-height:1.65;margin:13px 0 20px}.evidence{display:flex;width:100%;padding:16px 0;gap:14px;align-items:center;border-top:1px solid var(--line);border-radius:0}.num{background:#eff3f8;color:#415e79;display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:6px;font-size:13px}.chosen .num{background:#0543ed;color:white}.chosen{color:var(--accent)}.evidence svg{margin-left:auto;color:#637c93}.section{margin:27px 0 12px}.next{border-top:1px solid var(--line);padding-top:20px;margin-top:14px}.next a{display:flex;justify-content:space-between;padding:10px 0;color:var(--accent);font-size:15px}
+.reader h2{margin:23px 0 5px;line-height:1.35}.reader p{font-size:14px;line-height:1.75}.quote{border-left:3px solid #009bff;padding:3px 0 3px 14px;margin:21px 0}mark{background:#c9edff;color:#081c64;padding:2px 0}.reader .label{margin:0}.reader button{font-size:13px;padding:6px}.primary{background:var(--accent);color:white;padding:10px 16px;justify-content:center}.primary:hover{background:#0032ab;color:white}.wide{width:100%}input{border:1px solid #abbccc;border-radius:7px;padding:11px;width:100%;min-width:0}form{display:flex;gap:9px;margin:18px 0}.muted{color:var(--muted)}.bars{display:flex;gap:4px;margin:12px 0}.bars i{height:9px;background:#007bfa;flex:1;border-radius:2px}.box{background:#f5f9fb;border-radius:8px;padding:16px 20px}.box strong{font-size:19px}.box small{margin-top:7px}details{margin:16px 0;font-size:14px}summary{cursor:pointer;font-weight:600;color:var(--accent)}.mobile{display:none}
+@media(max-width:1120px){.grid{grid-template-columns:210px minmax(0,1fr) 260px}.reader{padding:24px 16px}header small{display:none}}
+@media(max-width:930px){.grid{display:block;min-height:0}.rail{display:none}.mobile{display:flex}article{padding:20px;overflow-wrap:anywhere}.reader{border:0;border-top:1px solid var(--line)}header{flex-wrap:wrap;padding-top:12px;gap:5px}nav{order:3;width:100%;gap:0;justify-content:space-between}nav a{padding:11px 5px;font-size:13px}nav svg{display:none}.scope{gap:8px;padding:12px 0;font-size:13px}.scope .end{margin-left:0;width:100%}.logo{font-size:18px}header small{display:block;font-size:11px}.answer{font-size:16px}.row{gap:8px}.rail.open{display:block}.box{padding:13px}main{padding-bottom:15px}}
+#mode{color:#d7eaff;font-size:14px;padding:7px 12px;border:1px solid #414e85}#mode:hover{background:#222c68}header{gap:3%}
+body.dark{color-scheme:dark;background:#090f20;color:#e3ebfc;--line:#293651;--muted:#a4b6d1;--accent:#77bdff;--soft:#19335d}
+.dark header{border-bottom:1px solid #243460}.dark .scope b{color:#dfebff}.dark .grid{background:#121e34}.dark aside,.dark .reader{background:#0e192e}.dark .active,.dark .item.active:hover,.dark .badge,.dark .cite{background:#183566;color:#9bd9ff}.dark .box,.dark .num{background:#1a2a46;color:#c3d6f9}.dark .chosen .num,.dark .primary{background:#174bea;color:white}.dark .evidence svg{color:#95aed2}.dark mark{background:#124578;color:#d6f4ff}.dark .quote{border-color:#26baff}.dark input{background:#0e192e;color:white}.dark a:hover,.dark button:hover{background:#203b65;color:#b8e5ff}.dark .warn{color:#9cdeff;background:#153953}.dark .answer{color:#d7e1f4}
+@media(max-width:930px){#mode{margin-left:auto}header small{display:none}}</style>
+<body class=dark><header><div class=logo><img width=43 height=43 alt='' src='../../src/web/cortex-icon.png'>Cortex</div><nav></nav><small>Fictional examples</small><button id=mode onclick="this.textContent=document.body.classList.toggle('dark')?'Light mode':'Dark mode'">Light mode</button></header><main></main><style>
+header{gap:2%}nav{gap:2px}nav a{padding-inline:11px}nav a:nth-child(6){margin-left:18px}
+.tree,.outline{padding:20px 8px;background:var(--rail-bg,#f5f9fb);margin-top:14px;border-radius:8px;text-align:center;--edge:#7394bb}
+.dark .tree,.dark .outline{background:#0e192e}
+.tree .node,.outline .node{font-size:13px;justify-content:center;background:#e3edff;border-color:var(--edge);padding:10px 8px;max-width:100%;flex-wrap:wrap;gap:4px}
+.dark .node{background:#192d49}.node:hover{outline:2px solid var(--accent)}
+#focusNode{width:fit-content;margin:auto;background:#174bea;color:white;padding:10px 22px;border-radius:7px;font-weight:650}
+#focusNode small{color:white}
+.tree .branches{display:flex;justify-content:center}
+.tree .branches>div{flex:1;min-width:0;position:relative;padding:0 3px}
+.tree .branches>div:before,.tree .node+#focusNode:before,.tree .branches:before{content:'';display:block;width:1px;height:20px;background:var(--edge);margin:auto}
+.tree .node+#focusNode{position:relative;margin-top:20px}
+.tree .node+#focusNode:before{position:absolute;top:-20px;left:50%}
+.tree .branches{padding-top:20px;position:relative}
+.tree .branches:before{position:absolute;top:0;left:50%}
+.tree .branches>div:not(:only-child):after{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:var(--edge)}
+.tree .branches>div:first-child:after{left:50%}.tree .branches>div:last-child:after{right:50%}
+.outline{text-align:left}.outline #focusNode{margin:12px}.outline .branches{margin-left:24px}.outline .node{margin:4px 0}
+#working select,.tool{background:transparent;border:1px solid var(--line);font:inherit;border-radius:6px;padding:7px 10px;color:inherit;cursor:pointer}
+option{background:white;color:#182f46}
+#working label{margin-left:auto}
+#contextNotice{max-width:38ch}
+main{padding-top:18px}.grid{min-height:calc(100vh - 175px)}
+h1{margin:8px 0 15px}.rail .item{padding:10px}.rail .label{margin-top:14px}
+.hit{padding:17px 0;border-top:1px solid var(--line)}
+.hit h3{font-size:17px;margin:6px 0}.hit p{font-size:15px;margin-bottom:8px}
+.hit .row,.actions{font-size:13px;gap:12px}
+.hit input{width:16px;height:16px;accent-color:#174bea;padding:0}
+.hit .pin{margin-left:auto}.chosenHit h3{color:var(--accent)}
+#working .pin{margin:0}.reader .pin{padding-left:0}
+textarea{width:100%;resize:vertical;background:transparent;color:inherit;border:1px solid #687f9f;padding:12px;font:inherit;border-radius:7px}
+.box{margin:16px 0}.tabs{gap:6px;margin:16px 0}.tabs button{font-size:13px;padding:6px}
+@media(max-width:1100px){header small{display:none}}
+@media(max-width:930px){nav{flex-wrap:wrap;justify-content:start}nav a{padding:6px}nav a:nth-child(6){margin-left:0}#working label{margin-left:0}header{padding-bottom:8px}.grid{display:block}header small{display:block}.rail{display:block}#mode{margin-left:auto}.rail .item{display:inline-flex;width:auto}.rail hr,.rail .recent{display:none}.rail{padding:8px}.rail .label{margin:5px}.reader{padding:18px}form{flex-wrap:wrap}form input{flex:1;min-width:130px}}
+</style>
+<script>
+const $=s=>document.querySelector(s)
+const records=[
+ ['Researcher','Decision','18 Dec','One owner for each scheduled job','We claimed a job before starting it. A second worker could see the existing claim and skip the duplicate.','A worker crash can leave a claim behind. We still needed a recovery policy.'],
+ ['Quorum','Conversation','12 Dec','When a worker misses a check-in','We tried a timeout on the worker lease. A slow worker sometimes finished after another worker had already taken over.','A timeout alone does not protect writes from the old worker.'],
+ ['Researcher','Experiment note','05 Dec','Retry only unfinished work','We recorded a checkpoint for each completed item. Repeating the same batch skipped items that had already finished.','This reduces repeated work after interruption but does not prevent concurrent starts.'],
+ ['Cortex','Design note','30 Nov','Manual and scheduled ingestion','The manual run and the scheduled default may select the same source. What should happen when they overlap?','Decide whether a second request waits, joins or skips the active run.']
+]
+let route,term='',current=0,mode='Relevant',selected=new Set(),frozen=null,ideas=[],kind='All',scope='Other projects',deep=false,question='',scrollYSearch=0
+const pages=['Search','Ask','Explore','Projects','Ideas']
+const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const action=(label,code,cl='link')=>'<button class="'+cl+'" onclick="'+code+'">'+label+'</button>'
+const go=(n,txt,cl='link')=>'<a class="'+cl+'" href="#'+n.toLowerCase()+'">'+txt+'</a>'
+const cite=i=>pin('r'+i,records[i][3],records[i].slice(0,3).join(' · '),records[i][4])
+const eligible=()=>records.flatMap(([name],i)=>{let own=project.toLowerCase().includes(name.toLowerCase());return scope==='All memory'||(scope==='Other projects'?!own:own)?[i]:[]})
+function hits(){return eligible().filter(i=>(kind==='All'||kind===records[i][1])&&records[i].join(' ').toLowerCase().includes(term.toLowerCase()))}
+function hit(i){
+ const [source,type,date,title,excerpt]=records[i]
+ return '<div class="hit '+(i===current?'chosenHit':'')+'"><div class=row><input type=checkbox aria-label="Select '+title+'" '+(selected.has(i)?'checked':'')+' onchange="selectRecord('+i+',this.checked)"><small>'+source+' · '+type+' · '+date+'</small></div><h3>'+action(title,'inspect('+i+')','')+'</h3><p>'+excerpt+'</p><div class=row>'+action('View source →','inspect('+i+')')+cite(i)+'</div></div>'
+}
+function inspect(i,focus=true){
+ current=i
+ const [source,type,date,title,excerpt,note]=records[i]
+ $('.reader').innerHTML='<div class="row label"> Source excerpt</div><h2>'+title+'</h2><small>'+source+' · '+type+' · '+date+'</small><p class=quote>'+excerpt+'</p>'+cite(i)+'<hr><h3>Why it matters</h3><p class=sub>'+note+'</p>'+pin('note'+i,title,'Interpretation · '+source,note)+'<hr>'+action('← Return to '+route,"document.querySelector('article').focus()")
+ if(focus&&innerWidth<=930)$('.reader').focus()
+}
+function selectRecord(i,on){selected[on?'add':'delete'](i);$('#actions').innerHTML=tools()}
+function tools(){return selected.size?'<b>'+selected.size+' selected</b>'+action('Ask about selection','askSelected()')+action('Add selection to context','bulkPin()')+action('Clear','selected.clear();render()'):action('Select all matches','selectMatches()')+action('Find connections','connections()')}
+function selectMatches(){hits().forEach(i=>selected.add(i));render()}
+function connections(){mode='Connections';location.hash='explore'}
+function askSelected(){frozen=[...selected];location.hash='ask'}
+function bulkPin(){for(const i of selected){cite(i);if(!included.has('r'+i))included.set('r'+i,{...materials.get('r'+i),note:''})}render();syncContext('Selection added')}
+function search(){
+ const ids=hits()
+ return '<div class=label>Search memory</div><h1>Find previous work</h1><form onsubmit="event.preventDefault();term=this.elements[0].value.trim();render()"><input aria-label="Search memory" placeholder="Try worker, batch or timeout" value="'+safe(term)+'"><button class=primary>Search</button></form><div class="row actions" id=actions>'+tools()+'</div><p class="sub section">'+ids.length+' matching excerpts · '+scope+'</p>'+ids.map(hit).join('')+(ids.length?'':'<p>No matching excerpts. Clear the text or choose a different scope.</p>')
+}
+function ask(){
+ const ids=frozen??eligible()
+ let summary=ids.includes(0)?'Claim the job before starting work.':''
+ if(ids.includes(1))summary+=' A timeout alone can leave two workers able to write.'
+ if(ids.includes(2))summary+=' Checkpoints help retries skip completed items.'
+ if(!summary)summary='These excerpts do not establish how another project handled overlapping jobs.'
+ return '<div class=label>Ask · Example question</div><h1>How did we handle overlapping jobs?</h1><div class="row tabs">'+['Answer','Investigate'].map((s,i)=>action(s,'deep='+!!i+';render()',deep===!!i?'active':'')).join('')+'</div><small>'+(frozen?'Frozen selection · '+ids.length+' excerpts '+action('Use search scope','frozen=null;render()'):scope)+' · Fixed example</small><p class=answer>'+summary+'</p>'+pin('answer'+ids.join('-'),'Handling overlapping jobs','Generated example · '+ids.map(i=>records[i][3]).join(' / '),summary)+(deep?'<div class=box><b>Still unresolved</b><p>None of these examples verifies that a worker losing its claim cannot write later. Test that failure before adopting the design.</p>'+pin('gap','Worker handoff','Open question','Can an old worker still commit after losing a claim?')+'</div>':'')+'<div class="row section"><h2>Evidence</h2>'+go('Ideas','Develop an idea →','link end')+'</div>'+ids.map(hit).join('')
+}
+const tree=[
+ ['Engineering',-1],['Background jobs',0],['Ingestion',0],['Job ownership',1],['Worker recovery',1],['Retries',1],['Claim before start',3,0],['Worker timeout',4,1],['Batch checkpoints',5,2],['Overlapping runs',2,3]
+]
+let focusId=1,trail=[],listMode=innerWidth<680
+function members(n){
+ if(tree[n].length===3)return eligible().includes(tree[n][2])?[tree[n][2]]:[]
+ return tree.flatMap((v,i)=>v[1]===n?members(i):[])
+}
+function moveTo(n){
+ if(n<0)focusId=trail.pop()
+ else{trail.push(focusId);focusId=n}
+ render();$('#focusNode')?.focus({preventScroll:true})
+}
+function hierarchy(){
+ const id=focusId, [title,parent]=tree[id],ids=members(id)
+ const node=i=>action(tree[i][0]+' <small>'+members(i).length+'</small>','moveTo('+i+')','tool node')
+ const children=tree.flatMap((v,i)=>v[1]===id&&members(i).length?[i]:[])
+ let path=[]
+ for(let n=parent;n>=0;n=tree[n][1])path.unshift(action(tree[n][0],'moveTo('+n+')'))
+ const back=trail.length?action('← Back','moveTo(-1)'):''
+ const controls='<div class="row actions">'+back+action(listMode?'Show graph':'Show list','listMode=!listMode;render()','tool end')+'</div>'
+ if(!ids.length)return controls+'<p class=section>No material here in this scope.</p>'+action('Return to root','moveTo(0)')
+ const above=parent<0?'':(listMode?'<small>Parent</small>':'')+node(parent)
+ const below=children.length?(listMode?'<small>Children</small>':'')+'<div class=branches>'+children.map(i=>'<div>'+node(i)+'</div>').join('')+'</div>':''
+ return controls+'<div class="row sub">'+[...path,title].join(' / ')+'</div><div class="'+(listMode?'outline':'tree')+'">'+above+'<div id=focusNode tabindex=-1>'+title+'<small>'+ids.length+' matching excerpt'+(ids.length===1?'':'s')+'</small></div>'+below+'</div>'+pin('topic'+id,title,'Topic · Example hierarchy',ids.map(i=>records[i][3]).join(' · '))+'<h2 class=section>Supporting material</h2>'+ids.map(hit).join('')
+}
+function explore(){
+ const types=['Relevant','Topics','Library','Timeline','Connections','Hierarchy']
+ const ids=eligible()
+ const insight=ids.includes(0)&&ids.includes(1)?'Researcher’s job claim and Quorum’s timeout address different parts of a handoff. Compare how each handles a slow worker.':'Review the available examples before assuming they apply to your task.'
+ return '<div class=label>Explore</div><h1>'+ (mode==='Relevant'?'Relevant to my work':mode)+'</h1><div class="row tabs">'+types.map((s,i)=>action(s,"setView("+i+")",mode===s?'active':'')).join('')+'</div>'+(mode==='Hierarchy'?hierarchy():(mode==='Connections'||mode==='Relevant'?'<div class=box><b>Suggested connection</b><p>'+insight+'</p>'+pin('connect'+ids.join('-'),'Job ownership and timeouts','Suggested connection',insight)+'</div>':'')+(mode==='Timeline'?'<p class=sub>Newest first · December</p>':'')+ids.map(i=>(mode==='Topics'?'<h2 class=section>'+['Ownership','Recovery','Retries','Ingestion'][i]+'</h2>':'')+hit(i)).join('')+(ids.length?'':'No examples in this scope.'))
+}
+function setView(i){mode=['Relevant','Topics','Library','Timeline','Connections','Hierarchy'][i];render()}
+function projects(){return '<div class=label>Project overview · Example</div><h1>Cortex</h1><p class=answer>Manual and scheduled imports can include the same source. The overlap policy is still open.</p>'+pin('project','Cortex','Project brief','Define an overlap policy for manual and scheduled imports.')+'<div class=box><b>Next decision</b><p>Should the second request wait, join or skip?</p>'+pin('decision','Next decision','Cortex · Open question','Should the second request wait, join or skip?')+action('Set as working context','useProject()')+'</div>'+hit(3)+go('Explore','Explore previous approaches →')}
+function useProject(){openWorking();$('#projectName').value='Cortex';$('#taskText').value='Prevent duplicate work when manual and scheduled ingests overlap.'}
+function ideaView(){return '<div class=label>Ideas · This preview only</div><h1>Capture an idea</h1><textarea id=thought rows=4 placeholder="What would you try next?"></textarea><div class="row section"><label><input type=checkbox id=attach checked style="width:auto"> Include context ('+included.size+')</label>'+action('Save idea','saveIdea()','primary end')+'</div>'+ideas.map(([s,refs],i)=>'<div class=hit><h3>'+safe(s)+'</h3><small>'+safe(refs.join(' · ')||'No linked material')+'</small>'+pin('idea'+i,'Idea '+(i+1),'My idea',safe(s))+'</div>').join('')}
+function saveIdea(){let t=$('#thought').value.trim();if(!t)return;ideas.push([t,$('#attach').checked?[...included.values()].map(x=>x.title):[]]);render()}
+function render(){
+ const previous=route
+ if(previous==='Search')scrollYSearch=scrollY
+ if(location.hash==='#hierarchy'&&route!=='Explore')mode='Hierarchy'
+ route=location.hash==='#hierarchy'?'Explore':pages.find(s=>s.toLowerCase()===location.hash.slice(1))||'Search'
+ $('nav').innerHTML=pages.map(n=>go(n,n,n===route?'active':'')).join('')+'<a target=_blank href="operations.html#ingest">Ingest</a><a target=_blank href="operations.html#admin">Admin</a>'
+ const filters=['All','Decision','Conversation','Experiment note','Design note']
+ const rail=(route==='Search'?'<div class=label>Content type</div>'+filters.map((k,i)=>action(k,'setFilter('+i+')','item '+(kind===k?'active':''))).join('')+'<hr>':'')+'<div class="label recent">Resume work</div>'+go('Ask','Overlapping jobs','item')+go('Projects','Cortex ingestion','item')+go('Ideas','My ideas ('+ideas.length+')','item')+'<hr>'+action('Edit context','openWorking()','item active')
+ const ids=route==='Explore'&&mode==='Hierarchy'?members(focusId):route==='Search'?hits():route==='Projects'?[3]:route==='Ask'&&frozen?frozen:eligible()
+ if(!ids.includes(current))current=ids[0]
+ $('main').innerHTML='<div class=grid><aside class=rail>'+rail+'</aside><article tabindex=-1>'+[search,ask,explore,projects,ideaView][pages.indexOf(route)]()+'</article><aside tabindex=-1 class=reader></aside></div>'
+ if(route==='Ideas')$('.reader').innerHTML='<h2>Working material</h2>'+([...included.values()].map(x=>'<p class=quote>'+safe(x.title)+'</p>').join('')||'Add excerpts from Search to link them to an idea.')
+ else if(current!==undefined)inspect(current,false)
+ else $('.reader').textContent='No source selected.'
+ if(route!==previous)scrollTo(0,route==='Search'?scrollYSearch:0)
+}
+function setFilter(i){kind=['All','Decision','Conversation','Experiment note','Design note'][i];render()}
+function changeScope(value){scope=value;render()}
+</script><style>
+#working{padding:12px 3%;border-bottom:1px solid var(--line);font-size:14px;background:white}
+.dark #working,.dark dialog{background:#121e34}
+#contextButton{max-width:100%;overflow-wrap:anywhere;color:var(--accent)}
+.pin{display:block;color:var(--accent);font-size:13px;padding:6px 0}
+.result{border-top:1px solid var(--line);display:flex;gap:14px;align-items:center}
+.result .evidence{border:none;flex:1;min-width:0}
+.result .pin{flex:none}
+dialog{margin:0 0 0 auto;width:min(490px,100%);max-width:100%;height:100dvh;max-height:100dvh;border:0;border-left:1px solid var(--line);color:inherit;padding:24px}
+dialog::backdrop{background:#02081799}
+dialog label{display:block;font-weight:600;font-size:14px;margin:16px 0}
+dialog input,dialog textarea{display:block;font:inherit;font-weight:400;width:100%;padding:10px;border:1px solid #8097b5;border-radius:6px;margin-top:5px;resize:vertical}
+.dark dialog textarea{background:#0e192e;color:white}
+dialog section{padding:14px 0;border-top:1px solid var(--line);margin:0;background:transparent}
+dialog summary{cursor:pointer;overflow-wrap:anywhere;font-weight:600}
+dialog .controls{position:sticky;bottom:0;padding:14px 0;background:inherit}
+@media(max-width:680px){.result{display:block}.result .evidence{padding-bottom:0}dialog{padding:16px}}
+</style>
+<div id="working" class="row">
+<button id="contextButton" aria-haspopup="dialog" onclick="openWorking()"></button>
+<small id="contextNotice" role="status"></small><label>Search in &nbsp;<select onchange="changeScope(this.value)"><option>Other projects</option><option>All memory</option><option>Current project</option></select></label>
+</div>
+<dialog aria-labelledby="contextTitle" id="contextEditor">
+<div class=row><h2 id=contextTitle>Working context</h2><button class="link end" onclick="editor.close()">Cancel</button></div>
+<p class=sub>Use these details to interpret my next question. Search scope stays separate.</p>
+<label>Project or repository<input id="projectName" placeholder="Project name or repository URL"></label>
+<label>What are you working on?<textarea id="taskText" rows=3 placeholder="Describe your task or the problem you want to solve"></textarea></label>
+<div class="row section"><h3>Included material</h3><button class="link end" onclick="emptyDraft()">Clear items</button></div>
+<div id="included"></div>
+<div class="row controls"><button class="primary wide" onclick="applyContext()">Apply context</button></div>
+<small>Offline preview · Changes last until reload. Example answers stay fixed.</small>
+</dialog>
+<script>
+const editor=$('#contextEditor'), materials=new Map()
+let project='Cortex',task='Prevent duplicate work when manual and scheduled ingests overlap.',included=new Map(),draft
+function pin(key,title,kind,text){
+ materials.set(key,{title,kind,text})
+ return '<button class=pin data-key="'+key+'" onclick="addMaterial(this)">'+(included.has(key)?'✓ In context':'＋ Add to context')+'</button>'
+}
+function syncContext(message=''){
+ $('#contextButton').textContent='Working context  ·  '+(project||task.slice(0,45)||'No project')+'  ·  '+included.size+' item'+(included.size===1?'':'s')+'  ▾'
+ $('#contextNotice').textContent=message?message+' · '+task:task
+ document.querySelectorAll('.pin').forEach(b=>b.textContent=included.has(b.dataset.key)?'✓ In context':'＋ Add to context')
+}
+function addMaterial(button){
+ const key=button.dataset.key
+ if(included.has(key))return openWorking()
+ included.set(key,{...materials.get(key),note:''})
+ syncContext('Added '+materials.get(key).title)
+}
+function openWorking(){
+ $('#projectName').value=project
+ $('#taskText').value=task
+ draft=structuredClone(included)
+ drawDraft()
+ editor.showModal()
+}
+function emptyDraft(){draft.clear();drawDraft()}
+function drawDraft(){
+ const list=$('#included')
+ list.textContent=draft.size?'':'Choose Add to context beside a result or answer to include it here.'
+ for(const [key,item] of draft){
+  const section=document.createElement('section')
+  section.innerHTML='<small></small><details><summary></summary><p class=sub></p></details><label>My note<input placeholder="Why is this relevant?"></label><button class=link>Remove</button>'
+  section.querySelector('small').textContent=item.kind
+  section.querySelector('summary').textContent=item.title
+  section.querySelector('p').textContent=item.text
+  const input=section.querySelector('input')
+  input.value=item.note
+  input.oninput=()=>item.note=input.value
+  section.querySelector('button').onclick=()=>{draft.delete(key);drawDraft()}
+  list.append(section)
+ }
+}
+function applyContext(){
+ project=$('#projectName').value.trim()
+ task=$('#taskText').value.trim()
+ included=draft
+ render();syncContext('Context updated')
+ editor.close()
+}
+document.querySelector('header').after(document.querySelector('#working'))
+syncContext()
+onhashchange=render;render()
+</script></html>

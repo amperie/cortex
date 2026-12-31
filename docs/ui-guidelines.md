@@ -61,7 +61,48 @@ Maintain a short project-specific UX profile (suggested `docs/ux/project-profile
 
 ## 3. Information architecture and progressive disclosure
 
-Provisional IA to validate in design, not a prescribed visual style or requirement to ship every destination:
+### 3.1 Research workflows and working context
+
+Use **Search · Ask · Explore · Projects · Ideas** as the primary navigation, with **Ingest · Admin** grouped separately. Start in Search with recent questions and shortcuts to resume work. Revisit a dedicated Home only if a distinct job emerges. The [interactive research prototype](ui-reference/research.html) illustrates the proposed flow using fixed examples. It is a design reference, not a claim of backend support.
+
+| Starting intent | Workspace | Successful outcome |
+| --- | --- | --- |
+| I remember seeing something | Search | Find the original by meaning or exact wording, verify it in context and select it for reuse. |
+| I want to understand something | Ask | Read a qualified answer, verify claims and follow up or investigate further. |
+| I want to discover what I have | Explore | Browse without a query, inspect a relationship and follow it to its sources. |
+| I need to resume a body of work | Projects | Recover decisions and unresolved questions and prepare the next task. |
+| I want to develop a thought | Ideas | Capture, connect, revise and decide what to pursue with a traceable history. |
+
+**Search.** Combine natural language and exact text with project, source, content type, topic and event-date filters. Show matching excerpts, source identity, dates and surrounding material. Preserve the query, filters, selection and place on return. Support individual selection and a frozen all-matches selection with count and exclusions. Offer Ask about selection, Find connections, Save selection and Add to context. Show what is included before using a large set.
+
+**Ask.** Keep recent, saved and unfinished threads beside the conversation. Answer retrieves and synthesizes. Investigate performs dependent checks and presents progress, supporting and conflicting evidence, gaps, stopping reason and resume action. Let a user deepen an answer without retyping the question. Keep scope and context revision with each turn. Follow-ups on selected results retain that frozen set unless the user explicitly changes it. Show exact cited excerpts in the shared inspector.
+
+**Explore.** Offer Topics, Library, Timeline and Connections over the same material. Support hierarchy browsing, original records, event chronology and an accessible relationship list with optional focused graph. Keep the selected object across views where possible. With a task set, offer Relevant to my work, including similar implementations, prior failures, reusable approaches, related ideas and possible analogies. Explain why each match matters, what happened, what differs, and show the evidence. Distinguish verified links from suggestions. Make connection discovery available from any selected material.
+
+**Three-level traversal in Explore.** Offer a Hierarchy view with a graph and equivalent list. Show immediate parents above the selected node and direct children below. Three levels describe the visible window, not the maximum depth. Recenter on activation, update the path and inspector, and keep Back, breadcrumbs and keyboard navigation available. At a root or leaf omit the missing level. For multiple parents preserve the route taken and expose alternative parents. Page dense sibling groups with counts. Keep the same focus when switching representations. On narrow screens prefer the list with the graph available on request.
+
+Use [structural relationships](../src/web/graph-hierarchy.mjs) for parentage. Label the relationship when it is not obvious. Similarity, shared sources and suggestions belong in Connections, never as invented ancestors. Show supporting records for the focus, allow Add to context without traversing, respect access and scope, and distinguish an empty branch from a loading failure. Test deep navigation, multiple parents, cycles, leaf-to-source return and restoring the previous focus.
+
+**Projects.** Show current state and freshness, decisions with rationale, open questions, changes since last visit, source material and related projects. Let users set the project as context, narrow to an area or task and prepare an inspectable context package for a coding agent. Include relevant prior implementations, constraints, guidance, preferences, mistakes and original references. Preview and edit before export or handoff. No automatic transmission.
+
+**Ideas.** Allow immediate capture without a project or source. Link highlighted passages, add personal notes, combine ideas and search for supporting and contradictory material. Preserve original wording, input revisions, later edits and the distinction between authored and generated content. Surface new evidence since last review. Track unfinished, developing, pursued, deferred and abandoned ideas with decision rationale. Saving an idea does not promote it to agent guidance.
+
+Compare the [search view](ui-reference/search.png), [expanded context editor](ui-reference/context.png) and [three-level traversal](ui-reference/hierarchy.png). The fictional scheduling scenario demonstrates interaction only. The prototype uses literal example search, a small hand-authored tree, a fixed Ask example and temporary in-page state. Named context storage, live retrieval, agent handoff and full idea history remain design requirements.
+
+#### Working context is independent of search scope
+
+Keep a compact, expandable bar across all five workspaces. Show the current project or task, included count, edit affordance and a separate search scope control. A user may start with only a task description. Accept projects, GitHub repositories or files, conversations, passages, documents, experiments, topics, saved ideas and frozen result sets. Support project, area and task specificity.
+
+- **Add to context** belongs beside each reusable result, excerpt, answer, finding, comparison, connection, project, idea and information box. Name the exact unit being added. A passage adds that passage, not its parent repository. A generated finding retains its label and citations. Provide a bulk action for selected items. Deduplicate by source, revision and range. Reflect inclusion at every occurrence. Announce additions without moving the reader.
+- **Expand** in place to view full contents, provenance, revision, inclusion status and personal notes. Edit the project, area and task, annotate or remove items, and clear the context. Apply changes explicitly or discard with Cancel or Escape. Return focus to the initiating control. Editing context never edits a source. Save named contexts and reopen or duplicate them. Explain size limits and omissions before use.
+- **Search in** defaults to all authorized memory. Allow current project, other projects, explicit projects or topics, selected evidence and exclusions. Adding context guides relevance and interpretation without changing eligibility. Show whether a cited source came from supplied context or retrieved results. Never count a context-only item as an independent match. A scope with no matches must stay empty until explicitly broadened.
+- **Continuity.** Preserve active context across research tabs. A new context affects future requests. Keep previous answers tied to their original inputs. Recheck permissions and source revisions before reuse. Flag stale, unavailable or withdrawn material without leaking restricted content. Keep sensitive text out of URLs. Ingest and Admin do not inherit research filters or authorization from context.
+
+**Acceptance journey.** Set Cortex as the project and overlapping scheduled jobs as the task. Search other projects for previous solutions. Inspect a result, add the passage twice from different surfaces and verify one entry. Edit its note, cancel a removal, then ask about the relevant differences. Follow a suggested connection, save an idea with evidence and return to the original search. Verify that project exclusions, selection and scroll survive. Repeat with no matches, withdrawn evidence, keyboard only and narrow screens.
+
+### 3.2 Supporting capabilities and operational navigation
+
+Provide these capabilities within the workspaces above and the two operational tabs:
 
 - **Search / Ask / Investigate:** one coherent entry with explicit intent/mode and authorized project/time scope. Search returns ranked evidence; Ask synthesizes; Investigate performs bounded dependent checks. Do not imply these are identical.
 - **Explore:** search results, projects, records, focused relationships and evidence; same source inspector for result excerpts and answer citations; optional graph with equivalent list.
