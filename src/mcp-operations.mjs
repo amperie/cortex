@@ -28,7 +28,7 @@ export const operations=[
   ['admin','drive_connect','POST','drive','Import the selected Drive folder into the configured Cortex account.',{folder:str}],
   ['admin','drive_disconnect','POST','drive','Stop syncing the Drive connection for the configured Cortex account.',none],
   ['admin','watched_folders','GET','watched-folders','List watched source folders and eligible workspace workers.',none],
-  ['admin','save_watched_folder','POST','watched-folders','Configure a workspace source folder under the worker inbox.',{id:opt,device:str,folder:str,origin:opt,kind:z.enum(['markdown','claude-export','chatgpt-export']),enabled:z.boolean()}],
+  ['admin','save_watched_folder','POST','watched-folders','Configure a workspace source folder under the worker inbox.',{id:opt,device:str,folder:str,origin:opt,kind:z.enum(['files','markdown','claude-export','chatgpt-export']),enabled:z.boolean()}],
   ['admin','databases','GET','databases','List preserved ingest databases and releases.',none],
   ['admin','delete_ingest','POST','delete-ingest','Permanently delete the named saved ingest. Confirmation must equal its exact name.',{name:str,confirm:str}],
   ['admin','ingest_sources','GET','manual-ingest','List configured sources and manual ingest status.',none],

@@ -157,6 +157,27 @@ test(
           ).rows[0].title,
           "",
         );
+        const folder=await (await post("watched-folders",admin,{device:"fixture",kind:"files",folder:account,enabled:true})).json();
+        const policy=await (await post("policy",worker,{inbox:true})).json();
+        const file={folderId:folder.id,path:"sub/example.bin",revision:policy.revision,base64:"AP8=",metadata:[{folderId:folder.id,path:"metadata.md",body:"project: Fixtures"}]};
+        const saved=await post("folder-file",worker,file);
+        assert.equal(saved.status,200);
+        const {id:documentId}=await saved.json();
+        assert.deepEqual(Buffer.from(await (await post("original",admin,{documentId})).arrayBuffer()),Buffer.from([0,255]));
+        const source=(await db.query("SELECT folder_source FROM documents WHERE account=$1 AND id=$2",[account,documentId])).rows[0].folder_source;
+        assert.equal(source.project,"Fixtures");
+        assert.equal((await post("folder-file",worker,{...file,account:"another-account"})).status,403);
+        const entry={id:"picker",title:"Saved conversation",project:"P",archived:true};
+        assert.equal((await post("worker-picker",worker,{chats:[entry]})).status,200);
+        assert.deepEqual((await db.query("SELECT chats FROM worker_chat_libraries WHERE device='fixture' AND account=$1",[account])).rows[0].chats,[entry]);
+        const registry=await (await fetch(base+'/api/agent-settings',{headers:{Authorization:'Bearer '+admin}})).json();
+        const profile=registry.agents.find(a=>a.settings.device==='fixture');
+        const settings={...profile.settings,revision:0,pickerEnabled:false,pollSeconds:10};
+        assert.equal((await post('agent-settings',admin,settings)).status,200);
+        assert.equal((await post('agent-settings',admin,settings)).status,409);
+        const applied=await (await post('agent-config',worker,{})).json();
+        assert.equal(applied.pickerEnabled,false);assert.equal(applied.pollSeconds,10);
+        assert.equal((await fetch(base+'/api/agent-package?device=fixture',{headers:{Authorization:'Bearer '+admin}})).status,200);
       } finally {
         await db.end();
       }

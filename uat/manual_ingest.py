@@ -7,6 +7,8 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import time
+import uuid
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -58,17 +60,28 @@ def catalog(db, config, home, corpus):
     grants=config.get("workerGrants",{})
     account=os.environ["CORTEX_CORPUS_ACCOUNT"]
     owner=next((k for k,v in grants.items() if account in v["accounts"]),None)
-    if mount:=config.get("localCodex",{}).get("mountPath"):
+    libraries=db.execute("SELECT device,account,chats,seen FROM worker_chat_libraries ORDER BY device,account").fetchall()
+    enrollments=set(db.execute("SELECT device,account FROM agent_enrollments"))
+    for device_id,ac,chats,seen in libraries:
+        if ac not in grants.get(device_id,{}).get("accounts",[]) and (device_id,ac) not in enrollments:continue
+        add("worker-codex",[device_id,ac],"Codex library on "+device_id,ac,(device_id,),unavailable="" if chats else "No conversations reported")
+        next(reversed(sources.values()))[0].update(chats=chats,count=len(chats),detail=f"Windows agent · Last seen {seen:%Y-%m-%d %H:%M %Z}")
+    if (mount:=config.get("localCodex",{}).get("mountPath")) and not any(d==owner and ac==account for d,ac,_,_ in libraries):
         root=Path(mount)
         available=any((root/d).is_dir() for d in ("sessions","archived_sessions"))
         feed=dict(kind="codex-local",account=account,sessionLibrary=True,includeCompressed=True)
         add("codex-local",str(root),"Local Codex chats",account,(owner,root,feed),
-            unavailable=f"Windows library offline. Mount sessions and archived_sessions under {root}, then refresh sources." if not available else "" if owner else "Workspace has no worker grant")
+            unavailable=f"Start the Windows agent and refresh sources, or mount the session folders under {root}." if not available else "" if owner else "Workspace has no worker grant")
     for root in sorted((corpus/"real").glob("*")):
         if root.is_dir():
             add("codex-local",str(root),"Frozen chats · "+root.name,account,(owner,root,dict(kind="codex-local",account=account)),
                 "Exact project","" if owner else "Workspace has no worker grant")
     labels={(t["account"],t["tracking_uri"]):t["label"] for t in config.get("mlflowTrackers",[])}
+    for ac,login,repos in db.execute("SELECT account,login,repositories FROM github_connections ORDER BY account"):
+        for repo in repos:
+            add("github-repo",[ac,repo["id"]],repo["name"],ac,repo["id"],opt_in=True)
+            visibility="Private" if repo["private"] else "Public"
+            next(reversed(sources.values()))[0]["detail"]=f'{visibility} · {repo["branch"]} · GitHub user {login} · Workspace {ac}'
     trackers={key:{} for key in labels}
     for name,source in config.get("syncSources",{}).items():
         trackers.setdefault((source["account"],source["tracking_uri"]),{})[str(source["experiment_id"])]=source
@@ -123,6 +136,7 @@ def catalog(db, config, home, corpus):
     for ac,folder,title,connected in db.execute("SELECT account,folder,title,credential IS NOT NULL FROM drive_connections"):
         add("drive-api",[ac,folder],title,ac,folder,unavailable="" if connected else "Reconnect Google Drive")
     for fid,dev,ac,kind,folder,enabled,origin in db.execute("SELECT id,device,account,kind,folder,enabled,origin FROM watched_folders"):
+        if kind=="files":continue  # Uploaded continuously by the enrolled workstation.
         inbox=config.get("workers",{}).get(dev,{}).get("inboxRoot","/mnt/cortex-inbox")
         root=hostpath(inbox) if dev==device else None
         reason="Folder disabled" if not enabled else "" if root and (root/folder).is_dir() else "Runs on its enrolled worker"
@@ -204,16 +218,21 @@ def execute(job, sources, live, home, status):
         kind=meta["kind"]
         status("Checking source",meta["label"])
         if "chatIds" in meta:
-            import requests
-            grant=read_config()["workerGrants"][data[0]]
-            token=os.environ[grant["tokenEnv"]] if grant.get("tokenEnv") else json.loads(os.environ["WORKERS"])[data[0]]["token"]
-            policy=requests.post(os.environ["CORTEX_API_URL"]+"/api/policy",json={"account":meta["account"]},
-                                 headers={"Authorization":"Bearer "+token},timeout=15)
-            policy.raise_for_status()
-            if not name:
+            if kind=="worker-codex":
+                ac=meta["account"]
+                chats=dict(live.execute("SELECT id,choice FROM chats WHERE account=%s AND choice IS NOT NULL",(ac,)))
+                projects=dict(live.execute("SELECT project,choice FROM projects WHERE account=%s",(ac,)))
+            else:
+                import requests
+                grant=read_config()["workerGrants"][data[0]]
+                token=os.environ[grant["tokenEnv"]] if grant.get("tokenEnv") else json.loads(os.environ["WORKERS"])[data[0]]["token"]
+                policy=requests.post(os.environ["CORTEX_API_URL"]+"/api/policy",json={"account":meta["account"]},
+                                     headers={"Authorization":"Bearer "+token},timeout=15)
+                policy.raise_for_status()
                 rules=policy.json()
                 chats={c["id"]:c["choice"] for c in rules["chats"]}
                 projects={p["project"]:p["choice"] for p in rules["projects"]}
+            if not name:
                 ids=set(meta["chatIds"])
                 for chat in meta["chats"]:
                     if chat["id"] in ids:
@@ -253,6 +272,9 @@ def execute(job, sources, live, home, status):
                 from mlflow import MlflowClient
                 MlflowClient(tracking_uri=data["tracking_uri"]).get_experiment(data["experiment_id"])
             amount="connected"
+        elif kind=="github-repo":
+            server("node","src/ingestion/manual-github.mjs",meta["account"],data,"--check",env={})
+            amount="Repository and default branch verified"
         elif kind=="drive-api":
             server("node","src/ingestion/manual-drive.mjs",meta["account"],data,"--check",env={})
             amount="folder access verified"
@@ -296,8 +318,8 @@ def execute(job, sources, live, home, status):
             with psycopg.connect(dsn) as db:db.execute((release/"deploy/passage-embeddings.sql").read_text())
         with psycopg.connect(dsn,autocommit=True) as target:
             for meta,data,scope in work:
-                status("Importing",meta["label"])
-                import_one(target,meta,data,scope,home,name,key,dsn)
+                status("Waiting for Windows agent" if meta["kind"]=="worker-codex" else "Importing",meta["label"])
+                import_one(target,meta|{"requestId":job["id"]},data,scope,home,name,key,dsn)
         status("Indexing",name or "Live database")
         env={"DATABASE_URL":dsn, "CORTEX_EMBED_REVISION":os.environ["CORTEX_EMBED_REVISION"]}
         if name:env["CORTEX_HINDSIGHT_BANK"]=name
@@ -316,7 +338,18 @@ def server(*args,env):
 
 def import_one(db,meta,data,scope,home,name,key,dsn):
     kind=meta["kind"];account=meta["account"]
-    if kind.startswith(("mlflow-","mongo-")):
+    if kind=="worker-codex":
+        ident=str(uuid.uuid4())
+        with psycopg.connect(os.environ["DATABASE_URL"],autocommit=True) as control:
+            control.execute("INSERT INTO worker_chat_requests(id,request_id,device,account,database_name,chat_ids,writer_key) VALUES(%s,%s,%s,%s,%s,%s::jsonb,%s)",(ident,meta["requestId"],data[0],account,name,json.dumps(meta["chatIds"]),key if name else ""))
+            try:
+                while True:
+                    outcome=control.execute("SELECT outcome FROM worker_chat_requests WHERE id=%s",(ident,)).fetchone()[0]
+                    if outcome=="completed":break
+                    if outcome:raise ValueError(outcome)
+                    time.sleep(2)
+            finally:control.execute("DELETE FROM worker_chat_requests WHERE id=%s",(ident,))
+    elif kind.startswith(("mlflow-","mongo-")):
         from mlflow_mongo import sync
         sync({k:v for k,v in data.items() if k!="enabled"},db,meta["datasets"])
     elif kind=="w11-drive":
@@ -334,6 +367,8 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
         with db.transaction():ingest(db,root,account,m|{"items":items})
     elif kind.startswith("saved-"):
         server("node","src/ingestion/manual-documents.mjs",account,data,scope,env={"CORTEX_TARGET_DSN":dsn})
+    elif kind=="github-repo":
+        server("node","src/ingestion/manual-github.mjs",account,data,env={"CORTEX_TARGET_DSN":dsn})
     elif kind=="drive-api":
         server("node","src/ingestion/manual-drive.mjs",account,data,env={"CORTEX_TARGET_DSN":dsn})
     elif kind=="folder-markdown":
@@ -388,6 +423,7 @@ def process_request(home,control):
                 receipt=control/"manual-status.json"
                 last=json.loads(receipt.read_bytes()) if receipt.exists() else {}
                 if last.get("id")==job["id"]:
+                    live.execute("DELETE FROM worker_chat_requests WHERE request_id=%s",(job["id"],))
                     if last["phase"] in ("Failed","Completed"):return
                     row=live.execute("SELECT status FROM ingest_runs WHERE name=%s AND manual_request->>'id'=%s",(job["name"],job["id"])).fetchone()
                     if row==("ready",):

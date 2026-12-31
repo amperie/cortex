@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {mkdtemp,mkdir,writeFile,rm,readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {join,dirname} from 'node:path';
+import {tmpdir} from 'node:os';
+import {execFile,spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {randomUUID} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
+import {promisify} from 'node:util';
+import {unzipSync} from 'fflate';
+import {agentDownload} from '../src/agent/download.mjs';
+import {agentDefaults,packageConfig} from '../src/agent/settings.mjs';
+
+test('private deployment enrolls a second workstation and provides its configured package',{skip:!process.env.TEST_DATABASE_URL},async()=>{
+  const probe=createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));
+  const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
+  const origin='http://127.0.0.1:'+port,account='test-'+randomUUID(),device='mac-'+randomUUID();
+  const child=spawn(process.execPath,['src/server.mjs'],{stdio:'ignore',env:{...process.env,
+    PORT:String(port),DATABASE_URL:process.env.TEST_DATABASE_URL,CORTEX_NO_AUTH:'1',WORKERS:JSON.stringify({fixture:{accounts:[account]}})}});
+  const exit=once(child,'exit');
+  try{
+    for(let n=0;n<100;n++){try{await fetch(origin);break}catch{await delay(100)}}
+    const post=body=>fetch(origin+'/api/agent-settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    assert.equal((await post({action:'enroll',account,device})).status,201);
+    const registry=await (await fetch(origin+'/api/agent-settings')).json();
+    const profile=registry.agents.find(p=>p.settings.device===device);
+    assert.deepEqual(profile.accounts,[account]);
+    assert.equal((await post({...profile.settings,revision:0,url:origin,inboxRoot:'/Users/demo/Research'})).status,200);
+    const zip=await (await fetch(origin+'/api/agent-package?device='+device)).arrayBuffer();
+    const files=unzipSync(new Uint8Array(zip)),config=JSON.parse(Buffer.from(files['worker.json']));
+    assert.equal(config.device,device);assert.equal(config.inboxRoot,'/Users/demo/Research');assert.ok(files['mac-agent.sh']);
+    assert.equal((await (await fetch(origin+'/api/watched-folders')).json()).workers.some(w=>w.device===device),true);
+  }finally{child.kill();await exit}
+});
+
+test('downloaded agent reports both libraries, imports selected IDs and watches nested files',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'cortex-agent-')),calls=[];
+  let assigned=false;
+  const server=createServer(async(req,res)=>{
+    const parts=[];for await(const part of req)parts.push(part);
+    const body=JSON.parse(Buffer.concat(parts)),op=req.url.split('/').pop();
+    calls.push({op,body,headers:req.headers});
+    let result={};
+    if(op==='worker-picker'&&body.chats&&!assigned){
+      assigned=true;result={id:'job',database:'ingest_test',chatIds:['archived'],writerKey:'fixture'};
+    }
+    if(op==='policy')result={revision:'1',chats:[],projects:[],folders:[{id:'1',kind:'files',folder:'notes',origin:'test'}]};
+    if(op==='discover')result={revision:'1',effective:'include',import_mode:'full'};
+    if(op==='import')result={skipped:[]};
+    res.end(JSON.stringify(result));
+  });
+  try{
+    const defaults=agentDefaults('w11','demo','http://localhost');
+    for(const [name,bytes] of Object.entries(unzipSync(await agentDownload(packageConfig(defaults))))){
+      const file=join(dir,name);await mkdir(dirname(file),{recursive:true});await writeFile(file,bytes);
+    }
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    for(const [folder,id] of [['sessions','active'],['archived_sessions','archived']]){
+      await mkdir(join(dir,folder));
+      await writeFile(join(dir,folder,'rollout-'+id+'.jsonl'),[
+        {type:'session_meta',payload:{id,cwd:'demo',thread_name:id}},
+        {type:'event_msg',payload:{type:'user_message',message:id}}
+      ].map(x=>JSON.stringify(x)).join('\n'));
+    }
+    const notes=join(dir,'notes');await mkdir(join(notes,'sub'),{recursive:true});
+    await writeFile(join(dir,'.codex-global-state.json'),JSON.stringify({'projectless-thread-ids':['archived']}));
+    await writeFile(join(notes,'metadata.md'),'Root description');
+    await writeFile(join(notes,'sub','metadata.md'),'project: Demo');
+    await writeFile(join(notes,'sub','sample.bin'),Buffer.from([0,255]));
+    const conf={...packageConfig(defaults),url:'http://127.0.0.1:'+server.address().port,inboxRoot:dir,codexHome:dir,checkpoint:join(dir,'state')};
+    await writeFile(join(dir,'worker.json'),JSON.stringify(conf));
+    const run=()=>promisify(execFile)(process.execPath,['src/worker.mjs','worker.json','--once'],{cwd:dir});
+    await run();await run();
+    assert.deepEqual(calls.find(c=>c.body.chats).body.chats.map(c=>[c.id,c.archived]),[['active',false],['archived',true]]);
+    assert.equal(calls.find(c=>c.body.chats).body.chats.find(c=>c.id==='archived').projectless,true);
+    assert.deepEqual(calls.filter(c=>c.op==='import').map(c=>[c.body.id,c.headers['x-cortex-device'],c.headers['x-cortex-database']]),[['archived','w11','ingest_test']]);
+    assert.equal(calls.find(c=>c.body.outcome)?.body.outcome,'completed');
+    const files=calls.filter(c=>c.op==='folder-file');
+    assert.equal(files.length,1);assert.equal(files[0].body.base64,'AP8=');
+    assert.deepEqual(files[0].body.metadata.map(m=>m.body),['Root description','project: Demo']);
+    await writeFile(join(notes,'metadata.md'),'Updated description');
+    await run();
+    assert.equal(calls.filter(c=>c.op==='folder-file').at(-1).body.metadata[0].body,'Updated description');
+  }finally{server.close();await rm(dir,{recursive:true,force:true})}
+});
+
+test('browser selects and clears Untitled separately from named projects',{skip:!process.env.CORTEX_BROWSER},async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'cortex-picker-ui-'));
+  try{
+    const ui=await readFile(new URL('../src/web/ui.html',import.meta.url),'utf8');
+    const form=ui.match(/<section id="ingest"[\s\S]+?<\/section>/)[0].replace(' hidden','');
+    const script=await readFile(new URL('../src/web/manual-ingest.js',import.meta.url),'utf8');
+    const chats=[{id:'a',project:'Project',title:'Named',archived:false},{id:'b',project:'some directory',title:'Loose',projectless:true,archived:true}];
+    const data={sources:[{kind:'worker-codex',label:'Windows',id:'source',count:2,chats},{kind:'github-repo',label:'demo/repo',id:'repo-id',optIn:true}]};
+    const profiles={agents:[{settings:agentDefaults('w11','demo','http://localhost'),accounts:['demo'],revision:0}]};
+    const html=form+'<pre id="result"></pre><script>async function api(path){return path==="agent-settings"?'+JSON.stringify(profiles)+':'+JSON.stringify(data)+'}</script><script>'+script+'</script>'+ `
+      <script>
+        document.querySelector('#ingest').dispatchEvent(new Event('ingest-open'));
+        setTimeout(()=>{
+          const out=document.querySelector('#result');
+          try{
+            const groups=[...document.querySelectorAll('.source-row details details')];
+            const loose=groups.find(g=>g.querySelector('summary').textContent==='Untitled');
+            const named=groups.find(g=>g.querySelector('summary').textContent==='Project');
+            loose.querySelector('button').click();
+            if(!loose.querySelector('input').checked||named.querySelector('input').checked)throw Error('Group selection');
+            named.querySelector('input').click();loose.querySelectorAll('button')[1].click();
+            if(loose.querySelector('input').checked||!named.querySelector('input').checked)throw Error('Independent selection');
+            if(!document.querySelector('#agent-download').href.includes('device=w11'))throw Error('Device download');
+            const repo=document.querySelector('.source[value="repo-id"]');
+            if(repo.checked)throw Error('Unexpected repository selection');
+            repo.click();
+            if(!document.querySelector('#ingest-preview').textContent.includes('demo/repo'))throw Error('Repository selection');
+            out.textContent='picker passed';
+          }catch(e){out.textContent=e.message}
+        },100);
+      </script>`;
+    const page=join(dir,'picker.html');await writeFile(page,html);
+    const result=await promisify(execFile)(process.env.CORTEX_BROWSER,['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--user-data-dir='+join(dir,'profile'),'--virtual-time-budget=1500','--dump-dom',pathToFileURL(page).href],{windowsHide:true,timeout:30000});
+    assert.match(result.stdout,/<pre id="result">picker passed<\/pre>/);
+  }finally{await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
+});

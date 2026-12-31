@@ -2,6 +2,58 @@
   const tab=document.querySelector('#ingest'),form=tab.querySelector('form'),list=form.querySelector('#ingest-sources');
   const status=form.querySelector('output'),run=form.querySelector('#ingest-run'),name=form.elements.databaseName;
   const preset=document.querySelector('#ingest-preset');
+  const agent=document.querySelector('#agent-settings'),fields=agent.elements,download=document.querySelector('#agent-download');
+  const enrollment=document.querySelector('#agent-enrollment'),enrollForm=enrollment.querySelector('form');
+  let profiles=[];
+  function selectAgent(){
+    const profile=profiles.find(p=>p.settings.device===fields.device.value);
+    if(!profile){download.removeAttribute('href');return}
+    fields.account.replaceChildren(...profile.accounts.map(a=>new Option(a,a)));
+    for(const [key,value] of Object.entries(profile.settings)){
+      if(fields[key].type==='checkbox')fields[key].checked=value;
+      else fields[key].value=value;
+    }
+    download.href='/api/agent-package?device='+encodeURIComponent(fields.device.value);
+  }
+  async function loadAgents(){
+    try{
+      const state=await api('agent-settings');
+      profiles=state.agents;enrollment.hidden=!state.canEnroll;
+      enrollForm.elements.account.replaceChildren(...[...new Set(profiles.flatMap(p=>p.accounts))].map(a=>new Option(a,a)));
+      const preferred=fields.device.value||'w11';
+      fields.device.replaceChildren(...profiles.map(p=>new Option(p.settings.device,p.settings.device)));
+      if(profiles.some(p=>p.settings.device===preferred))fields.device.value=preferred;
+      selectAgent();
+    }catch(e){agent.querySelector('output').textContent=e.message}
+  }
+  fields.device.onchange=selectAgent;
+  enrollForm.onsubmit=async e=>{
+    e.preventDefault();
+    const data=Object.fromEntries(new FormData(enrollForm));
+    try{
+      await api('agent-settings',{action:'enroll',...data});await loadAgents();
+      fields.device.value=data.device;selectAgent();enrollment.open=false;
+    }catch(error){enrollForm.querySelector('output').textContent=error.message}
+  };
+  agent.oninput=event=>{
+    if(event.target===fields.device)return;
+    download.removeAttribute('href');
+    agent.querySelector('output').textContent='Save settings to update the download.';
+  };
+  agent.onsubmit=async event=>{
+    event.preventDefault();
+    const profile=profiles.find(p=>p.settings.device===fields.device.value);
+    if(!profile)return;
+    const data={...Object.fromEntries(new FormData(agent)),revision:profile.revision,pollSeconds:Number(fields.pollSeconds.value)};
+    for(const box of agent.querySelectorAll('[type=checkbox]'))data[box.name]=box.checked;
+    try{
+      const {revision}=await api('agent-settings',data);
+      const {revision:previous,...settings}=data;
+      Object.assign(profile,{revision,settings});
+      selectAgent();
+      agent.querySelector('output').textContent='Saved settings for '+data.device;
+    }catch(e){agent.querySelector('output').textContent=e.message}
+  };
   const defaults=()=>'ingest_'+new Date().toISOString().replace(/[-:]/g,'').replace('T','_').slice(0,15)+'_'+Math.random().toString(36).slice(2,8);
   name.value=defaults();
   let signature, busy=false,poll,requesting=false,generation=0;
@@ -75,7 +127,7 @@
       else if(drive)void browse('',true);
     }
     const sections=new Map();
-    const group=s=>s.kind.startsWith('mlflow-')?'MLflow experiments':s.kind==='mongo-states'?'MongoDB collections':
+    const group=s=>s.kind==='github-repo'?'GitHub repositories':s.kind.startsWith('mlflow-')?'MLflow experiments':s.kind==='mongo-states'?'MongoDB collections':
       s.chats||/codex|export/.test(s.kind)?'Conversations':s.kind.startsWith('saved-')?'Cortex archive':
       s.kind.includes('drive')?'Google Drive':'Worker folders';
     for(const s of sources){
@@ -84,22 +136,32 @@
       row.className='source-row';c.className='source';c.dataset.label=s.label;c.dataset.count=s.count??'';
       c.dataset.reading=String(s.readingFolder===true);c.dataset.test=String(s.testPreset===true);c.dataset.optIn=String(s.optIn===true);c.type='checkbox';c.value=s.id;c.disabled=!!s.unavailable;c.checked=!c.disabled && (prior.get(s.id)?.checked??(!s.optIn && (preset.value==='all'||(preset.value==='test'&&s.testPreset)||(preset.value==='reading'&&s.readingFolder))));
       const meaning={'codex-local':'Codex conversations','chatgpt-export':'ChatGPT export','claude-export':'Claude export','mounted-drive':'Frozen Drive snapshot','folder-markdown':'Markdown folder','mlflow-runs':'Experiment runs','mlflow-metrics':'Metric history','mongo-states':'Published research states','saved-website':'Saved web pages','saved-pdf':'Saved PDFs','drive-api':'Connected Drive folder'};
-      const type=meaning[s.kind]||s.kind;
-      label.append(c,' '+s.label+(['mlflow-experiment','mongo-states'].includes(s.kind)?'':' · '+type)+(s.count!=null?' · '+s.count+(s.chats?' chats':' items'):''));row.append(label);
+      const type=s.kind==='worker-codex'?'Windows agent conversations':meaning[s.kind]||s.kind;
+      label.append(c,' '+s.label+(['github-repo','mlflow-experiment','mongo-states'].includes(s.kind)?'':' · '+type)+(s.count!=null?' · '+s.count+(s.chats?' chats':' items'):''));row.append(label);
       if(s.chats?.length){
         const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Choose conversations';details.append(summary);
         const search=document.createElement('input');search.type='search';search.placeholder='Find a conversation';
         search.setAttribute('aria-label','Find a conversation in '+s.label);details.append(search);
         const boxes=[],projects=new Map();
         const library=s.chats.some(chat=>chat.archived!==undefined);
-        for(const chat of library?[...s.chats].sort((a,b)=>a.project.localeCompare(b.project)):s.chats){
+        const groupKey=chat=>chat.projectless||chat.project==='Unassigned'?'':chat.project;
+        for(const chat of library?[...s.chats].sort((a,b)=>groupKey(a).localeCompare(groupKey(b))||a.title.localeCompare(b.title)):s.chats){
           let parent=details;
           if(library){
-            if(!projects.has(chat.project)){
+            const key=groupKey(chat);
+            if(!projects.has(key)){
               const project=document.createElement('details'),heading=document.createElement('summary');
-              heading.textContent=chat.project;project.append(heading);details.append(project);projects.set(chat.project,project);
+              heading.textContent=key||'Untitled';project.append(heading);details.append(project);projects.set(key,project);
+              for(const [label,value] of [['Select all',true],['Clear selection',false]]){
+                const button=document.createElement('button');button.type='button';button.textContent=label;
+                button.onclick=()=>{
+                  for(const box of project.querySelectorAll('input[type=checkbox]'))box.checked=value;
+                  c.checked=boxes.some(b=>b.checked);preset.value='custom';update();
+                };
+                project.append(button);
+              }
             }
-            parent=projects.get(chat.project);
+            parent=projects.get(key);
           }
           const item=document.createElement('label'),box=document.createElement('input');
           box.type='checkbox';box.value=chat.id;box.checked=prior.has(s.id)?prior.get(s.id).chats.has(chat.id):c.checked;
@@ -129,8 +191,8 @@
       if(!sections.has(name)){
         const section=document.createElement('section'),heading=document.createElement('h3');
         heading.textContent=name;section.append(heading);list.append(section);sections.set(name,section);
-        if(name==='MLflow experiments'){
-          const search=document.createElement('input');search.type='search';search.placeholder='Find an MLflow experiment';
+        if(name==='MLflow experiments'||name==='GitHub repositories'){
+          const search=document.createElement('input');search.type='search';search.placeholder=name==='GitHub repositories'?'Find a GitHub repository':'Find an MLflow experiment';
           search.setAttribute('aria-label',search.placeholder);
           search.oninput=()=>{for(const item of section.querySelectorAll('.source-row'))item.hidden=!item.textContent.toLowerCase().includes(search.value.trim().toLowerCase())};
           section.append(search);
@@ -156,6 +218,7 @@
     try{await api('manual-ingest',{action:'refresh'});await load()}catch(error){status.textContent=error.message}
   }
   tab.addEventListener('ingest-open',()=>{
+    void loadAgents();
     clearInterval(poll);void refresh();
     poll=setInterval(()=>{if(tab.hidden)clearInterval(poll);else void load()},3000);
   });

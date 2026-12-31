@@ -173,7 +173,6 @@ find.onsubmit=async e=>{
 
 async function loadFolders(){
   const form=document.querySelector('#folder-settings'),controls=form.elements,status=document.querySelector('#folder-status'),list=document.querySelector('#folder-list');
-  if(databaseSelection){status.replaceChildren(el('a','Configure watched folders in the live database'));status.firstChild.href='/#admin';return}
   try{
     const {workers,folders}=await api('watched-folders');
     list.replaceChildren();form.hidden=!workers.length;

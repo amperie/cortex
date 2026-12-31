@@ -10,8 +10,14 @@ import {
 import { dirname, resolve, join } from "node:path";
 import { createHash } from "node:crypto";
 import {syncMarkdown} from './ingestion/markdown-source.mjs';
+import {syncFiles} from './ingestion/folder-files.mjs';
 import {inboxPath} from "./ingestion/watched-folders.mjs";
-import { scan } from "./ingestion/sources.mjs";
+import { scan,localLibrary } from "./ingestion/sources.mjs";
+import {homedir,tmpdir} from 'node:os';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {fileURLToPath} from 'node:url';
 import { original } from "./ingestion/attachments.mjs";
 import {log} from './logging.mjs';
 const workerId=process.env.CORTEX_WORKER_ID;
@@ -27,7 +33,7 @@ if (
     (!process.env.WORKER_TOKEN || ["localhost", "127.0.0.1","[::1]"].includes(url.hostname)))))
 )
   throw Error("Configure an HTTP or HTTPS worker URL; tokens require HTTPS or loopback");
-const state = resolve(conf.checkpoint || "worker-checkpoint.json");
+const state = resolve(conf.checkpoint || (conf.pickerAccount?join(homedir(),'.cortex','worker-checkpoint.json'):"worker-checkpoint.json"));
 let cache = {};
 if (!probe) {
   try {
@@ -43,7 +49,7 @@ async function api(path, body) {
       ...(conf.manual && process.env.CORTEX_RUN_KEY && {'x-cortex-run-key':process.env.CORTEX_RUN_KEY}),
       ...(conf.database && {"x-cortex-database":conf.database}),
       ...(process.env.WORKER_TOKEN && {Authorization:"Bearer "+process.env.WORKER_TOKEN}),
-      ...(workerId && {'x-cortex-device':workerId}),
+      ...((workerId||conf.device) && {'x-cortex-device':workerId||conf.device}),
       "Content-Type": "application/json",
     },
     body: body && JSON.stringify(body),
@@ -174,12 +180,42 @@ async function upload(chat,account,revision,feed,policy){
   if(state.dirty)await flush(true);
   return {pending,uploaded,skipped};
 }
+async function servePicker(){
+  const account=conf.pickerAccount,root=conf.codexHome||process.env.CODEX_HOME||join(homedir(),'.codex');
+  const feed={account,root,kind:'codex-local',sessionLibrary:true};
+  const chats=[];
+  for await(const {id,title,project,archived,projectless} of localLibrary(feed))chats.push({id,title,project,archived,projectless});
+  const job=await api('worker-picker',{account,chats});
+  if(!job.id)return;
+  const dir=await mkdtemp(join(tmpdir(),'cortex-picker-'));
+  try{
+    const path=join(dir,'job.json');
+    const options={manual:true,device:workerId||conf.device,url:conf.url,database:job.database,checkpoint:join(dir,'state'),chatIds:job.chatIds,feeds:[{...feed,chatIds:job.chatIds}]};
+    await writeFile(path,JSON.stringify(options),{mode:0o600});
+    const env={...process.env,CORTEX_RUN_KEY:job.writerKey};
+    delete env.CORTEX_WORKER_ID;
+    let outcome='completed';
+    try{await promisify(execFile)(process.execPath,[fileURLToPath(import.meta.url),path,'--once'],{env,windowsHide:true})}
+    catch{outcome='Selected conversations could not all be imported'}
+    await api('worker-picker',{account,id:job.id,outcome});
+  }finally{await rm(dir,{recursive:true,force:true})}
+}
 async function cycle() {
+  if(conf.managed&&!probe){
+    try{
+      const settings=await api('agent-config',{account:conf.pickerAccount});
+      Object.assign(conf,settings);
+      if(conf.enabled===false)return;
+    }catch(error){log.warn('capture.settings_unavailable',{reason:error.message});if(process.argv.includes('--once'))process.exitCode=1;return}
+  }
   const selected=conf.manual && conf.chatIds ? new Set(conf.chatIds) : null;
   let revision;
   const applied=new Map();
   const staticFeeds=conf.feeds||[];
-  const inboxRoot=conf.inboxRoot||process.env.CORTEX_INBOX_ROOT||(process.platform==='win32'?null:'/mnt/cortex-inbox');
+  const inboxRoot=conf.foldersEnabled!==false&&(conf.inboxRoot||process.env.CORTEX_INBOX_ROOT||(conf.pickerAccount?join(homedir(),'Cortex Inbox'):process.platform==='win32'?null:'/mnt/cortex-inbox'));
+  if(conf.pickerAccount&&conf.pickerEnabled!==false&&!probe){
+    try{await servePicker()}catch(e){log.warn('capture.picker_failed',{reason:e.message});if(process.argv.includes('--once'))process.exitCode=1}
+  }
   const accounts=new Set([...(conf.inboxAccounts||[]),...staticFeeds.map(f=>f.account)]);
   const feeds=[...staticFeeds],scheduled=new Set();
   if(!probe && !conf.database && inboxRoot)for(const account of accounts){
@@ -192,6 +228,13 @@ async function cycle() {
       turns = 0,
       errors = 0;
     try {
+      if(feed.files){
+        revision=feed.revision;
+        errors=await syncFiles(inboxRoot,{...feed.files,account:feed.account},cache,body=>api('folder-file',{...body,account:feed.account,revision}));
+        await api('health',{account:feed.account,kind:'files',errors,folderId:feed.files.id,revision});
+        if(errors&&process.argv.includes('--once'))process.exitCode=1;
+        continue;
+      }
       if(feed.markdown){
         revision=feed.revision;
         try{
@@ -219,7 +262,7 @@ async function cycle() {
           scheduled.add(feed.account);
           const markdown=(p.folders||[]).filter(f=>f.kind==='markdown');
           if(markdown.length)feeds.push({account:feed.account,markdown,kind:'markdown',revision});
-          for(const f of (p.folders||[]).filter(f=>f.kind!=='markdown'))feeds.push({account:feed.account,folderId:f.id,kind:f.kind,folder:f.folder,lastScan:f.checked,revision});
+          for(const f of (p.folders||[]).filter(f=>f.kind!=='markdown'))feeds.push({account:feed.account,folderId:f.id,kind:f.kind,folder:f.folder,lastScan:f.checked,revision,...(f.kind==='files'&&{files:f})});
         }
         if(feed.settingsOnly){applied.set(feed.account,revision);continue}
         if(feed.folderId){
@@ -316,6 +359,10 @@ async function cycle() {
 do {
   const revision = await cycle();
   if (probe || process.argv.includes("--once")) break;
+  if(conf.managed){
+    await new Promise(resolve=>setTimeout(resolve,1000*(conf.pollSeconds||25)));
+    continue;
+  }
   try {
     await api("watch?revision=" + encodeURIComponent(revision));
   } catch {

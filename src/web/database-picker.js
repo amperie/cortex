@@ -3,7 +3,7 @@ if(databaseSelection){
   const nativeFetch=window.fetch.bind(window);
   window.fetch=(input,init={})=>{
     const target=new URL(typeof input==='string'?input:input.url,location.href);
-    if(target.origin===location.origin && target.pathname.startsWith('/api/')){
+    if(target.origin===location.origin && target.pathname.startsWith('/api/') && !['/api/watched-folders','/api/agent-settings','/api/agent-package','/api/github'].includes(target.pathname)){
       const headers=new Headers(init.headers??input.headers);if(!headers.has('x-cortex-database'))headers.set('x-cortex-database',databaseSelection);
       return nativeFetch(input,{...init,headers});
     }

@@ -1,4 +1,8 @@
 import {browseDrive,manualState,queueManual} from './ingestion/manual-ingest.mjs';
+import {uploadFolderFile} from './ingestion/folder-upload.mjs';
+import {agentDownload} from './agent/download.mjs';
+import {githubConnector} from './ingestion/github.mjs';
+import {agentDefaults,packageConfig,validateSettings} from './agent/settings.mjs';
 import {connectionStore} from './investigation/connection-store.mjs';
 import {permitsProject,searchScopes,unassigned} from './search/account-scope.mjs';
 import {routingList,saveTaskRouting} from './inference/task-routing.mjs';
@@ -62,7 +66,12 @@ async function sourceProfiles(section,legacyFile){
 const runProfiles=await sourceProfiles('runProfiles',process.env.CORTEX_RUN_PROFILES);
 const analysisProfiles=await sourceProfiles('analysisProfiles',process.env.CORTEX_ANALYSIS_PROFILES);
 await migrate(pool);
+if(noAuth){
+  for(const {device,account} of (await pool.query('SELECT device,account FROM agent_enrollments')).rows)
+    if(!Object.hasOwn(devices,device))devices[device]={accounts:[account]};
+}
 const drive=driveConnector(pool,process.env.CORTEX_DRIVE_SECRET_KEY||ADMIN_TOKEN);
+const github=githubConnector(pool,process.env.CORTEX_GITHUB_SECRET_KEY||process.env.CORTEX_DRIVE_SECRET_KEY||ADMIN_TOKEN);
 setInterval(drive.tick,15000).unref();
 const maintenanceScopes=(!process.env.CORTEX_CONFIG && process.env.CORTEX_MAINTENANCE_SCOPES)
   ? JSON.parse(process.env.CORTEX_MAINTENANCE_SCOPES) : config.maintenanceScopes??[];
@@ -171,7 +180,7 @@ const query = `SELECT c.*,p.choice AS project_choice,coalesce(r.mode,'full') AS 
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
 const apiRoutes=new Set(('topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
-  'maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
+  'github worker-picker folder-file agent-config agent-settings agent-package maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
   'guidance-standards evidence/guidance evidence/guidance-passage evidence/guidance-record evidence/query-read evidence/save-candidate evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
   .createServer(async (req, res) => {
@@ -201,6 +210,9 @@ http
       const lanBrowser = lanUi && req.headers.host === lanUi.host;
       const configuredOrigin = lanBrowser ? lanUi : openUi;
       const browserOrigin = configuredOrigin ?? (req.headers["sec-fetch-site"]==="same-origin" ? new URL(url.pathname,"http://"+req.headers.host) : null);
+      if(req.method==='GET'&&path==='/github-ui.js'){
+        res.writeHead(200,{'Content-Type':'application/javascript'});return res.end(await readFile(new URL('./web/github-ui.js',import.meta.url)));
+      }
       if(req.method==='GET'&&path==='/guidance'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
         return res.end(await readFile(new URL('./web/guidance.html',import.meta.url)));
@@ -249,10 +261,10 @@ http
         res.writeHead(303,{Location:'/imports','Cache-Control':'no-store'});return res.end();
       }
       const openBrowser = browserOrigin && req.headers.host === browserOrigin.host && (
-        (req.method === "GET" && ["/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/model-routing","/api/manual-ingest","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
+        (req.method === "GET" && ["/api/github","/api/agent-settings","/api/agent-package","/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/model-routing","/api/manual-ingest","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
          (!req.headers.origin || req.headers.origin===browserOrigin.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
         (req.method === "POST" && (path==='/api/guidance-standards' || path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
-         ["/api/manual-ingest","/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference","/api/model-routing",
+         ["/api/github","/api/agent-settings","/api/manual-ingest","/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference","/api/model-routing",
           "/api/topics","/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === browserOrigin.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
@@ -288,6 +300,25 @@ http
         bank=selected;bankStarted=run.started;profiles=runProfiles;
       }
       if (!admin && !device) fail(401);
+      if(req.method==='GET'&&route==='/api/github'){
+        if(!admin||selected)fail(403);
+        const accounts=[...new Set(Object.values(devices).flatMap(d=>d.accounts))].sort();
+        const connections=(await pool.query('SELECT account,client_id AS "clientId",login,checked,jsonb_array_length(repositories) AS count FROM github_connections ORDER BY account')).rows;
+        return send(200,{accounts,connections});
+      }
+      if(req.method==='GET'&&['/api/agent-settings','/api/agent-package'].includes(route)){
+        if(!admin||selected)fail(403);
+        const saved=new Map((await controlPool.query('SELECT * FROM agent_settings')).rows.map(row=>[row.device,row]));
+        const agents=Object.entries(devices).filter(([,d])=>!d.documentImport&&d.accounts.length).map(([id,d])=>({
+          accounts:d.accounts,revision:saved.get(id)?.revision??0,
+          settings:saved.get(id)?.settings??agentDefaults(id,d.accounts[0],openUi?.origin||lanUi?.origin||url.origin)}));
+        if(route==='/api/agent-settings')return send(200,{agents,canEnroll:noAuth});
+        const entry=agents.find(a=>a.settings.device===url.searchParams.get('device'));
+        if(!entry)fail(404);
+        const bytes=await agentDownload(packageConfig(entry.settings));
+        res.writeHead(200,{'Content-Type':'application/zip','Cache-Control':'no-store','Content-Disposition':'attachment; filename=cortex-agent.zip'});
+        return res.end(bytes);
+      }
       if(req.method==='GET' && path==='/api/watched-folders' && admin){
         const workers=Object.entries(devices).filter(([,d])=>!d.documentImport).map(([device,d])=>({device,accounts:d.accounts}));
         return send(200,{workers,folders:(await pool.query('SELECT '+folderFields+' FROM watched_folders ORDER BY device,folder')).rows});
@@ -364,7 +395,7 @@ http
         parts = [];
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > (path === "/api/attachment" && device ? 34_000_000 : (path === "/api/document" || path === "/api/markdown-body" || path === "/api/markdown-sync") ? 14_100_000 : 2_000_000)) fail(413);
+        if (size > (path === '/api/folder-file' && device ? 40_000_000 : path === "/api/attachment" && device ? 34_000_000 : (path === "/api/document" || path === "/api/markdown-body" || path === "/api/markdown-sync") ? 14_100_000 : 2_000_000)) fail(413);
         parts.push(chunk);
       }
       let b;
@@ -372,6 +403,56 @@ http
         b = JSON.parse(Buffer.concat(parts));
       } catch {
         fail(400);
+      }
+      if(path==='/api/github'){
+        if(!admin||selected||!Object.values(devices).some(d=>d.accounts.includes(b.account)))fail(403);
+        if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)fail(403);
+        if(b.action==='start')return send(200,await github.start(b.account,b.clientId));
+        if(b.action==='poll')return send(200,await github.poll(b.account,b.id));
+        if(b.action==='refresh')return send(200,await github.refresh(b.account));
+        if(b.action==='disconnect')return send(200,await github.disconnect(b.account));
+        fail(400);
+      }
+      if(path==='/api/agent-settings'){
+        if(!admin||selected)fail(403);
+        if(b.action==='enroll'){
+          if(!noAuth||!Object.values(devices).some(d=>!d.documentImport&&d.accounts.includes(b.account)))fail(403);
+          if(typeof b.device!=='string'||!/^[a-z][a-z0-9-]{0,62}$/.test(b.device)||b.device in devices)fail(400);
+          const added=await controlPool.query('INSERT INTO agent_enrollments VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING device',[b.device,b.account]);
+          if(!added.rowCount)fail(409);
+          devices[b.device]={accounts:[b.account]};return send(201,{device:b.device});
+        }
+        if(!Object.hasOwn(devices,b.device)||devices[b.device].documentImport||!Number.isInteger(b.revision)||b.revision<0)fail(400);
+        const settings=validateSettings(b,devices[b.device].accounts);
+        const args=[b.device,settings];
+        const result=b.revision===0?await controlPool.query('INSERT INTO agent_settings VALUES($1,1,$2) ON CONFLICT DO NOTHING RETURNING revision',args):
+          await controlPool.query('UPDATE agent_settings SET revision=revision+1,settings=$2 WHERE device=$1 AND revision=$3 RETURNING revision',[...args,b.revision]);
+        if(!result.rowCount)fail(409);return send(200,result.rows[0]);
+      }
+      if(path==='/api/agent-config'){
+        if(selected||!device||!device[1].accounts.includes(b.account)||device[1].documentImport)fail(403);
+        const row=(await controlPool.query('SELECT settings FROM agent_settings WHERE device=$1',[device[0]])).rows[0];
+        if(!row)return send(200,{});
+        const {enabled,pickerEnabled,foldersEnabled,pollSeconds,account,...paths}=row.settings;
+        return send(200,{enabled:enabled&&account===b.account,pickerEnabled,foldersEnabled,pollSeconds,codexHome:paths.codexHome,inboxRoot:paths.inboxRoot});
+      }
+      if(path==='/api/folder-file'){
+        if(selected||!device||!device[1].accounts.includes(b.account)||device[1].documentImport)fail(403);
+        return send(200,await uploadFolderFile(pool,device[0],b));
+      }
+      if(path==='/api/worker-picker'){
+        if(selected||!device||!device[1].accounts.includes(b.account)||device[1].documentImport)fail(403);
+        const scope=[device[0],b.account];
+        if(b.id){
+          if(!['completed','Selected conversations could not all be imported'].includes(b.outcome))fail(400);
+          await pool.query('UPDATE worker_chat_requests SET outcome=$4,writer_key=\'\' WHERE device=$1 AND account=$2 AND id=$3 AND outcome IS NULL',[...scope,b.id,b.outcome]);
+          return send(200,{});
+        }
+        if(!Array.isArray(b.chats)||b.chats.some(c=>!c||!str(c.id,512)||!str(c.title,1024)||!str(c.project,2048)||typeof c.archived!=='boolean'))fail(400);
+        const chats=b.chats.map(({id,title,project,archived,projectless})=>({id,title,project,archived,...(projectless===true&&{projectless:true})}));
+        await pool.query('INSERT INTO worker_chat_libraries(device,account,chats) VALUES($1,$2,$3) ON CONFLICT(device,account) DO UPDATE SET chats=excluded.chats,seen=now()',[...scope,JSON.stringify(chats)]);
+        const job=await pool.query('SELECT id,database_name AS database,chat_ids AS "chatIds",writer_key AS "writerKey" FROM worker_chat_requests WHERE device=$1 AND account=$2 AND outcome IS NULL ORDER BY created LIMIT 1',scope);
+        return send(200,job.rows[0]||{});
       }
       if(path==='/api/manual-ingest' && req.method==='POST'){
         if(!admin)fail(403);
@@ -865,7 +946,7 @@ http
         if(!selected && b.folderId && b.revision===rev)await db.query('UPDATE watched_folders SET checked=now(),errors=$4 WHERE device=$1 AND account=$2 AND id=$3 AND enabled',[device[0],b.account,b.folderId,b.errors]);
       } else if (path === "/api/policy" && device) {
         if (b.ack === undefined) {
-          if(!selected && b.inbox===true)result.folders=(await db.query('SELECT id::text,kind,folder,checked FROM watched_folders WHERE device=$1 AND account=$2 AND enabled ORDER BY id',[device[0],b.account])).rows;
+          if(!selected && b.inbox===true)result.folders=(await db.query('SELECT id::text,kind,folder,origin,checked FROM watched_folders WHERE device=$1 AND account=$2 AND enabled ORDER BY id',[device[0],b.account])).rows;
           result.chats = (
             await (manualWriter?controlPool:db).query(
               "SELECT id,choice FROM chats WHERE account=$1 AND choice IS NOT NULL",

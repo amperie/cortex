@@ -76,7 +76,7 @@ export function matchNotes(files,rows){
   return {matches,remaining};
 }
 
-function folderDescriptions(entries,folders){
+export function folderDescriptions(entries,folders){
   const descriptions=new Map();
   if(!Array.isArray(entries))reject('Invalid folder metadata');
   for(const entry of entries){

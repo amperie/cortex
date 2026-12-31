@@ -10,6 +10,7 @@ flowchart TD
   runner --> worker
   worker -->|policy, discovery, turns, attachments| api
   tracking["MLflow tracking servers and MongoDB"] --> runner
+  github["GitHub App • selected repositories"] --> runner
   drive["Mounted Google Drive"] --> runner
   runner -->|structured records and selected files| db[("PostgreSQL • live or saved ingest")]
   api --> db
@@ -40,8 +41,11 @@ The private Z440 deployment exposes the navigator and API at `http://z440.lan:88
 | Browse mounted Drive, refresh inventory, check or queue selected inputs | POST | `manual-ingest` |
 | Create a replay or delete a saved ingest | POST | `replay`, `delete-ingest` |
 | Configure source connections | GET, POST | `watched-folders`, `drive` |
+| Connect GitHub, refresh repository inventory or disconnect | GET, POST | `github` |
 | Source rules and review | POST | `rule`, `import-mode`, `import-control`, `analysis-review` |
 | Worker policy and uploads | POST | `policy`, `discover`, `import`, `attachment`, `health`, `markdown-start`, `markdown-body`, `markdown-sync` |
+| Workstation conversation catalog, delivery jobs and watched-file uploads | POST | `worker-picker`, `folder-file` |
+| Workstation configuration and per-device download | GET, POST | GET `agent-settings` and `agent-package?device=…`. POST `agent-settings` to save, or `agent-config` for the enrolled worker to read its settings. |
 | Wait for a policy revision | GET | `watch?revision=…` |
 | Import a document or open archived content | POST | `document`, `conversation`, `passage` (document page), `original` (binary response) |
 | Explore and curate | POST | `inspect`, `graph`, `link`, `topics`, `recall`, `maintenance`, `guidance-standards` |

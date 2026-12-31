@@ -15,7 +15,7 @@ export async function inboxPath(root,folder){
 export const folderFields='id::text,device,account,kind,folder,enabled,checked,errors,origin';
 export async function saveFolder(pool,devices,b){
   const reject=(code,message)=>{throw Object.assign(Error(message),{code})};
-  if(!b || typeof b.enabled!=='boolean'||!validFolder(b.folder)||typeof (b.origin??'')!=='string'||(b.origin??'').length>1024||!['markdown','claude-export','chatgpt-export'].includes(b.kind)||
+  if(!b || typeof b.enabled!=='boolean'||!validFolder(b.folder)||typeof (b.origin??'')!=='string'||(b.origin??'').length>1024||!['files','markdown','claude-export','chatgpt-export'].includes(b.kind)||
     (b.id!=null&&!/^[1-9]\d*$/.test(b.id)))reject(400,'Invalid watched folder');
   if(!Object.hasOwn(devices,b.device)||devices[b.device].documentImport||!devices[b.device].accounts.includes(b.account))reject(403,'Worker is not enrolled for this workspace');
   const db=await pool.connect();

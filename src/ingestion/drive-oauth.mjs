@@ -1,4 +1,5 @@
-import {randomBytes,createHash,createCipheriv,createDecipheriv} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
+import {connectorSecrets} from './connector-secrets.mjs';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {log} from '../logging.mjs';
@@ -26,20 +27,8 @@ export function runImporter(input,database=process.env.DATABASE_URL){
 }
 
 export function driveConnector(db,master,{http=fetch,importer=runImporter}={}){
-  const key=master&&createHash('sha256').update('cortex-google-drive-v1\0').update(master).digest();
+  const {seal,open}=connectorSecrets(master,'cortex-google-drive-v1');
   const flows=new Map();
-  function seal(value,label){
-    if(!key)reject(503,'Configure CORTEX_DRIVE_SECRET_KEY for Google Drive.');
-    const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv);c.setAAD(Buffer.from(label));
-    const bytes=Buffer.concat([c.update(value,'utf8'),c.final()]);
-    return [iv,c.getAuthTag(),bytes].map(x=>x.toString('base64url')).join('.');
-  }
-  function open(value,label){
-    if(!key)reject(503,'Configure CORTEX_DRIVE_SECRET_KEY for Google Drive.');
-    const [iv,tag,bytes]=value.split('.').map(x=>Buffer.from(x,'base64url'));
-    const d=createDecipheriv('aes-256-gcm',key,iv);d.setAAD(Buffer.from(label));d.setAuthTag(tag);
-    return Buffer.concat([d.update(bytes),d.final()]).toString();
-  }
   async function google(url,options){
     const res=await http(url,{...options,redirect:'error',signal:AbortSignal.timeout(20000)});
     if(!res.ok)reject(502,'Google declined the request. Check access and try connecting again.');

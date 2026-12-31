@@ -285,6 +285,12 @@ settings:
 #     tokenEnv: CORTEX_WORKSTATION_TOKEN
 #     accounts: [codex-personal]
 workers:
+  w11:
+    managed: true
+    url: http://z440.lan:8840
+    pickerAccount: codex-w11
+    inboxAccounts: [codex-w11]
+    feeds: []
   example-workstation:
     url: https://cortex.example.org
     checkpoint: /absolute/private/path/cortex-worker-checkpoint.json
@@ -482,6 +488,7 @@ deployment:
             CORTEX_MINIO_ACCESS_KEY: ${CORTEX_MINIO_ACCESS_KEY:-}
             CORTEX_MINIO_SECRET_KEY: ${CORTEX_MINIO_SECRET_KEY:-}
             CORTEX_DRIVE_SECRET_KEY: ${CORTEX_DRIVE_SECRET_KEY:-}
+            CORTEX_GITHUB_SECRET_KEY: ${CORTEX_GITHUB_SECRET_KEY:-}
             CORTEX_CONFIG: /etc/cortex/config.yaml
           volumes:
             - ${CORTEX_RELEASE}/.platform/config.yaml:/etc/cortex/config.yaml:ro

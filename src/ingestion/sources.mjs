@@ -160,6 +160,11 @@ async function* libraryFiles(root, accept) {
       for await(const path of files(join(root,name),accept)) yield {path,archived:name==="archived_sessions"};
 }
 export async function* localLibrary(feed) {
+  let projectless=new Set();
+  try {
+    const state=JSON.parse(await readFile(join(feed.root,'.codex-global-state.json'),'utf8'));
+    if(Array.isArray(state['projectless-thread-ids']))projectless=new Set(state['projectless-thread-ids']);
+  } catch(e){if(e.code!=='ENOENT' && !(e instanceof SyntaxError))throw e}
   const titles=new Map();
   try {
     for(const line of (await readFile(join(feed.root,"session_index.jsonl"),"utf8")).split(/\r?\n/)){
@@ -178,7 +183,7 @@ export async function* localLibrary(feed) {
         if(type!=="session_meta")continue;
         if(payload?.id && !seen.has(payload.id) && payload.source?.subagent!=="guardian" && payload.source?.subagent?.other!=="guardian"){
           seen.add(payload.id);
-          yield {...entry,id:payload.id,project:payload.cwd||"Unassigned",title:(titles.get(payload.id)||payload.thread_name||payload.title||"Codex session "+payload.id).slice(0,1024)};
+          yield {...entry,id:payload.id,project:payload.cwd||"Unassigned",projectless:!payload.cwd||projectless.has(payload.id),title:(titles.get(payload.id)||payload.thread_name||payload.title||"Codex session "+payload.id).slice(0,1024)};
         }
         break;
       }
