@@ -11,6 +11,7 @@ import { dirname, resolve, join } from "node:path";
 import { createHash } from "node:crypto";
 import {syncMarkdown} from './ingestion/markdown-source.mjs';
 import {syncFiles} from './ingestion/folder-files.mjs';
+import {scanChanges} from './ingestion/scan-changes.mjs';
 import {inboxPath} from "./ingestion/watched-folders.mjs";
 import { scan,localLibrary } from "./ingestion/sources.mjs";
 import {homedir,tmpdir} from 'node:os';
@@ -61,10 +62,14 @@ async function api(path, body) {
   }
   return r.json();
 }
+let savedCheckpoint;
 async function save() {
+  const data=JSON.stringify(cache),digest=hash(data);
+  if(digest===savedCheckpoint)return;
   await mkdir(dirname(state), { recursive: true });
-  await writeFile(state + ".tmp", JSON.stringify(cache), { mode: 0o600 });
+  await writeFile(state + ".tmp", data, { mode: 0o600 });
   await rename(state + ".tmp", state);
+  savedCheckpoint=digest;
 }
 const spool = state + ".spool";
 function selected(chat, policy) {
@@ -180,12 +185,32 @@ async function upload(chat,account,revision,feed,policy){
   if(state.dirty)await flush(true);
   return {pending,uploaded,skipped};
 }
+const changes=scanChanges();
+const activeScans=new Set(),headers=new Map();
+let lastCatalogHash,lastAck,ackTime=0;
+function needsScan(key,roots){
+  activeScans.add(key);
+  return !conf.managed||process.argv.includes('--once')||changes.due(key,roots);
+}
 async function servePicker(){
   const account=conf.pickerAccount,root=conf.codexHome||process.env.CODEX_HOME||join(homedir(),'.codex');
   const feed={account,root,kind:'codex-local',sessionLibrary:true};
-  const chats=[];
-  for await(const {id,title,project,archived,projectless} of localLibrary(feed))chats.push({id,title,project,archived,projectless});
-  const job=await api('worker-picker',{account,chats});
+  const key=JSON.stringify(['library',account,root]);
+  const roots=[{path:root,recursive:false,accept:(_,f)=>['session_index.jsonl','.codex-global-state.json','sessions','archived_sessions'].includes(f)},
+    ...['sessions','archived_sessions'].map(dir=>({path:join(root,dir),recursive:true,
+      accept:(event,file)=>event==='rename'||!headers.get(join(root,dir,file))?.header}))];
+  let job;
+  try{
+    let chats,digest;
+    if(needsScan(key,roots)||!lastCatalogHash){
+      chats=[];
+      for await(const {id,title,project,archived,projectless} of localLibrary(feed,headers))chats.push({id,title,project,archived,projectless});
+      digest=hash(JSON.stringify(chats));
+    }
+    job=await api('worker-picker',digest&&digest!==lastCatalogHash?{account,chats}:{account,poll:true});
+    if(job.needCatalog){lastCatalogHash=null;changes.remove(key);return}
+    if(digest)lastCatalogHash=digest;
+  }catch(e){changes.remove(key);throw e}
   if(!job.id)return;
   const dir=await mkdtemp(join(tmpdir(),'cortex-picker-'));
   try{
@@ -209,7 +234,7 @@ async function cycle() {
     }catch(error){log.warn('capture.settings_unavailable',{reason:error.message});if(process.argv.includes('--once'))process.exitCode=1;return}
   }
   const selected=conf.manual && conf.chatIds ? new Set(conf.chatIds) : null;
-  let revision;
+  let revision,checkpointTouched=false;
   const applied=new Map();
   const staticFeeds=conf.feeds||[];
   const inboxRoot=conf.foldersEnabled!==false&&(conf.inboxRoot||process.env.CORTEX_INBOX_ROOT||(conf.pickerAccount?join(homedir(),'Cortex Inbox'):process.platform==='win32'?null:'/mnt/cortex-inbox'));
@@ -230,16 +255,23 @@ async function cycle() {
     try {
       if(feed.files){
         revision=feed.revision;
+        const key=JSON.stringify(['files',inboxRoot,feed.account,feed.folderId,revision]);
+        if(!needsScan(key,[{path:await inboxPath(inboxRoot,feed.files.folder),recursive:true}]))continue;
+        checkpointTouched=true;
         errors=await syncFiles(inboxRoot,{...feed.files,account:feed.account},cache,body=>api('folder-file',{...body,account:feed.account,revision}));
+        if(errors)changes.remove(key);
         await api('health',{account:feed.account,kind:'files',errors,folderId:feed.files.id,revision});
         if(errors&&process.argv.includes('--once'))process.exitCode=1;
         continue;
       }
       if(feed.markdown){
         revision=feed.revision;
+        const key=JSON.stringify(['markdown',inboxRoot,feed.account,revision]);
+        const roots=await Promise.all(feed.markdown.map(async f=>({path:await inboxPath(inboxRoot,f.folder),recursive:true})));
+        if(!needsScan(key,roots))continue;
         try{
           await syncMarkdown(inboxRoot,feed.markdown,(path,data)=>api(path,{...data,account:feed.account,revision}));
-        }catch(e){errors++;log.warn('capture.markdown_failed',{reason:e.message})}
+        }catch(e){changes.remove(key);errors++;log.warn('capture.markdown_failed',{reason:e.message})}
         for(const f of feed.markdown)await api('health',{account:feed.account,kind:'markdown',errors,folderId:f.id,revision});
         if(errors&&process.argv.includes('--once'))process.exitCode=1;
         continue;
@@ -248,16 +280,13 @@ async function cycle() {
       if (!probe) {
         let p;
         try {
-          p = await api("policy", { account: feed.account,inbox:Boolean(!conf.database && inboxRoot) });
+          p = await api("policy", { account: feed.account,inbox:Boolean(!conf.database && inboxRoot),foldersOnly:feed.settingsOnly===true });
         } catch (e) {
           if (!feed.settingsOnly && !feed.folderId && (e instanceof TypeError || e.name === "TimeoutError"))
             await spoolOffline(feed, cache["policy:" + feed.account]);
           throw e;
         }
-        cache["policy:" + feed.account] = p;
-        revision = p.revision;
-        chatRules = new Map(p.chats.map((c) => [c.id, c.choice]));
-        projectRules = new Map(p.projects.map((p) => [p.project, p.choice]));
+        revision=p.revision;
         if(!conf.manual && !scheduled.has(feed.account)){
           scheduled.add(feed.account);
           const markdown=(p.folders||[]).filter(f=>f.kind==='markdown');
@@ -265,6 +294,10 @@ async function cycle() {
           for(const f of (p.folders||[]).filter(f=>f.kind!=='markdown'))feeds.push({account:feed.account,folderId:f.id,kind:f.kind,folder:f.folder,lastScan:f.checked,revision,...(f.kind==='files'&&{files:f})});
         }
         if(feed.settingsOnly){applied.set(feed.account,revision);continue}
+        checkpointTouched=true;
+        cache["policy:" + feed.account]=p;
+        chatRules=new Map(p.chats.map(c=>[c.id,c.choice]));
+        projectRules=new Map(p.projects.map(p=>[p.project,p.choice]));
         if(feed.folderId){
           if(feed.revision!==revision || !p.folders?.some(f=>f.id===feed.folderId))continue;
           feed={...feed,root:await inboxPath(inboxRoot,feed.folder)};
@@ -343,11 +376,11 @@ async function cycle() {
       process.exitCode = 1;
   }
   if (!probe) {
-    await save();
+    if(checkpointTouched)await save();
     // A worker acknowledges a workspace-wide revision only after every enrolled
     // account has applied it and the cached policies survive a restart.
-    if (!conf.manual && revision && [...accounts].every(account=>applied.get(account)===revision)) {
-      try {await api("policy",{account:accounts.values().next().value,ack:revision});}
+    if (!conf.manual && revision && (!conf.managed||lastAck!==revision||Date.now()-ackTime>=60000) && [...accounts].every(account=>applied.get(account)===revision)) {
+      try {await api("policy",{account:accounts.values().next().value,ack:revision});lastAck=revision;ackTime=Date.now();}
       catch(e) {
         log.warn('capture.policy_ack_failed');
         if(process.argv.includes("--once")) process.exitCode=1;
@@ -357,7 +390,9 @@ async function cycle() {
   return revision;
 }
 do {
+  activeScans.clear();
   const revision = await cycle();
+  changes.retain(activeScans);
   if (probe || process.argv.includes("--once")) break;
   if(conf.managed){
     await new Promise(resolve=>setTimeout(resolve,1000*(conf.pollSeconds||25)));

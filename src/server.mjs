@@ -448,9 +448,15 @@ http
           await pool.query('UPDATE worker_chat_requests SET outcome=$4,writer_key=\'\' WHERE device=$1 AND account=$2 AND id=$3 AND outcome IS NULL',[...scope,b.id,b.outcome]);
           return send(200,{});
         }
-        if(!Array.isArray(b.chats)||b.chats.some(c=>!c||!str(c.id,512)||!str(c.title,1024)||!str(c.project,2048)||typeof c.archived!=='boolean'))fail(400);
-        const chats=b.chats.map(({id,title,project,archived,projectless})=>({id,title,project,archived,...(projectless===true&&{projectless:true})}));
-        await pool.query('INSERT INTO worker_chat_libraries(device,account,chats) VALUES($1,$2,$3) ON CONFLICT(device,account) DO UPDATE SET chats=excluded.chats,seen=now()',[...scope,JSON.stringify(chats)]);
+        if(b.poll===true){
+          const library=await pool.query('SELECT 1 FROM worker_chat_libraries WHERE device=$1 AND account=$2',scope);
+          if(!library.rowCount)return send(200,{needCatalog:true});
+          await pool.query("UPDATE worker_chat_libraries SET seen=now() WHERE device=$1 AND account=$2 AND seen<now()-interval '1 minute'",scope);
+        }else{
+          if(!Array.isArray(b.chats)||b.chats.some(c=>!c||!str(c.id,512)||!str(c.title,1024)||!str(c.project,2048)||typeof c.archived!=='boolean'))fail(400);
+          const chats=b.chats.map(({id,title,project,archived,projectless})=>({id,title,project,archived,...(projectless===true&&{projectless:true})}));
+          await pool.query('INSERT INTO worker_chat_libraries(device,account,chats) VALUES($1,$2,$3) ON CONFLICT(device,account) DO UPDATE SET chats=excluded.chats,seen=now()',[...scope,JSON.stringify(chats)]);
+        }
         const job=await pool.query('SELECT id,database_name AS database,chat_ids AS "chatIds",writer_key AS "writerKey" FROM worker_chat_requests WHERE device=$1 AND account=$2 AND outcome IS NULL ORDER BY created LIMIT 1',scope);
         return send(200,job.rows[0]||{});
       }
@@ -947,13 +953,13 @@ http
       } else if (path === "/api/policy" && device) {
         if (b.ack === undefined) {
           if(!selected && b.inbox===true)result.folders=(await db.query('SELECT id::text,kind,folder,origin,checked FROM watched_folders WHERE device=$1 AND account=$2 AND enabled ORDER BY id',[device[0],b.account])).rows;
-          result.chats = (
+          if(!b.foldersOnly)result.chats = (
             await (manualWriter?controlPool:db).query(
               "SELECT id,choice FROM chats WHERE account=$1 AND choice IS NOT NULL",
               [b.account],
             )
           ).rows;
-          result.projects = (
+          if(!b.foldersOnly)result.projects = (
             await (manualWriter?controlPool:db).query(
               "SELECT project,choice FROM projects WHERE account=$1",
               [b.account],

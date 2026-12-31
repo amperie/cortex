@@ -5,6 +5,15 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {queueManual,manualState} from '../src/ingestion/manual-ingest.mjs';
 
+test('cached snapshot rows disappear before the host rebuilds its inventory',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'cortex-old-catalog-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const agent={id:'agent',kind:'worker-codex',label:'Codex library on w11'};
+  await writeFile(join(dir,'manual-sources.json'),JSON.stringify([agent,{id:'chats',kind:'codex-local',label:'Frozen chats · sample'},{id:'drive',kind:'mounted-drive'}]));
+  assert.deepEqual((await manualState(dir)).sources,[agent]);
+  await assert.rejects(queueManual(dir,{destination:'live',sources:[{id:'chats'}]}),{code:400});
+});
+
 test('manual ingest validates source scope and destination, and serializes submissions',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'cortex-ingest-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));

@@ -159,7 +159,22 @@ async function* libraryFiles(root, accept) {
     if(entries.some(entry=>entry.name===name && entry.isDirectory()))
       for await(const path of files(join(root,name),accept)) yield {path,archived:name==="archived_sessions"};
 }
-export async function* localLibrary(feed) {
+async function sessionHeader(path){
+  const raw=createReadStream(path);
+  const stream=path.endsWith(".zst")?raw.pipe(createZstdDecompress()):raw;
+  try {
+    for await(const line of createInterface({input:stream,crlfDelay:Infinity})){
+      if(!line.trim())continue;
+      const {type,payload}=JSON.parse(line);
+      if(type!=="session_meta")continue;
+      if(!payload?.id||payload.source?.subagent==="guardian"||payload.source?.subagent?.other==="guardian")return null;
+      return {id:payload.id,cwd:payload.cwd,title:payload.thread_name||payload.title};
+    }
+    return null;
+  } finally {stream.destroy();raw.destroy()}
+}
+export async function* localLibrary(feed,headers) {
+  const visited=headers&&new Set();
   let projectless=new Set();
   try {
     const state=JSON.parse(await readFile(join(feed.root,'.codex-global-state.json'),'utf8'));
@@ -174,21 +189,23 @@ export async function* localLibrary(feed) {
   } catch(e){if(e.code!=="ENOENT")throw e}
   const seen=new Set();
   for await(const entry of libraryFiles(feed.root,n=>/^rollout-.*\.jsonl(?:\.zst)?$/.test(n))){
-    const raw=createReadStream(entry.path);
-    const stream=entry.path.endsWith(".zst")?raw.pipe(createZstdDecompress()):raw;
-    try {
-      for await(const line of createInterface({input:stream,crlfDelay:Infinity})){
-        if(!line.trim())continue;
-        const {type,payload}=JSON.parse(line);
-        if(type!=="session_meta")continue;
-        if(payload?.id && !seen.has(payload.id) && payload.source?.subagent!=="guardian" && payload.source?.subagent?.other!=="guardian"){
-          seen.add(payload.id);
-          yield {...entry,id:payload.id,project:payload.cwd||"Unassigned",projectless:!payload.cwd||projectless.has(payload.id),title:(titles.get(payload.id)||payload.thread_name||payload.title||"Codex session "+payload.id).slice(0,1024)};
-        }
-        break;
+    let header;
+    if(headers){
+      visited.add(entry.path);
+      const info=await stat(entry.path,{bigint:true});
+      const version=[info.dev,info.ino,info.size,info.mtimeNs].join(':');
+      const cached=headers.get(entry.path);
+      if(cached?.version===version)header=cached.header;
+      else{
+        header=await sessionHeader(entry.path);
+        headers.set(entry.path,{version,header});
       }
-    } finally {stream.destroy();raw.destroy()}
+    }else header=await sessionHeader(entry.path);
+    if(!header||seen.has(header.id))continue;
+    seen.add(header.id);
+    yield {...entry,id:header.id,project:header.cwd||"Unassigned",projectless:!header.cwd||projectless.has(header.id),title:(titles.get(header.id)||header.title||"Codex session "+header.id).slice(0,1024)};
   }
+  if(headers)for(const path of headers.keys())if(!visited.has(path))headers.delete(path);
 }
 export async function* scan(feed, checkpoint) {
   const local = feed.kind === "codex-local";

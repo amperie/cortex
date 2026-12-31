@@ -13,13 +13,11 @@ Cortex turns imported chats, documents and experiment records into searchable pa
 
 Open **Ingest** and choose a destination. **New ingest database** starts with an editable timestamped name. **Live database** uses the existing archive and its chat import rules. A run never replaces a named database. The button queues one request on the host and shows its current source, destination and outcome. Periodic ingestion schedules keep their existing settings.
 
-**All available sources** selects reachable inputs eligible for that preset. Narrow a mounted Drive snapshot to a relative folder or file, or archived PDFs and web captures by title. Choose MLflow experiments individually. Each selection includes runs and metric history. MongoDB research-state collections have separate checkboxes.
+**Select available collections** checks reachable collections eligible for bulk selection. You can filter archived PDFs and web captures by title. Choose live Drive folders, GitHub repositories, and MLflow experiments individually. Each experiment includes runs and metric history.
 
-**Test projects and research reading sources** selects the available NURESA, agent_swarm, NeuralSignal and Franki frozen collections plus the research@nuresa.ai mounted Drive. It uses the configured corpus and displays actual item counts. The historical 51-chat run had 21 NURESA chats and ten from each other project. Choosing this preset against a newer corpus includes its additional matching chats. See the [acceptance baseline](acceptance-testing.md).
+The picker opens with an empty selection. Browse the live Drive tree and select the folders you want to ingest. Each selection includes its descendants. Frozen replay inputs are managed separately from the manual picker.
 
-**Pablo’s reading folders** is the initial selection. The picker opens `06 Reading Library` and checks its subfolders, including Books. Use **Up one folder** or **Open folder** to browse the live mount. Check a folder to include all its descendants. The selection summary shows the paths that **Run ingest** will copy. Browsing and refreshing only list directory names. Other presets keep the personal Drive limited to reading folders until you choose additional paths.
-
-Choose **Refresh sources** to discover conversations in enrolled Codex folders and ChatGPT or Claude export inboxes. Expand **Choose conversations** to search titles and check individual chats. Checking the collection selects every discovered chat in it. **What will be imported** summarizes the selection. If the personal Drive mount is offline, an available frozen reading snapshot appears as a separate source.
+Choose **Refresh sources** to discover conversations in enrolled Codex folders and ChatGPT or Claude export inboxes. Expand **Choose conversations** to search titles and check individual chats. Checking the collection selects every discovered chat in it. **What will be imported** summarizes the selection.
 
 On the Z440, place a ChatGPT export ZIP or its extracted `conversations.json` files in `~/cortex/imports/inboxes/chatgpt/`, then refresh. Discovery reads the export and lists titles and message counts before you choose which conversations to import.
 

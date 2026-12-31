@@ -14,6 +14,36 @@ import {unzipSync} from 'fflate';
 import {agentDownload} from '../src/agent/download.mjs';
 import {agentDefaults,packageConfig} from '../src/agent/settings.mjs';
 
+test('idle agent polls without resending inventory and wakes for new files and archived chats',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'cortex-idle-')),calls=[];
+  const server=createServer(async(req,res)=>{
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    const op=req.url.split('/').at(-1),body=JSON.parse(Buffer.concat(chunks));
+    calls.push({op,body});
+    const result=op==='agent-config'?{pollSeconds:0.15}:op==='policy'?{revision:'1',folders:[{kind:'files',id:'1',folder:'notes'}]}:{};
+    res.end(JSON.stringify(result));
+  });
+  let child;
+  async function until(check){for(let i=0;i<200;i++){if(check())return;await delay(30)}assert.fail('Timed out waiting for agent')}
+  try{
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));
+    for(const folder of ['sessions','archived_sessions','notes'])await mkdir(join(dir,folder));
+    const config={...packageConfig(agentDefaults('fixture','demo','http://127.0.0.1:'+server.address().port)),codexHome:dir,inboxRoot:dir,checkpoint:join(dir,'checkpoint')};
+    const file=join(dir,'worker.json');await writeFile(file,JSON.stringify(config));
+    child=spawn(process.execPath,['src/worker.mjs',file],{stdio:'ignore'});
+    await until(()=>calls.filter(c=>c.body.poll).length>=3);
+    assert.equal(calls.filter(c=>c.body.chats).length,1);
+    assert.equal(calls.filter(c=>c.op==='health').length,1);
+    await writeFile(join(dir,'notes','new.txt'),'fresh contents');
+    await writeFile(join(dir,'archived_sessions','rollout-new.jsonl'),JSON.stringify({type:'session_meta',payload:{id:'new',cwd:'demo'}}));
+    await until(()=>calls.some(c=>c.body.chats?.some(chat=>chat.id==='new'))&&calls.some(c=>c.op==='folder-file'));
+    assert.equal(calls.filter(c=>c.op==='folder-file').length,1);
+  }finally{
+    if(child&&child.exitCode===null){const exited=once(child,'exit');child.kill();await exited}
+    server.close();await rm(dir,{recursive:true,force:true});
+  }
+});
+
 test('private deployment enrolls a second workstation and provides its configured package',{skip:!process.env.TEST_DATABASE_URL},async()=>{
   const probe=createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
@@ -72,7 +102,7 @@ test('downloaded agent reports both libraries, imports selected IDs and watches 
     await writeFile(join(notes,'sub','sample.bin'),Buffer.from([0,255]));
     const conf={...packageConfig(defaults),url:'http://127.0.0.1:'+server.address().port,inboxRoot:dir,codexHome:dir,checkpoint:join(dir,'state')};
     await writeFile(join(dir,'worker.json'),JSON.stringify(conf));
-    const run=()=>promisify(execFile)(process.execPath,['src/worker.mjs','worker.json','--once'],{cwd:dir});
+    const run=()=>promisify(execFile)(process.execPath,['upload-now.mjs'],{cwd:dir});
     await run();await run();
     assert.deepEqual(calls.find(c=>c.body.chats).body.chats.map(c=>[c.id,c.archived]),[['active',false],['archived',true]]);
     assert.equal(calls.find(c=>c.body.chats).body.chats.find(c=>c.id==='archived').projectless,true);

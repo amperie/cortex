@@ -135,8 +135,8 @@
         </fieldset>
         <fieldset><legend>Sources</legend>
           <p>Choose individual conversations, experiments, or folders. Refresh sources to look for new chats and query the MLflow tracking server again. Drive folders include their descendants.</p>
-          <label>Source preset <select id="ingest-preset"><option value="all">All available sources</option><option value="test">Test projects and research reading sources</option><option value="reading" selected>Pablo’s reading folders</option><option value="custom" disabled>Custom selection</option></select></label>
-          <fieldset id="ingest-drive" hidden><legend>W11 My Drive</legend><div id="drive-picker"></div><p id="drive-selection" aria-live="polite"></p></fieldset>
+          <label>Source selection <select id="ingest-preset"><option value="none" selected>Clear selection</option><option value="all">Select available collections</option><option value="custom" disabled>Custom selection</option></select></label>
+          <fieldset id="ingest-drive" hidden><legend>Drive folders</legend><div id="drive-picker"></div><p id="drive-selection" aria-live="polite"></p></fieldset>
           <div id="ingest-sources"></div>
           <button type="button" id="ingest-refresh">Refresh sources</button>
         </fieldset>
@@ -185,6 +185,7 @@ sh mac-agent.sh status
 sh mac-agent.sh start
 sh mac-agent.sh stop</pre>
       <p>Use <code>sh mac-agent.sh uninstall</code> to remove the LaunchAgent.</p>
+      <p>To test uploads immediately on either platform, stop the background agent if running, then run <code>node upload-now.mjs</code> from the extracted folder. It scans and uploads pending changes once. Start the agent again to resume monitoring.</p>
       <p>Refresh sources after the first scan to select active or archived conversations by project. Chats without a project appear under Untitled.</p></details>
       <details id="ingest-enrollments"><summary>Configure watched folders on your workstation</summary></details>
       <p><a href="/imports">Manage source inventory and Google Drive connections</a></p>
@@ -210,7 +211,7 @@ sh mac-agent.sh stop</pre>
       <form id="folder-settings" hidden><label>Worker <select name="device" required></select></label>
       <label>Workspace <select name="account" required></select></label>
       <label>Source <select name="kind"><option value="files">Files and folder metadata</option><option value="markdown">Markdown notes</option><option value="claude-export">Claude export</option><option value="chatgpt-export">ChatGPT export</option></select></label>
-      <label>Folder under worker inbox <input name="folder" placeholder="franki/claude" required></label>
+      <label>Folder under worker inbox <input name="folder" required></label>
       <label>Source origin <input name="origin" maxlength="1024" placeholder="Personal research notebook"></label>
       <label><input name="enabled" type="checkbox" checked> Enabled</label>
       <button>Save folder</button> <button name="cancel" type="button" hidden>Cancel edit</button></form>

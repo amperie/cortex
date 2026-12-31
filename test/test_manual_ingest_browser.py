@@ -54,7 +54,8 @@ class ManualIngestBrowser(unittest.TestCase):
             (exports/"conversations.json").write_text(json.dumps([{"id":cid,"title":cid,"project_uuid":"fixture-project",
                 "mapping":{"answer":{"message":{"id":"m1","author":{"role":"assistant"},"content":{"parts":["ChatGPT export test."]}}}}}
                 for cid in ("keep-export","skip-export")]))
-            chats=home/"corpus/real/nuresa";chats.mkdir(parents=True)
+            config["workers"]["fixture"]["feeds"].append({"account":"fixture","kind":"codex-local","root":"/mnt/cortex-inbox/chats"})
+            chats=home/"inbox/chats";chats.mkdir(parents=True)
             for cid in ("approved-fixture","excluded-fixture"):
                 rows=[{"type":"session_meta","payload":{"id":cid,"cwd":"fixture-project","thread_name":cid}},
                       {"type":"event_msg","payload":{"type":"agent_message","message":"A disposable acceptance-test result."}}]
@@ -115,9 +116,8 @@ class ManualIngestBrowser(unittest.TestCase):
                         choice=page.locator("#ingest-sources input[type=checkbox]:enabled")
                         choice.first.wait_for()
                         books=page.locator("#drive-picker").get_by_role("checkbox",name="Books",exact=True)
-                        books.wait_for();self.assertTrue(books.is_checked())
                         self.assertEqual(page.locator("#ingest-sources input:checked").count(),0)
-                        page.get_by_role("button",name="Up one folder").click()
+                        self.assertEqual(page.get_by_text("Frozen chats",exact=False).count(),0)
                         page.locator("#drive-picker div").filter(has_text="Projects").get_by_role("button").click()
                         self.assertFalse(page.get_by_role("checkbox",name="Private",exact=True).is_checked())
                         page.get_by_role("button",name="Up one folder").click()
@@ -126,13 +126,13 @@ class ManualIngestBrowser(unittest.TestCase):
                         for summary in page.get_by_text("Choose conversations",exact=True).all():summary.click()
                         page.get_by_role("checkbox",name="excluded-fixture ·",exact=False).uncheck()
                         page.get_by_role("checkbox",name="skip-export ·",exact=False).uncheck()
-                        page.get_by_role("checkbox",name="Flight Reading",exact=True).uncheck()
+                        books.check()
                         self.assertFalse((root/"blobs"/reading_sha).exists())
                         page.get_by_role("checkbox",name="other-notes ·").uncheck()
                         for name in ("ingest_manual_e2e",""):
                             if name:page.locator('[name=databaseName]').fill(name)
                             else:page.locator('#manual-ingest input[value=live]').check()
-                            page.get_by_role("searchbox",name="Relative folder or file for fixture-drive").fill("selected")
+                            self.assertEqual(page.get_by_text("fixture-drive",exact=True).count(),0)
                             if name:
                                 with page.expect_response(lambda r:r.url.endswith("/api/manual-ingest") and r.request.method=="POST"):
                                     page.locator("#ingest-check").click()
@@ -146,14 +146,13 @@ class ManualIngestBrowser(unittest.TestCase):
                             manual_ingest.process_request(home,control)
                             page.wait_for_function("document.querySelector('#ingest-status').textContent.includes('Completed')")
                             with psycopg.connect(ds,**({"dbname":name} if name else {})) as db:
-                                self.assertEqual(db.execute("SELECT pages->>0 FROM documents WHERE kind='google-drive' AND jsonb_array_length(pages)>0 ORDER BY 1").fetchall(),[("Experiment finding from selected",),("Personal reading source fixture.",)])
+                                self.assertEqual(db.execute("SELECT pages->>0 FROM documents WHERE kind='google-drive' AND jsonb_array_length(pages)>0 ORDER BY 1").fetchall(),[("Personal reading source fixture.",)])
                                 self.assertEqual(db.execute("SELECT drive->>'owner',drive->>'path' FROM documents WHERE drive->>'sha256'=%s",(reading_sha,)).fetchone(),(owner,lib+"/Books/paper.md"))
                                 self.assertEqual((root/"blobs"/reading_sha).read_bytes(),reading_body)
                                 for skipped in (b"excluded reading file",b"excluded project"):
                                     self.assertFalse((root/"blobs"/hashlib.sha256(skipped).hexdigest()).exists())
                                 self.assertEqual(db.execute("SELECT pages->>0 FROM documents WHERE kind='markdown'").fetchall(),[("Durable finding from notes",)])
                                 self.assertEqual(db.execute("SELECT DISTINCT id FROM turns ORDER BY id").fetchall(),[("approved-fixture",),("keep-export",)])
-                                if name:self.assertTrue(db.execute("SELECT source_archive->>'sha256' FROM chats WHERE id='approved-fixture'").fetchone()[0])
                                 self.assertGreater(db.execute("SELECT count(*) FROM passage_embeddings").fetchone()[0],0)
                                 self.assertGreater(db.execute("SELECT count(*) FROM hindsight_passage_receipts WHERE ready").fetchone()[0],0)
                             if name:

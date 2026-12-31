@@ -13,7 +13,9 @@ export async function agentDownload(config){
   }
   for(const name of ['worker','config','logging','ingestion/attachments','ingestion/sources','ingestion/folder-files','ingestion/knowledge','ingestion/markdown-source','ingestion/watched-folders'])await add('src/'+name+'.mjs');
   await add('src/agent/windows-agent.ps1','windows-agent.ps1');
+  await add('src/ingestion/scan-changes.mjs');
   await add('src/agent/mac-agent.sh','mac-agent.sh');
+  await add('src/agent/upload-now.mjs','upload-now.mjs');
   await add('src/agent/README.md','README.md');
   for(const pkg of ['fflate','yaml'])await tree('node_modules/'+pkg);
   files['worker.json']=Buffer.from(JSON.stringify(config,null,2));

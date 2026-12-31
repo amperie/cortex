@@ -64,7 +64,7 @@
       ...(chats&&{chatIds:Array.from(chats.querySelectorAll('input:checked'),b=>b.value)})};
   });
   const panel=document.querySelector('#ingest-drive'),picker=document.querySelector('#drive-picker'),summary=document.querySelector('#drive-selection');
-  let drive, current='', folders=[], selected=new Set(), reading=[], browseVersion=0;
+  let drive, current='', folders=[], selected=new Set(), browseVersion=0;
   const values=()=>[...ordinary(),...(drive && !drive.unavailable && selected.size?[{id:drive.id,folders:[...selected]}]:[])];
   const under=(path,parent)=>path===parent || path.startsWith(parent+'/');
   function draw(){
@@ -84,20 +84,12 @@
     }
     summary.textContent=selected.size?'Selected: '+[...selected].join(' · '):'No Drive folders selected';
   }
-  async function browse(folder,init=false){
+  async function browse(folder){
     const version=++browseVersion;
     try{
       const result=await api('manual-ingest',{action:'browse-drive',folder});
       if(version!==browseVersion)return;
-      if(init){
-        const libraries=result.folders.filter(p=>p===drive.readingRoot || /^(?:[0-9 ._-]+)?reading (?:list|lists|library)$/i.test(p));
-        const children=await Promise.all(libraries.map(async p=>[p,(await api('manual-ingest',{action:'browse-drive',folder:p})).folders]));
-        if(version!==browseVersion)return;
-        reading=children.flatMap(([p,kids])=>kids.length?kids:[p]);
-        if(preset.value!=='custom')selected=new Set(reading);
-        const lib=children.find(([p])=>p===drive.readingRoot);
-        if(lib){current=lib[0];folders=lib[1]}else{current='';folders=result.folders}
-      }else{current=folder;folders=result.folders}
+      current=folder;folders=result.folders;
       draw();update();
     }catch(e){if(version===browseVersion){picker.textContent=e.message;summary.textContent='';update()}}
   }
@@ -121,10 +113,11 @@
     const inlineStatus=s=>s.label==='Local Codex chats'||s.kind==='mlflow-experiment';
     caption.textContent='Unavailable sources ('+sources.filter(s=>s.unavailable&&s.kind!=='w11-drive'&&!inlineStatus(s)).length+')';offline.append(caption);
     const next=sources.find(s=>s.kind==='w11-drive');
+    if(next)panel.querySelector('legend').textContent=next.label;
     if(!drive || next?.id!==drive.id || next?.unavailable!==drive.unavailable){
-      ++browseVersion;selected.clear();reading=[];drive=next;panel.hidden=!drive;
+      ++browseVersion;selected.clear();drive=next;panel.hidden=!drive;
       if(drive?.unavailable){picker.textContent=drive.unavailable;summary.textContent=''}
-      else if(drive)void browse('',true);
+      else if(drive)void browse('');
     }
     const sections=new Map();
     const group=s=>s.kind==='github-repo'?'GitHub repositories':s.kind.startsWith('mlflow-')?'MLflow experiments':s.kind==='mongo-states'?'MongoDB collections':
@@ -134,7 +127,7 @@
       if(s.kind==='w11-drive')continue;
       const row=document.createElement('div'),label=document.createElement('label'),c=document.createElement('input');
       row.className='source-row';c.className='source';c.dataset.label=s.label;c.dataset.count=s.count??'';
-      c.dataset.reading=String(s.readingFolder===true);c.dataset.test=String(s.testPreset===true);c.dataset.optIn=String(s.optIn===true);c.type='checkbox';c.value=s.id;c.disabled=!!s.unavailable;c.checked=!c.disabled && (prior.get(s.id)?.checked??(!s.optIn && (preset.value==='all'||(preset.value==='test'&&s.testPreset)||(preset.value==='reading'&&s.readingFolder))));
+      c.dataset.optIn=String(s.optIn===true);c.type='checkbox';c.value=s.id;c.disabled=!!s.unavailable;c.checked=!c.disabled && (prior.get(s.id)?.checked??(!s.optIn && preset.value==='all'));
       const meaning={'codex-local':'Codex conversations','chatgpt-export':'ChatGPT export','claude-export':'Claude export','mounted-drive':'Frozen Drive snapshot','folder-markdown':'Markdown folder','mlflow-runs':'Experiment runs','mlflow-metrics':'Metric history','mongo-states':'Published research states','saved-website':'Saved web pages','saved-pdf':'Saved PDFs','drive-api':'Connected Drive folder'};
       const type=s.kind==='worker-codex'?'Windows agent conversations':meaning[s.kind]||s.kind;
       label.append(c,' '+s.label+(['github-repo','mlflow-experiment','mongo-states'].includes(s.kind)?'':' · '+type)+(s.count!=null?' · '+s.count+(s.chats?' chats':' items'):''));row.append(label);
@@ -223,9 +216,9 @@
     poll=setInterval(()=>{if(tab.hidden)clearInterval(poll);else void load()},3000);
   });
   preset.onchange=()=>{
-    selected=new Set(reading);if(drive&&!drive.unavailable)draw();
+    selected.clear();if(drive&&!drive.unavailable)draw();
     for(const c of list.querySelectorAll('.source')){
-      c.checked=!c.disabled && c.dataset.optIn!=='true' && (preset.value==='all'||(preset.value==='test'&&c.dataset.test==='true')||(preset.value==='reading'&&c.dataset.reading==='true'));
+      c.checked=!c.disabled && c.dataset.optIn!=='true' && preset.value==='all';
       c.oninput?.();
     }
     for(const f of list.querySelectorAll('input[type=search]')){f.value='';f.oninput?.()}

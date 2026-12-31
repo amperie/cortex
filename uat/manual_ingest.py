@@ -70,12 +70,9 @@ def catalog(db, config, home, corpus):
         root=Path(mount)
         available=any((root/d).is_dir() for d in ("sessions","archived_sessions"))
         feed=dict(kind="codex-local",account=account,sessionLibrary=True,includeCompressed=True)
-        add("codex-local",str(root),"Local Codex chats",account,(owner,root,feed),
-            unavailable=f"Start the Windows agent and refresh sources, or mount the session folders under {root}." if not available else "" if owner else "Workspace has no worker grant")
-    for root in sorted((corpus/"real").glob("*")):
-        if root.is_dir():
-            add("codex-local",str(root),"Frozen chats · "+root.name,account,(owner,root,dict(kind="codex-local",account=account)),
-                "Exact project","" if owner else "Workspace has no worker grant")
+        if available:
+            add("codex-local",str(root),"Local Codex chats",account,(owner,root,feed),
+                unavailable="" if owner else "Workspace has no worker grant")
     labels={(t["account"],t["tracking_uri"]):t["label"] for t in config.get("mlflowTrackers",[])}
     for ac,login,repos in db.execute("SELECT account,login,repositories FROM github_connections ORDER BY account"):
         for repo in repos:
@@ -86,8 +83,16 @@ def catalog(db, config, home, corpus):
     for name,source in config.get("syncSources",{}).items():
         trackers.setdefault((source["account"],source["tracking_uri"]),{})[str(source["experiment_id"])]=source
         if source.get("collection"):
+            try:
+                from pymongo import MongoClient
+                with MongoClient(os.environ[source.get("mongo_uri_env","CORTEX_NURESA_MONGO_URI")],serverSelectionTimeoutMS=5000) as mongo:
+                    found=mongo[source["mongo_db"]].list_collection_names(filter={"name":source["collection"]})
+                if source["collection"] not in found:continue
+                reason=""
+            except Exception:
+                reason="Could not verify the configured MongoDB collection"
             add("mongo-states",[name,"mongo-states"],source["mongo_db"]+"."+source["collection"],source["account"],source,
-                opt_in=source.get("enabled") is not True)
+                unavailable=reason,opt_in=source.get("enabled") is not True)
     for (ac,uri),enrolled in trackers.items():
         origin=urlsplit(uri).hostname or ac
         if urlsplit(uri).port:origin+=":"+str(urlsplit(uri).port)
@@ -111,13 +116,6 @@ def catalog(db, config, home, corpus):
             next(reversed(sources.values()))[0]["detail"]=f"{origin} · Experiment {eid} · Runs and metric history"
     personal=config.get("personalDrive",{})
     owner=personal.get("owner","")
-    root=corpus/"drive-sources"
-    if not (root/"manifest.json").is_file():root=home/"drive-sources"
-    if (root/"manifest.json").is_file():
-        manifest=json.loads((root/"manifest.json").read_bytes())
-        for m in manifest.get("sources",[manifest]):
-            if m["account"].casefold()==owner.casefold() and Path(personal["mountPath"]).is_mount():continue
-            add("mounted-drive",m["account"],m["account"],account,(root,m),"Relative folder or file")
     if owner:
         mount=Path(personal.get("mountPath","/mnt/cortex-w11-my-drive"))
         try:
@@ -127,8 +125,6 @@ def catalog(db, config, home, corpus):
             available=False
         add("w11-drive",owner,owner+" · W11 My Drive",account,(mount,owner),
             unavailable="" if available else "W11 Drive mount offline")
-        meta=next(reversed(sources.values()))[0]
-        meta["readingRoot"]=personal["readingFolder"]
     for ac,kind,count in db.execute("SELECT account,kind,count(*) FROM documents WHERE import_enabled AND kind IN ('pdf','website') GROUP BY account,kind ORDER BY account,kind"):
         add("saved-"+kind,[ac,kind],"Archived PDFs and papers" if kind=="pdf" else "Captured web pages",ac,kind,"Title contains")
         next(reversed(sources.values()))[0]["count"]=count
@@ -162,20 +158,8 @@ def catalog(db, config, home, corpus):
                 if not meta["count"]:meta["unavailable"]="No chats found in "+str(root)
             except (OSError,ValueError,subprocess.CalledProcessError):
                 meta["unavailable"]="Chat source could not be read"
-        if meta["kind"]=="codex-local" and meta["label"].startswith("Frozen chats"):
-            folder=data[1]
-            meta["testPreset"]=re.sub(r"[^a-z0-9]","",folder.name.lower()) in ("nuresa","agentswarm","neuralsignal","franki")
         if meta["kind"]=="mongo-states":
             meta["detail"]=f'Published research states for {data["project"]} · Account {meta["account"]}'
-        if meta["kind"]=="mounted-drive":
-            items=data[1]["items"]
-            files=sum(i.get("state")=="archived" for i in items)
-            folders=sum(i.get("kind")=="folder" for i in items)
-            meta["detail"]=f"{files} archived files · {folders} folders · {len(items)-files-folders} metadata-only entries"
-            meta["count"]=len(items)
-            meta["testPreset"]=data[1]["account"].lower()=="research@nuresa.ai"
-            meta["readingFolder"]=data[1]["account"].casefold()==owner.casefold() and all(
-                item["path"].split("/")[0]==personal["readingFolder"] for item in data[1]["items"])
     return sources
 
 
