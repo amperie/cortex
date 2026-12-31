@@ -30,12 +30,29 @@ export function githubConnector(db,master,http=fetch){
         repos.set(r.id,{id:String(r.id),name:r.full_name,private:r.private,branch:r.default_branch});
     return [...repos.values()].sort((a,b)=>a.name.localeCompare(b.name));
   }
+  async function tokenRepos(token){
+    const repos=[];
+    for(let page=1;;page++){
+      const batch=await request(api+'/user/repos?per_page=100&page='+page,{headers:headers(token)});
+      for(const r of batch)repos.push({id:String(r.id),name:r.full_name,private:r.private,branch:r.default_branch});
+      if(batch.length<100)return repos.sort((a,b)=>a.name.localeCompare(b.name));
+    }
+  }
   async function connection(account){
     const row=(await db.query('SELECT * FROM github_connections WHERE account=$1',[account])).rows[0];
     if(!row)fail(409,'Connect GitHub for this workspace first.');
-    return {...row,token:secrets.open(row.credential,account)};
+    if(row.client_id==='env-token'&&!process.env.CORTEX_GITHUB_TOKEN)fail(409,'Configure CORTEX_GITHUB_TOKEN on the server.');
+    return {...row,token:row.client_id==='env-token'?process.env.CORTEX_GITHUB_TOKEN:secrets.open(row.credential,account)};
   }
   return {
+    async connect(account){
+      const token=process.env.CORTEX_GITHUB_TOKEN;
+      if(!token)fail(409,'Configure CORTEX_GITHUB_TOKEN on the server.');
+      const user=await request(api+'/user',{headers:headers(token)}),repos=await tokenRepos(token);
+      await db.query(`INSERT INTO github_connections(account,client_id,login,credential,repositories) VALUES($1,'env-token',$2,'environment',$3)
+        ON CONFLICT(account) DO UPDATE SET client_id=excluded.client_id,login=excluded.login,credential=excluded.credential,repositories=excluded.repositories,checked=now()`,[account,user.login,JSON.stringify(repos)]);
+      return {login:user.login,count:repos.length};
+    },
     async start(account,clientId){
       secrets.requireKey();
       if(typeof clientId!=='string'||!/^\w{8,128}$/.test(clientId))fail(400,'Enter the GitHub App client ID.');
@@ -64,7 +81,7 @@ export function githubConnector(db,master,http=fetch){
       return {login:user.login,count:repos.length};
     },
     async refresh(account){
-      const row=await connection(account),repos=await repositories(row.token);
+      const row=await connection(account),repos=await (row.client_id==='env-token'?tokenRepos:repositories)(row.token);
       const saved=await db.query('UPDATE github_connections SET repositories=$3,checked=now() WHERE account=$1 AND credential=$2',[account,row.credential,JSON.stringify(repos)]);
       if(!saved.rowCount)fail(409,'GitHub connection changed. Refresh again.');
       return {login:row.login,count:repos.length};

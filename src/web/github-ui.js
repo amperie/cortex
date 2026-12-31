@@ -4,9 +4,8 @@
   let accounts=[],connections=[],generation=0;
   function display(){
     const row=connections.find(c=>c.account===fields.account.value);
-    fields.clientId.value=row?.clientId||'';
     fields.refresh.disabled=fields.disconnect.disabled=!row;
-    status.textContent=row?'Connected as '+row.login+' · '+row.count+' repositories':'Choose a workspace and sign in.';
+    status.textContent=row?'Connected as '+row.login+' · '+row.count+' repositories':'Choose a workspace to connect.';
   }
   async function load(){
     const prior=fields.account.value;
@@ -27,18 +26,8 @@
     event.preventDefault();
     const current=++generation,account=fields.account.value;
     try{
-      const flow=await api('github',{account,action:'start',clientId:fields.clientId.value.trim()});
-      if(current!==generation)return;
-      const link=document.createElement('a');link.href=flow.verificationUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open GitHub';
-      status.replaceChildren(link,' and enter code '+flow.userCode);
-      let interval=flow.interval;
-      while(current===generation){
-        await new Promise(resolve=>setTimeout(resolve,interval*1000));
-        if(current!==generation)return;
-        const state=await api('github',{account,action:'poll',id:flow.id});
-        if(!state.pending){await updated();return}
-        interval=state.interval;
-      }
+      await api('github',{account,action:'connect'});
+      if(current===generation)await updated();
     }catch(e){if(current===generation)status.textContent=e.message}
   };
 })();

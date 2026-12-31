@@ -146,10 +146,10 @@
       </form>
       <details id="github-connection"><summary>Connect GitHub repositories</summary>
         <form><label>Cortex workspace <select name="account" required></select></label>
-        <label>GitHub App client ID <input name="clientId" autocomplete="off" required></label>
-        <button>Sign in with GitHub</button> <button type="button" name="refresh">Refresh repositories</button>
+        
+        <button>Connect with server token</button> <button type="button" name="refresh">Refresh repositories</button>
         <button type="button" name="disconnect">Disconnect</button>
-        <p>Use a GitHub App with device flow enabled and Contents read access. Install it on the repositories you want Cortex to read.</p>
+        <p>Uses the GitHub token configured on the Cortex server.</p>
         <p role="status"></p></form></details>
       <h3>Workstation agent</h3>
       <details id="agent-enrollment" hidden><summary>Add a workstation</summary>
@@ -169,6 +169,7 @@
         <label><input type="checkbox" name="foldersEnabled"> Monitor configured folders</label>
         <label><input type="checkbox" name="startAtLogin"> Start at workstation logon</label>
         <button>Save agent settings</button> <button type="button" id="agent-upload-now">Upload now</button> <output role="status"></output>
+        <p id="agent-live-status" role="status"></p>
       </fieldset></form>
       <p><a id="agent-download" download>Download the configured agent for Windows or macOS</a></p>
       <details><summary>Install, check, start or stop the agent</summary>

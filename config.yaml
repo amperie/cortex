@@ -488,6 +488,7 @@ deployment:
             CORTEX_MINIO_ACCESS_KEY: ${CORTEX_MINIO_ACCESS_KEY:-}
             CORTEX_MINIO_SECRET_KEY: ${CORTEX_MINIO_SECRET_KEY:-}
             CORTEX_DRIVE_SECRET_KEY: ${CORTEX_DRIVE_SECRET_KEY:-}
+            CORTEX_GITHUB_TOKEN: ${CORTEX_GITHUB_TOKEN:-}
             CORTEX_GITHUB_SECRET_KEY: ${CORTEX_GITHUB_SECRET_KEY:-}
             CORTEX_CONFIG: /etc/cortex/config.yaml
           volumes:

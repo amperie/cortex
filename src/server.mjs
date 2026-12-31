@@ -309,6 +309,12 @@ http
       }
       if(req.method==='GET'&&['/api/agent-settings','/api/agent-package'].includes(route)){
         if(!admin||selected)fail(403);
+        if(route==='/api/agent-settings'&&url.searchParams.has('status')){
+          const id=url.searchParams.get('status');
+          if(!Object.hasOwn(devices,id)||devices[id].documentImport)fail(404);
+          const row=(await controlPool.query('SELECT phase,last_success FROM agent_upload_requests WHERE device=$1',[id])).rows[0];
+          return send(200,row??{phase:'idle',last_success:null});
+        }
         const saved=new Map((await controlPool.query('SELECT * FROM agent_settings')).rows.map(row=>[row.device,row]));
         const agents=Object.entries(devices).filter(([,d])=>!d.documentImport&&d.accounts.length).map(([id,d])=>({
           accounts:d.accounts,revision:saved.get(id)?.revision??0,
@@ -408,6 +414,7 @@ http
       if(path==='/api/github'){
         if(!admin||selected||!Object.values(devices).some(d=>d.accounts.includes(b.account)))fail(403);
         if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)fail(403);
+        if(b.action==='connect')return send(200,await github.connect(b.account));
         if(b.action==='start')return send(200,await github.start(b.account,b.clientId));
         if(b.action==='poll')return send(200,await github.poll(b.account,b.id));
         if(b.action==='refresh')return send(200,await github.refresh(b.account));
@@ -420,7 +427,7 @@ http
           if(!Object.hasOwn(devices,b.device)||devices[b.device].documentImport)fail(400);
           const settings=(await controlPool.query('SELECT settings FROM agent_settings WHERE device=$1',[b.device])).rows[0]?.settings;
           if(settings?.enabled===false)fail(409);
-          await controlPool.query('INSERT INTO agent_upload_requests VALUES($1,gen_random_uuid()) ON CONFLICT(device) DO UPDATE SET request_id=excluded.request_id',[b.device]);
+          await controlPool.query(`INSERT INTO agent_upload_requests(device,request_id) VALUES($1,gen_random_uuid()) ON CONFLICT(device) DO UPDATE SET request_id=excluded.request_id,phase='queued' WHERE agent_upload_requests.phase IN ('finished','failed','idle')`,[b.device]);
           for(const wake of uploadWaiters.get(b.device)||[])wake();
           return send(202,{queued:true});
         }
@@ -442,8 +449,16 @@ http
         if(selected||!device||!device[1].accounts.includes(b.account)||device[1].documentImport)fail(403);
         let uploadRequest;
         if(b.acceptUploads===true){
-          if(b.finishedUpload)await controlPool.query('DELETE FROM agent_upload_requests WHERE device=$1 AND request_id=$2',[device[0],b.finishedUpload]);
-          const pending=async()=>(await controlPool.query('SELECT request_id FROM agent_upload_requests WHERE device=$1',[device[0]])).rows[0]?.request_id;
+          if(b.lastSuccess){
+            const stamp=new Date(b.lastSuccess);
+            if(!Number.isFinite(stamp.getTime()))fail(400);
+            await controlPool.query(`INSERT INTO agent_upload_requests(device,request_id,phase,last_success)
+              VALUES($1,gen_random_uuid(),'idle',least($2::timestamptz,now())) ON CONFLICT(device) DO UPDATE
+              SET last_success=excluded.last_success WHERE agent_upload_requests.last_success IS NULL OR agent_upload_requests.last_success<excluded.last_success`,[device[0],stamp]);
+          }
+          if(b.finishedUpload)await controlPool.query("UPDATE agent_upload_requests SET phase=$3 WHERE device=$1 AND request_id=$2 AND phase='scanning'",[device[0],b.finishedUpload,b.uploadFailed?'failed':'finished']);
+          if(b.reportOnly)return send(200,{});
+          const pending=async()=>(await controlPool.query("UPDATE agent_upload_requests SET phase='scanning' WHERE device=$1 AND phase IN ('queued','scanning') RETURNING request_id",[device[0]])).rows[0]?.request_id;
           if(Number.isInteger(b.waitSeconds)&&b.waitSeconds>0&&b.waitSeconds<=300){
             const group=uploadWaiters.get(device[0])||new Set();
             uploadWaiters.set(device[0],group);

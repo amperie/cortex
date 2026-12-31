@@ -4,7 +4,18 @@
   const preset=document.querySelector('#ingest-preset');
   const agent=document.querySelector('#agent-settings'),fields=agent.elements,download=document.querySelector('#agent-download');
   const enrollment=document.querySelector('#agent-enrollment'),enrollForm=enrollment.querySelector('form');
-  let profiles=[];
+  let profiles=[],statusRead=0;
+  const live=document.querySelector('#agent-live-status');
+  async function updateStatus(){
+    const epoch=++statusRead,device=fields.device.value;
+    if(!device)return;
+    try{
+      const s=await api('agent-settings?status='+encodeURIComponent(device));
+      if(epoch!==statusRead||device!==fields.device.value)return;
+      const phase={queued:'Queued',scanning:'Scanning',finished:'Finished',failed:'Failed',idle:'Idle'}[s?.phase]||'Idle';
+      live.textContent=phase+' · Last successful sync: '+(s?.last_success?new Date(s.last_success).toLocaleString():'none reported');
+    }catch{if(epoch===statusRead)live.textContent='Agent status unavailable'}
+  }
   function selectAgent(){
     const profile=profiles.find(p=>p.settings.device===fields.device.value);
     if(!profile){download.removeAttribute('href');return}
@@ -13,6 +24,7 @@
       if(fields[key].type==='checkbox')fields[key].checked=value;
       else fields[key].value=value;
     }
+    live.textContent='Checking agent status…';void updateStatus();
     download.href='/api/agent-package?device='+encodeURIComponent(fields.device.value);
   }
   async function loadAgents(){
@@ -33,6 +45,7 @@
     const status=agent.querySelector('output');
     try{
       await api('agent-settings',{action:'upload-now',device});
+      void updateStatus();
       status.textContent='Upload requested for '+device+'. An online agent scans now. An offline agent scans when it reconnects.';
     }catch(e){status.textContent=e.message}
   };
@@ -222,7 +235,7 @@
   tab.addEventListener('ingest-open',()=>{
     void loadAgents();
     clearInterval(poll);void refresh();
-    poll=setInterval(()=>{if(tab.hidden)clearInterval(poll);else void load()},3000);
+    poll=setInterval(()=>{if(tab.hidden)clearInterval(poll);else {void load();void updateStatus()}},3000);
   });
   preset.onchange=()=>{
     selected.clear();if(drive&&!drive.unavailable)draw();

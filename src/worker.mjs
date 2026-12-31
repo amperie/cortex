@@ -197,6 +197,7 @@ async function upload(chat,account,revision,feed,policy){
 const changes=scanChanges();
 const activeScans=new Set(),headers=new Map();
 let lastCatalogHash,lastAck,ackTime=0;
+let lastSuccess,uploadFailed;
 let waitSeconds=0,uploadRequest,finishedUpload,supportsUploadWait=false;
 function needsScan(key,roots){
   activeScans.add(key);
@@ -241,9 +242,9 @@ async function cycle() {
       supportsUploadWait=false;
       uploadRequest=undefined;
       const {uploadRequest:requested,supportsUploadWait:canWait,...settings}=await api('agent-config',{
-        account:conf.pickerAccount,acceptUploads:!process.argv.includes('--once'),waitSeconds,finishedUpload
+        account:conf.pickerAccount,acceptUploads:!process.argv.includes('--once'),waitSeconds,finishedUpload,lastSuccess,uploadFailed
       });
-      finishedUpload=undefined;
+      finishedUpload=undefined;lastSuccess=undefined;uploadFailed=false;
       Object.assign(conf,settings);
       if(conf.enabled===false)return;
       supportsUploadWait=canWait;
@@ -420,8 +421,21 @@ do {
   }
   passFailed=false;
   activeScans.clear();
-  const revision = await cycle();
-  finishedUpload=uploadRequest||finishedUpload;
+  let revision;
+  try{revision=await cycle()}catch(error){
+    if(!conf.managed||probe||process.argv.includes('--once'))throw error;
+    passFailed=true;log.warn('capture.cycle_failed',{reason:error.message});
+  }
+  if(conf.managed&&!probe&&!process.argv.includes('--once')&&conf.enabled!==false){
+    if(!passFailed)lastSuccess=new Date().toISOString();
+    if(uploadRequest){
+      finishedUpload=uploadRequest;uploadFailed=passFailed;
+      try{
+        await api('agent-config',{account:conf.pickerAccount,acceptUploads:true,reportOnly:true,finishedUpload,lastSuccess,uploadFailed});
+        finishedUpload=undefined;lastSuccess=undefined;uploadFailed=false;
+      }catch{log.warn('capture.status_pending')}
+    }
+  }
   changes.retain(activeScans);
   if (probe || process.argv.includes("--once")) break;
   if(trayDir){

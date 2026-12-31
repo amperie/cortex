@@ -43,6 +43,29 @@ test('GitHub device authorization, repo discovery, pinned archive and disconnect
   assert.equal(result.commit,commit);assert.deepEqual(result.files,[{path:'README.md',text:'Project purpose'},{path:'data.bin'}]);
   await connector.disconnect('workspace');await assert.rejects(connector.snapshot('workspace','7'),/Connect GitHub/);
 });
+test('server token connects, refreshes and imports without persisting the credential',async t=>{
+  const original=process.env.CORTEX_GITHUB_TOKEN;
+  process.env.CORTEX_GITHUB_TOKEN='fixture-pat';
+  t.after(()=>{if(original===undefined)delete process.env.CORTEX_GITHUB_TOKEN;else process.env.CORTEX_GITHUB_TOKEN=original});
+  let row;
+  const db={async query(sql,args){
+    assert.ok(!args.includes('fixture-pat'));
+    if(sql.startsWith('INSERT'))row={client_id:'env-token',credential:'environment',repositories:JSON.parse(args[2]),login:args[1]};
+    return {rows:row?[row]:[],rowCount:1};
+  }};
+  const github=githubConnector(db,null,async(url,{headers})=>{
+    assert.equal(headers.Authorization,'Bearer fixture-pat');
+    const path=new URL(url).pathname;
+    if(path==='/user')return Response.json({login:'reader'});
+    if(path==='/user/repos')return Response.json([{id:7,full_name:'owner/private',private:true,default_branch:'main'}]);
+    if(path==='/repositories/7')return Response.json({id:7,full_name:'owner/private',default_branch:'main'});
+    if(path==='/repos/owner/private/commits/main')return Response.json({sha:commit});
+    assert.fail(path);
+  });
+  assert.equal((await github.connect('workspace')).count,1);
+  assert.equal((await github.refresh('workspace')).count,1);
+  assert.equal((await github.snapshot('workspace','7',true)).commit,commit);
+});
 test('unsafe archive path is rejected',()=>{
   assert.throws(()=>repoFiles(zipSync({'root/../wrong':Uint8Array.of(1)})),/Invalid path/);
 });
