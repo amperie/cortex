@@ -223,6 +223,16 @@ def journey(t,stage,width):
         shows('Disable local inference')
         click('Disable local inference')
         shows('Enable local inference')
+        click('Disable remote inference')
+        shows('Saved remote routes are inactive')
+        assert t.request.get(origin+'/api/remote-inference').json()['enabled'] is False
+        click('Refresh')
+        shows('Enable remote inference')
+        shows('Enable local inference')
+        t.get_by_role('heading',name='Models & GPUs').locator('..').screenshot(path=str(out/f'workspace-remote-{width}.png'))
+        click('Enable remote inference')
+        shows('Disable remote inference')
+        assert t.request.get(origin+'/api/remote-inference').json()['enabled'] is True
         with t.expect_response(lambda r:r.url.endswith('/api/model-routing') and r.request.method=='POST') as saved:
             t.get_by_role('button',name='Save route').first.click()
         assert saved.value.ok
