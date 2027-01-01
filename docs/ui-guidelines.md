@@ -547,3 +547,21 @@ limits, and branch/commit status. Commit/push only as authorized, no merge.
 The measure of success is whether an unfamiliar researcher can get a correct, useful, trustworthy answer and inspect the evidence without knowing Cortex's storage model, and whether an unfamiliar AI can add a new source-specific view without degrading the whole interface.
 
 See the [seven-stage workspace delivery and validation record](workspace-delivery.md) for the separate implementation at /workspace.
+
+## Compact workspace standard
+
+The approved [compact Knowledge graph](ui-reference/compact.png) supersedes older mockups for spacing, typography and surfaces across /workspace. Keep their task flows. Use a 43 px desktop header, compact scope row, flat underlined navigation, 13 px body, 12 px metadata, 15-17 px headings, 28 px controls and 4 px control corners. Use 4-8 px gaps within a task and 10-14 px between groups. Separate rows with fine rules. Use blue for actions and selection, gold rings for graph matches. Preserve text labels, visible focus, contrast and both themes. At narrow widths stack columns and keep touch controls at least 40 px high. Keep classic routes independent.
+
+- **Search.** Keep passage search and content browsing in a single heading strip. Show source, selection and evidence actions together.
+
+- **Ask.** Give the question priority. Place mode and submit controls on the same desktop row.
+
+- **Projects.** Use the readable project name in the title and flat sections for the four project views.
+
+- **Ideas.** Keep the writing surface generous while placing status and save controls together when space permits.
+
+- **Ingest.** Use flat source tabs, short file rows and a distinct live database warning. Keep run controls separate from schedule changes.
+
+- **Admin.** Keep service health, inference controls and schedules scannable. Use rules between routes and compact headings for settings.
+
+- **Explore.** Use one subnavigation strip across Relevant, Topics, Library, Timeline, Connections, Knowledge graph and Hierarchy. Keep the graph list and evidence visible together on desktop.

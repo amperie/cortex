@@ -47,3 +47,21 @@ The expanded fixture passed 14 browser runs with model settings, GPU commands, e
 ## Remaining validation
 
 Search classification accuracy on personal data remains unverified. Project summaries and hierarchy cover returned records only. Context is session state. Ideas require migration 0070. Investigate was disabled in the fixture. Independent UX review, extension author testing, a full accessibility audit, live Docker and systemd operation, GPU handoff, agent installation, provider calls, long-running live imports and external connector sync remain unverified. Keep classic access available.
+
+## Compact workspace standard
+
+The approved [compact Knowledge graph](ui-reference/compact.png) supersedes older mockups for spacing, typography and surfaces across /workspace. Keep their task flows. Use a 43 px desktop header, compact scope row, flat underlined navigation, 13 px body, 12 px metadata, 15-17 px headings, 28 px controls and 4 px control corners. Use 4-8 px gaps within a task and 10-14 px between groups. Separate rows with fine rules. Use blue for actions and selection, gold rings for graph matches. Preserve text labels, visible focus, contrast and both themes. At narrow widths stack columns and keep touch controls at least 40 px high. Keep classic routes independent.
+
+- **Search.** Use a flat search form above the filter rail and evidence list. Collapse options on phones. Preserve transcript context in the source drawer.
+
+- **Ask.** Use a resizable question field, an evidence scope rail and compact answer history. Keep citations and failure recovery visible.
+
+- **Projects.** Keep activity, decisions, open questions and knowledge together with a resume-work rail. Preserve original project IDs for scope and export.
+
+- **Ideas.** Show saved ideas beside the draft on desktop. Stack the saved list below the draft on narrow screens. Keep linked evidence and revisions readable.
+
+- **Ingest.** The source picker and selection occupy the primary pane. Run status and agent setup share the secondary column. Preserve start, stop, preview and default schedule actions.
+
+- **Admin.** Show system health and model routes next to scheduled runs, agents and source connections. Keep classification coverage and review scope aligned.
+
+- **Explore.** Separate the selectable passage rail, graph and selected evidence. Follow evidence with connection reasons and context. Keep a compact list and graph toggle in Hierarchy and preserve keyboard navigation.

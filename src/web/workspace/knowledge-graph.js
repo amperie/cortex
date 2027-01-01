@@ -7,7 +7,7 @@ const levels=['Overview','Topics','Evidence']
 export async function knowledgeGraph(v,body,s,open){
  const input=field({type:'search',placeholder:'Search titles and passages',maxLength:500,value:s.query||''})
  input.setAttribute('aria-label','Search knowledge graph')
- const view=stack(),projects=new Map(v.projectOptions)
+ const stats=note(''),view=stack(),projects=new Map(v.projectOptions)
  let data,canvas
  s.level??='Evidence'
  s.color??='Topic'
@@ -21,6 +21,8 @@ export async function knowledgeGraph(v,body,s,open){
   const captions=new Map(graphLevel(data,'Topics').nodes.map(n=>[n.id,n.title]))
   const palette=new Map(),map=new Map(nodes.map(n=>[n.id,n]))
   const legend=row(),box=block('kgCanvas'),sidebar=block('kgSide stack'),list=block('kgList stack')
+  const rail=block('kgRail kgSide',row(h(s.query?'Matches first':'Passages'),note(nodes.length+(nodes.length===1?' node':' nodes'))),list)
+  const grid=block('kgGrid',rail,box,sidebar)
   for(const n of [...nodes].sort((a,b)=>a.id.localeCompare(b.id))){
    n.caption=s.level==='Evidence'?captions.get(n.topic)||n.title:n.title
    const key=s.color==='Topic'?n.topic:n.project
@@ -35,12 +37,16 @@ export async function knowledgeGraph(v,body,s,open){
    canvas.select(n,center)
    for(const [item,b] of buttons)b.setAttribute('aria-pressed',String(item===n))
    sidebar.replaceChildren()
+   grid.classList.toggle('inspecting',!!n)
    if(!n){
-    sidebar.append(h(s.query?'Matches first':'Explore passages',2),note('Select a node or list entry to inspect its evidence.'),list)
+    sidebar.append(h('Selected passage'),note('Select a node or list entry to inspect its evidence.'))
     if(center)list.querySelector('button')?.focus({preventScroll:true})
     return
    }
-   sidebar.append(btn('← All nodes',()=>choose(null,true),'link'),h(n.title.slice(0,100)),note(project(n)))
+   sidebar.append(row(h(n.members.length>1?'Selected group':'Selected passage'),btn('← All nodes',()=>choose(null,true),'link end')),h(n.title.slice(0,100)))
+   const evidence=m=>block('line',note(project(m)+' · '+m.kind),el('p',{},m.excerpt),
+    row(v.pin(m.title||n.title,m.excerpt,m.passage),btn('Read source',()=>open(m),'link')))
+   if(n.members.length===1)sidebar.append(evidence(n.members[0]))
    if(s.level!=='Evidence')sidebar.append(btn('Show '+levels[levels.indexOf(s.level)+1].toLowerCase(),()=>{s.level=levels[levels.indexOf(s.level)+1];level.value=s.level;draw()}))
    const neighbors=links.filter(e=>e.a===n.id||e.b===n.id).sort((a,b)=>b.score-a.score)
    if(neighbors.length){
@@ -51,10 +57,11 @@ export async function knowledgeGraph(v,body,s,open){
     }
     sidebar.append(h('Connected nodes · '+neighbors.length,3),related)
    }
-   for(const m of n.members)sidebar.append(block('line',note(project(m)+' · '+m.kind),el('p',{},m.excerpt),
-    row(btn('Read source',()=>open(m),'link'),v.pin(m.title||n.title,m.excerpt,m.passage))))
+   if(n.members.length>1)sidebar.append(...n.members.map(evidence))
+   sidebar.append(block('line',block('eyebrow','Working context'),el('p',{},v.task||'No task set'),btn('Edit context',()=>document.querySelector('#context').click(),'link')))
    sidebar.scrollTop=0
    if(center)sidebar.querySelector('button')?.focus({preventScroll:true})
+   if(innerWidth<=750)sidebar.scrollIntoView({block:'nearest'})
   }
   for(const n of nodes){
    const b=btn('',()=>choose(n,true),'kgEntry')
@@ -66,14 +73,19 @@ export async function knowledgeGraph(v,body,s,open){
    legend.append(row(swatch(n),note((s.color==='Topic'?n.caption:project(n)).slice(0,30))))
   }
   if(palette.size>6)legend.append(note('+'+(palette.size-6)+' more groups'))
-  view.replaceChildren(note((s.query?data.nodes.filter(n=>n.hit).length+' of '+data.matches+(data.matches===1?' match':' matches')+' · gold rings · ':'')+data.nodes.length+' of '+data.total+' current passages · '+nodes.length+(nodes.length===1?' node':' nodes')),
-   block('kgGrid',box,sidebar),legend,note('Wheel to zoom · Drag to pan · Larger nodes have more links or passages. Lines show shared sources or suggested similarities within this sample.'))
+  stats.textContent=(s.query?data.nodes.filter(n=>n.hit).length+' of '+data.matches+(data.matches===1?' match':' matches')+' · gold rings · ':'')+data.nodes.length+' of '+data.total+' current passages'
+  legend.classList.add('kgLegend')
+  legend.tabIndex=0
+  legend.setAttribute('role','region')
+  legend.setAttribute('aria-label',s.color+' color key')
+  box.append(legend)
+  view.replaceChildren(grid,note('Wheel to zoom · Drag to pan · Larger nodes have more links or passages. Lines show shared sources or suggested similarities within this sample.'))
   canvas=graphCanvas(v,box,nodes,links,choose)
   choose(nodes.find(n=>n.members.some(m=>m.passage===s.passage)))
  }
  async function load(){
   const request=++s.serial
-  canvas?.dispose();data=null
+  canvas?.dispose();data=null;stats.textContent=''
   view.replaceChildren(note('Finding connected passages…'))
   try{
    const result=await v.evidence('passages',{excludeCurrent:v.scope==='Other projects',project_filter:v.scope==='Current project'?v.project:undefined,strategy:'graph',query:s.query||''})
@@ -85,7 +97,9 @@ export async function knowledgeGraph(v,body,s,open){
  function search(){s.query=input.value.trim();s.passage=null;return load()}
  const change=key=>value=>{s[key]=value;if(data)draw()}
  const level=select(levels,s.level,change('level'))
- body.append(form('Search graph',search,input,btn('Clear',()=>{input.value='';search()}),
-  label('Level',level),label('Color by',select(['Topic','Project'],s.color,change('color')))),view)
+ const controls=form('Search graph',search,input,btn('Clear',()=>{input.value='';search()}),
+  label('Level',level),label('Color by',select(['Topic','Project'],s.color,change('color'))))
+ controls.insertBefore(controls.lastChild,controls.children[2])
+ body.append(block('toolbar graphTools',h('Knowledge graph',1),controls,stats),view)
  await load()
 }

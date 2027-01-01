@@ -18,11 +18,11 @@ function brief(v,items){
 
 export async function projects(v){
  const section=v.cache.projectView||'Activity'
- const controls=row(...['Activity','Decisions','Open questions','Knowledge'].map(n=>btn(n,()=>{v.cache.projectView=n;v.render()},n===section?'active':'')))
+ const controls=block('tabs',...['Activity','Decisions','Open questions','Knowledge'].map(n=>btn(n,()=>{v.cache.projectView=n;v.render()},n===section?'active':'')))
  const list=stack(note('Reading project evidence…'))
  const side=panel(h('Resume work'),note('This view shows the working project. Search scope applies to discovery.'),
   btn('Edit task',()=>document.querySelector('#context').click()),link('Explore related work →','#explore'))
- v.main.append(block('split',panel(block('eyebrow','Working project'),h(v.project,1),controls,list),side))
+ v.main.append(block('split',panel(block('toolbar',h(new Map(v.projectOptions).get(v.project)||v.project,1),controls),list),side))
  const data=await v.evidence('passages',{strategy:'timeline',project_filter:v.project,order:'newest',limit:50,workspaceLabels:true})
  const passages=data.hits.filter(x=>x.passage)
  const choices=passages.filter(x=>v.selected.has(x.passage))

@@ -199,7 +199,9 @@ export async function explore(v){
  const s=v.cache.explore??={view:'Relevant',path:[],list:innerWidth<700}
  const tabs=block('tabs',...views.map(t=>btn(t,()=>{s.view=t;v.render()},s.view===t?'active':'')))
  const body=stack()
- v.main.append(tabs,h(s.view==='Relevant'?'Relevant to my work':s.view,1),body)
+ v.main.append(tabs)
+ if(s.view!=='Knowledge graph')v.main.append(h(s.view==='Relevant'?'Relevant to my work':s.view,1))
+ v.main.append(body)
  if(s.view==='Topics')return topics(v,body,s)
  if(s.view==='Relevant')return relevant(v,body,s)
  if(s.view==='Connections')return connections(v,body,s)

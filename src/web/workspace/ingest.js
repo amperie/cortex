@@ -153,7 +153,7 @@ export async function ingest(v){
  const groups=[...new Set(sources.map(group))]
  function draw(){
   const active=groups.includes(v.cache.group)?v.cache.group:groups[0]
-  picker.replaceChildren(row(...groups.map(g=>btn(g,()=>{v.cache.group=g;draw()},g===active?'active':''))),...sources.filter(s=>group(s)===active).map(sourceRow))
+  picker.replaceChildren(block('tabs',...groups.map(g=>btn(g,()=>{v.cache.group=g;draw()},g===active?'active':''))),...sources.filter(s=>group(s)===active).map(sourceRow))
   if(!groups.length)picker.append(note('No manual sources available. Check agents and refresh the inventory.'))
   update()
  }
@@ -162,7 +162,7 @@ export async function ingest(v){
  })
  const schedulePanel=panel(h('Scheduled default'),note(prior?(prior.enabled?'Enabled':'Paused')+' · Every '+cadence(prior.minutes)+(prior.enabled&&prior.next_run?' · Next: '+date(prior.next_run):''):'No schedule saved'),save,prior?btn('Load saved selection',restore):null,
   v.cache.scheduleSaved?note('Saved. See Admin for the next run.'):null)
- v.main.append(block('split',stack(panel(h('Ingest',1),note('Manual imports always write to the live database.'),row(rescan,btn('Reload inventory',v.render)),picker,h('Selected sources'),preview,row(verify,start),messages),schedulePanel),
+ v.main.append(block('split',stack(panel(block('toolbar',h('Ingest',1),note('Manual imports always write to the live database.'),rescan,btn('Reload inventory',v.render)),picker,h('Selected sources'),preview,row(verify,start),messages),schedulePanel),
  stack(activity,panel(h('Workstation agent'),btn('Configure & download agent',()=>agent(v))))))
  draw();showStatus(data)
  const timer=setInterval(refresh,3000)

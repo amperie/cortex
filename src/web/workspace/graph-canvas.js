@@ -5,12 +5,13 @@ export function graphCanvas(v,box,nodes,links,choose){
  const canvas=el('canvas',{tabIndex:0})
  canvas.setAttribute('aria-label','Knowledge graph. Arrow keys pan, plus and minus zoom, Home fits. Use the list to select nodes.')
  const ctx=canvas.getContext('2d'),map=new Map(nodes.map(n=>[n.id,n]))
- let width,height,x,y,k,selected,hover,drag
+ let width,height,x,y,k,base,selected,hover,drag
  const px=n=>x+n.x*k,py=n=>y+n.y*k
  const size=n=>n.radius*Math.min(1.45,Math.max(.46,k*.78))
  const ordered=[...nodes].sort((a,b)=>Number(b.hit)-Number(a.hit)||b.radius-a.radius)
  function paint(){
   if(!width)return
+  percent.textContent=Math.round(100*k/base)+'%'
   const css=getComputedStyle(canvas),color=name=>css.getPropertyValue('--'+name).trim()
   ctx.clearRect(0,0,width,height)
   const active=hover||selected,near=new Set([active])
@@ -54,8 +55,8 @@ export function graphCanvas(v,box,nodes,links,choose){
  function fit(){
   const xs=nodes.map(n=>n.x),ys=nodes.map(n=>n.y)
   const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys)
-  k=Math.max(.1,Math.min(1.7,(width-100)/(r-l||1),(height-155)/(b-t||1)))
-  x=(width-(r+l)*k)/2;y=(height-(b+t)*k)/2+12;paint()
+  k=Math.max(.1,Math.min(1.7,(width-70)/(r-l||1),(height-100)/(b-t||1)))
+  base=k;x=(width-(r+l)*k)/2;y=(height-(b+t)*k)/2-6;paint()
  }
  function zoom(f,a=width/2,b=height/2){
   const next=Math.max(.1,Math.min(10,k*f))
@@ -100,6 +101,8 @@ export function graphCanvas(v,box,nodes,links,choose){
  const controls=row(btn('−',()=>zoom(.8)),btn('+',()=>zoom(1.25)),btn('Fit graph',fit))
  controls.children[0].setAttribute('aria-label','Zoom out')
  controls.children[1].setAttribute('aria-label','Zoom in')
+ const percent=el('span',{className:'muted'})
+ controls.insertBefore(percent,controls.children[1])
  box.append(canvas,controls)
  const resize=new ResizeObserver(()=>{
   width=canvas.clientWidth;height=canvas.clientHeight
@@ -112,5 +115,5 @@ export function graphCanvas(v,box,nodes,links,choose){
  theme.observe(document.documentElement,{attributes:true,attributeFilter:['class']})
  function dispose(){resize.disconnect();theme.disconnect();v.signal.removeEventListener('abort',dispose)}
  v.signal.addEventListener('abort',dispose,{once:true})
- return {select(n,center){selected=n;hover=null;if(center&&n){x=width/2-n.x*k;y=height/2-n.y*k}paint()},dispose}
+ return {select(n,center){selected=n;hover=null;if(center&&n&&(px(n)<25||px(n)>width-25||py(n)<25||py(n)>height-35)){x=width/2-n.x*k;y=height/2-n.y*k}paint()},dispose}
 }

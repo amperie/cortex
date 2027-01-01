@@ -2,7 +2,7 @@ import {block,btn,check,date,dialog,el,form,h,label,note,panel,row,select,stack}
 
 export async function ideas(v){
  const list=stack(),editor=stack()
- v.main.append(block('split',panel(h('Ideas',1),note('Saved in '+v.project+' · Visible to people with workspace access.'),editor),panel(h('Your ideas'),list)))
+ v.main.append(block('split',panel(h('Ideas',1),note('Saved in '+(new Map(v.projectOptions).get(v.project)||v.project)+' · Visible to people with workspace access.'),editor),panel(h('Your ideas'),list)))
  const {ideas}=await v.evidence('ideas',{action:'list'})
  const stages=['Draft','Developing','Pursued','Deferred','Abandoned']
  const draftKey='idea:'+v.project
@@ -25,7 +25,7 @@ export async function ideas(v){
    delete v.cache[draftKey]
    v.render()
   },label('Your wording',text),label('Status',status),links)
-  save.className='stack'
+  save.className='composer'
   editor.replaceChildren(h(draft.id?'Edit revision '+draft.revision:'Capture a thought',2),save,note(available.size?'Check the passages to link to this revision.':'Select passages in Search to link evidence, or save a thought on its own.'))
   if(draft.id)editor.append(btn('New idea',()=>{if(draft.body===text.defaultValue||confirm('Discard edits to this idea?'))edit()}))
  }

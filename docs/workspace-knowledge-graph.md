@@ -15,3 +15,7 @@ Use Knowledge graph to locate related passages, inspect why two items are linked
 The strongest two links per passage and a weaker bridge where available are retained. Same-source links use a score of 1. Other links use stored cosine similarity at or above 0.48, or weighted word overlap at or above 0.18 with at least two shared terms when either vector is absent. Topic and overview thresholds are 0.62 and 0.34. These provisional thresholds have not been calibrated against personal data. Similarity is a suggestion, never evidence of causation or agreement.
 
 The graph makes no model calls. An active embedding revision or a single indexed revision enables vector comparisons. Data outside the current sample can change the result of a new search. No graph state is persisted.
+
+## Compact layout
+
+Keep the list on the left, the graph in the center and evidence on the right. Place the legend above the canvas and zoom controls below it. Zoom is relative to Fit graph. On tablets share the side rail between the list and detail with All nodes as the return action. Stack the graph and rail on phones. Preserve scope, search and highlighting across selection.

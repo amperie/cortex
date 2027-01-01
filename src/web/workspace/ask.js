@@ -58,7 +58,7 @@ export function ask(v){
  const prompt=el('textarea',{id:'question',placeholder:'What did we try, and what happened?',required:true,maxLength:2000,value:s.draft||'',oninput:e=>s.draft=e.target.value})
  const progress=note('')
  progress.setAttribute('role','status')
- const modes=row(...(s.source?['Answer']:['Answer','Investigate']).map((text,i)=>btn(text,()=>{s.deep=!!i;v.render()},!!s.deep===!!i?'active':'')))
+ const modes=block('tabs',...(s.source?['Answer']:['Answer','Investigate']).map((text,i)=>btn(text,()=>{s.deep=!!i;v.render()},!!s.deep===!!i?'active':'')))
  const history=s.history??=[]
  const submit=form('Ask Cortex',async()=>{
   const question=prompt.value.trim()
@@ -115,7 +115,7 @@ export function ask(v){
   v.render()
   }finally{progress.textContent=''}
  },label(history.length&&history[0].investigation?.stop!=='model unavailable'?'Follow-up question':'Your question',prompt),modes)
- submit.className='stack'
+ submit.className='composer'
  const aside=el('aside',{className:'panel stack'},h('Evidence scope'),note(s.selection?s.selection.length+' selected passages':v.scope),
   s.source?stack(note(s.source.title),btn('Return to Find results',()=>{location.hash='search'})):null,
   s.selection&&!s.source?btn('Use search scope',()=>{s.selection=null;v.render()}):null,

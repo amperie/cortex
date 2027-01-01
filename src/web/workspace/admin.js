@@ -37,8 +37,7 @@ export async function admin(v){
  let timer
  v.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true})
  refresh()
- const services=panel(h('System status'),
-  note('All workspaces · '+date(Date.now())),
+ const services=panel(block('toolbar',h('System status'),note('All workspaces · '+date(Date.now()))),
   catalog?'API and database responding':'Could not read the catalog',
   h('Containers',3),containers,
   form('Check encoder',async()=>{
@@ -94,5 +93,5 @@ export async function admin(v){
  const repos=list('GitHub',github?.connections.filter(here).map(c=>stack(c.login+' · '+c.count+' repositories',note(date(c.checked)))))
  repos.append(...(data?.sources||[]).filter(x=>here(x)&&group(x)==='GitHub').map(x=>note(x.label)))
  const files=list('Google Drive',drive?.connections.filter(here).map(c=>stack(c.title,note(!c.connected?'Disconnected':c.summary?.error||(!c.checked?'First sync queued':date(c.checked))))))
- v.main.append(stack(row(h('Workspace settings',1),btn('Refresh',v.render,'end')),classificationSettings(v),block('split',stack(services,models,agents),stack(schedule,folders,repos,files))))
+ v.main.append(stack(row(h('Workspace settings',1),btn('Refresh',v.render,'end')),classificationSettings(v),block('split',stack(services,models),stack(schedule,agents,folders,repos,files))))
 }
