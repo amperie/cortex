@@ -1,3 +1,4 @@
+import {projectLabels} from './project-labels.js'
 import {$,api,block,btn,dialog,el,field,h,label,link,note,notice,row,select,stack} from './ui.js'
 import {search} from './search.js'
 
@@ -48,8 +49,7 @@ function edit(){
  },'primary'))
 }
 function projectOptions(ids){
- const names=new Map((catalog.filedProjects||[]).filter(x=>x.account===state.account&&x.projectName).map(x=>[x.project,x.projectName]))
- return ids.map(id=>[id,names.get(id)||id])
+ return [...projectLabels(ids,catalog,state.account)]
 }
 function bar(){
  const context=btn('Context · '+state.pins.size+(state.pins.size===1?' item':' items'),edit,'link')

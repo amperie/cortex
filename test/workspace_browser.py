@@ -12,6 +12,17 @@ import manual_ingest
 stages = sys.argv[1:] or ['search','ask','explore','projects','ideas','ingest','admin','classification']
 out = Path(os.environ.get('CORTEX_SHOTS',tempfile.gettempdir()))
 def seed(db):
+    paths=[r'C:\Users\demo',r'C:\Users\demo\.codex\worktrees\0f86\AnomalyDetectionPlatform',
+        r'C:\Users\demo\.codex\visualizations\2026\09\02\01a06014-d101-7961-96e9-de50c20eaf32',
+        r'C:\Users\demo\Documents\Codex\2026-06-22\how',r'e:\programming\agent_swarm',
+        r'E:\Programming\agent_swarm',r'E:\Programming\AnomalyDetectionPlatform',
+        r'E:\Programming\DARPA',r'E:\Programming\Franki.Api',r'E:\Programming\franki-iac',
+        r'E:\Programming\Researcher',r'E:\Programming\Quorum',r'E:\Programming\Zebra']
+    for i,path in enumerate(paths):
+        key=f'chat{i}'
+        db.execute("INSERT INTO projects VALUES('sample-paths',%s,'include')",(path,))
+        db.execute("INSERT INTO chats(account,id,project,title,choice,imported) VALUES('sample-paths',%s,%s,%s,'include',now())",(key,path,{2:'Latency by model',3:'Compare training runs'}.get(i,'Project notes')))
+        db.execute("INSERT INTO turns(account,id,turn,role,body,source_time) VALUES('sample-paths',%s,'1','user',%s,now())",(key,'Review results for '+key))
     for project in ['Atlas','Beacon']:
         db.execute("INSERT INTO projects VALUES('demo',%s,'include')",(project,))
         db.execute("INSERT INTO chats(account,id,project,title,choice,imported) VALUES('demo',%s,%s,%s,'include',now())",(project,project,project+' recovery plan'))
@@ -102,20 +113,45 @@ def journey(t,stage,width):
         click('Hierarchy')
         t.get_by_role('button',name='Atlas · 1').first.click()
         shows('Supporting material')
-        click('Conversations · 1')
+        t.get_by_role('button',name='Conversations · 1').click()
         shows('Atlas recovery plan')
         t.get_by_label('Search in',exact=True).select_option('Other projects')
-        shows('Beacon · 1')
+        expect(t.get_by_role('button',name='Beacon · 1')).to_be_visible()
         expect(t.locator('main')).not_to_contain_text('Atlas recovery plan')
         t.locator('#scope select').first.select_option('other')
         click('Hierarchy')
-        click('Delta · 28')
+        t.get_by_role('button',name='Delta · 28').click()
         shows('Showing 1–25 of 28')
         click('Next records')
         shows('Showing 26–28 of 28')
         shows('Inventory 28')
         click('Previous records')
         shows('Inventory 01')
+        t.locator('#scope select').first.select_option('sample-paths')
+        click('Hierarchy')
+        nodes=t.locator('.branchNode')
+        expect(nodes).to_have_count(12)
+        assert all('\\' not in x for x in nodes.all_inner_texts())
+        shows('Latency by model')
+        expect(t.get_by_role('button',name='Anomaly Detection Platform · Worktree')).to_be_visible()
+        classification.a11y(t,'project-tree',width,out)
+        t.screenshot(path=str(out/f'workspace-projects-tree-{width}.png'))
+        search=t.get_by_role('searchbox',name='Filter projects by name or path')
+        search.fill('missing folder')
+        shows('No matching projects')
+        search.fill('worktrees')
+        expect(nodes).to_have_count(1)
+        search.fill('')
+        click('More branches')
+        nodes.first.click()
+        click('↑ All projects')
+        expect(nodes).to_have_count(1)
+        t.get_by_role('searchbox',name='Filter projects by name or path').fill('agent swarm')
+        expect(nodes).to_have_count(2)
+        nodes.first.click()
+        click('Project path or ID')
+        shows(r'E:\Programming\agent_swarm')
+        shows('Review results for chat5')
     if stage=='projects':
         shows('Atlas recovery')
         assert 'Beacon recovery' not in t.locator('main').inner_text()

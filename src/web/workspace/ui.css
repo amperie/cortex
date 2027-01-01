@@ -55,9 +55,13 @@ details>summary{padding:10px 0;color:var(--accent)}
 
 .tree{display:grid;justify-items:center;gap:18px;padding:24px 0;background:var(--side)}
 .tree h2{padding:10px 18px;border-radius:7px;color:white;background:var(--blue);margin:0}
-.branches{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--muted);padding:18px 8px 0}
-.branches button{position:relative;border-color:var(--muted)}
-.branches button:before{content:"";position:absolute;top:-19px;left:50%;height:18px;border-left:1px solid var(--muted)}
+.branches{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));width:min(100%,1100px);gap:10px;border-top:1px solid var(--muted);padding:18px 12px 0}
+.branches:before{content:"";position:absolute;top:-19px;left:50%;height:18px;border-left:1px solid var(--muted)}
+.branchNode{display:flex;align-items:center;gap:12px;text-align:left;background:var(--panel);border-color:var(--line);padding:12px 14px}
+.branchNode:is(:hover,:focus-visible){background:var(--selected);border-color:var(--accent)}
+.branchNode small{display:block;font-weight:400}
+.recordCount{margin-left:auto;color:var(--accent);font-variant-numeric:tabular-nums}
+.branchNode:after{content:"›";color:var(--muted);font-size:18px}
 .chronology{margin:10px auto;width:min(100%,860px);border-left:2px solid var(--accent);padding-left:24px}
 .chronology .line{position:relative}.chronology .line:before{position:absolute;left:-31px;content:"";width:12px;height:12px;border-radius:50%;background:var(--accent);top:32px}
 .fileRow{display:grid;grid-template-columns:2fr 1fr 1fr 1.2fr;align-items:center;gap:12px;border-bottom:1px solid var(--line)}

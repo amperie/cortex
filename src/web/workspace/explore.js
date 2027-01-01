@@ -1,3 +1,4 @@
+import {projectLabels} from './project-labels.js'
 import {block,btn,date,dialog,el,field,form,h,label,note,panel,row,select,stack} from './ui.js'
 import {blocked} from './model-feedback.js'
 import {result,source} from './search.js'
@@ -46,14 +47,14 @@ async function hierarchy(v,body,s){
  try{
   const {groups,kinds,counts}=await v.evidence('classified',{summary:true,...scope})
   if(v.signal.aborted)return
-  const names=new Map(v.projectOptions),projects=new Map()
+  const names=projectLabels([...new Set([...v.projects,...groups.map(g=>g.project)])].sort(),v.catalog,v.account),projects=new Map()
   for(const g of groups){
    if(!projects.has(g.project))projects.set(g.project,{id:g.project,label:names.get(g.project)||g.project,total:0,types:new Map()})
    const p=projects.get(g.project)
    p.total+=g.total
    p.types.set(g.kind,(p.types.get(g.kind)||0)+g.total)
   }
-  const nodes=[{label:'Workspace',total:counts.total}]
+  const nodes=[{label:v.scope==='All memory'?'All projects':v.scope,total:counts.total}]
   let children=[...projects.values()].sort((a,b)=>a.label.localeCompare(b.label))
   const types=allowed=>kinds.filter(k=>allowed(k)).map(k=>({...k,total:(k.members||[k.id]).reduce((n,id)=>n+(nodes[1].types.get(id)||0),0)})).filter(k=>k.total)
   for(const id of s.path){
@@ -64,9 +65,9 @@ async function hierarchy(v,body,s){
     next.members?types(k=>next.members.includes(k.id)):[]
   }
   const depth=nodes.length-1,current=nodes[depth]
-  const move=(path,offset=0,start=0)=>{
+  const move=(path,offset=0)=>{
    if(!offset)s.previous=[]
-   Object.assign(s,{path,offset,start,focus:true})
+   Object.assign(s,{path,offset,focus:true})
    v.render()
   }
   if(depth!==s.path.length)return move(s.path.slice(0,depth))
@@ -74,27 +75,49 @@ async function hierarchy(v,body,s){
   const trail=row(...nodes.slice(0,-1).map((n,i)=>btn(n.label+' ›',()=>up(i),'link')),
    btn(s.list?'Show graph':'Show list',()=>{s.list=!s.list;s.focus=true;v.render()},'end'),
    btn('Refresh hierarchy',()=>move(s.path)))
-  const focus=h(current.label+' · '+current.total)
+  const focus=h(current.label+' · '+(depth?current.total:current.total.toLocaleString('en-US')+(current.total===1?' record':' records')))
   focus.tabIndex=-1
-  const start=(s.start||0)<children.length?s.start||0:0
-  const branch=block(s.list?'stack':'branches',...children.slice(start,start+12).map(x=>btn(x.label+' · '+x.total,()=>move([...s.path,x.id]))))
+  const branch=block(s.list?'stack':'branches'),pager=row()
+  pager.setAttribute('aria-live','polite')
+  const filter=el('input',{type:'search',placeholder:'Filter projects',value:s.filter||'',oninput:()=>{s.filter=filter.value;draw(0)}})
+  filter.setAttribute('aria-label','Filter projects by name or path')
+  function draw(page){
+   const query=depth?'':filter.value.trim().toLowerCase()
+   const matches=query?children.filter(x=>(x.label+' '+x.id).toLowerCase().includes(query)):children
+   const start=page<matches.length?page:0
+   if(!depth)s.projectPage=start
+   branch.replaceChildren(...matches.slice(start,start+12).map(x=>{
+    const button=btn('',()=>move([...s.path,x.id]),'branchNode')
+    button.title=depth?x.label:x.id
+    button.setAttribute('aria-label',x.label+' · '+x.total)
+    button.setAttribute('aria-description',x.total===1?'One record':x.total+' records')
+    const [name,...details]=x.label.split(' · ')
+    button.append(el('span',{},name,details.length?note(details.join(' · ')):null),el('span',{className:'recordCount'},x.total.toLocaleString('en-US')))
+    return button
+   }))
+   pager.replaceChildren()
+   if(start)pager.append(btn('Previous branches',()=>draw(start-12)))
+   pager.append(note(matches.length?(start+1)+'–'+Math.min(start+12,matches.length)+' of '+matches.length+(depth?' categories':' projects'):'No matching projects'))
+   if(matches.length>start+12)pager.append(btn('More branches',()=>draw(start+12)))
+  }
+  draw(depth?0:s.projectPage||0)
+  if(!depth&&children.length)trail.prepend(filter)
   const graph=panel(trail,block(s.list?'stack':'tree',depth?btn('↑ '+nodes[depth-1].label,()=>up(depth-1)):null,focus,
-   children.length?branch:null,children.length>12?row(start?btn('Previous branches',()=>move(s.path,0,start-12)):null,
-    note((start+1)+'–'+Math.min(start+12,children.length)+' of '+children.length),
-    children.length>start+12?btn('More branches',()=>move(s.path,0,start+12)):null):null),
+   children.length?branch:null,children.length?pager:null),
+   depth&&nodes[1].label!==nodes[1].id?el('details',{},el('summary',{},'Project path or ID'),el('code',{},nodes[1].id)):null,
    note('Counts include accessible exchanges, documents and structured records.'))
   body.replaceChildren(graph)
   if(s.focus){focus.focus();s.focus=false}
   if(!counts.total)return body.append(note(empty))
   const offset=s.offset||0
-  const list=panel(h('Supporting material'),note('Loading records…'))
+  const list=panel(h(depth?'Supporting material':'Supporting material across projects'),note('Loading records…'))
   body.append(list)
   const {items,more,next}=await v.evidence('classified',{...scope,project_filter:nodes[1]?.id||scope.project_filter,kind:nodes[2]?current.id:'',after:s.previous?.at(-1)?.after})
   if(v.signal.aborted)return
   list.lastChild.remove()
   if(!items.length)return list.append(note('This branch has changed.'),btn('Reload branch',()=>move(s.path)))
   list.append(note('Showing '+(offset+1)+'–'+(offset+items.length)+' of '+current.total),
-   ...items.map(x=>block('line',provenance(x,kinds),h(btn(x.title||x.record,()=>openEvidence(v,x,kinds),'link open-source'),3),x.excerpt&&x.excerpt!==x.title?el('p',{},x.excerpt):null)),
+   ...items.map(x=>block('line',provenance({...x,projectName:names.get(x.project)||x.projectName},kinds),h(btn(x.title||x.record,()=>openEvidence(v,x,kinds),'link open-source'),3),x.excerpt&&x.excerpt!==x.title?el('p',{},x.excerpt):null)),
    row(offset?btn('Previous records',()=>{s.previous.pop();move(s.path,s.previous.at(-1)?.offset||0)}):null,more?btn('Next records',()=>{(s.previous??=[]).push({offset:offset+items.length,after:next});move(s.path,offset+items.length)}):null))
  }catch(e){if(!v.signal.aborted)body.replaceChildren(note(e.message),btn('Retry hierarchy',v.render))}
 }
