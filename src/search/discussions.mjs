@@ -84,7 +84,9 @@ export async function reconstructSections(db,b,settings,hits){
      await db.query("SELECT set_config('cortex.project',$1,true)",[project])
      const visible=mode==='chat'?rows.filter(x=>!x.blocked):part
      const ids=visible.flatMap(x=>x.ids)
-     const turns=(await db.query(`SELECT turn,role,body FROM turns WHERE account=$1 AND id=$2 AND turn=ANY($3)
+     const turns=(await db.query(`SELECT t.turn,t.role,t.body,coalesce((SELECT json_agg(json_build_object('name',f.name,'status',f.status) ORDER BY f.file_key)
+       FROM chat_files f WHERE (f.account,f.id,f.turn)=(t.account,t.id,t.turn) AND (f.status<>'stored' OR f.sha256 IS NULL)),'[]') AS attachments
+       FROM turns t WHERE t.account=$1 AND t.id=$2 AND t.turn=ANY($3)
        ORDER BY position NULLS LAST,source_time NULLS LAST,turn`,[b.account,chat,ids])).rows
      const highlights=new Map()
      for(const hit of selected){

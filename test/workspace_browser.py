@@ -56,6 +56,7 @@ def journey(t,stage,width):
                 db.execute("""INSERT INTO turns(account,id,turn,position,role,body,source_time)
                     VALUES('segments','demo',%s,%s,%s,%s,now()) ON CONFLICT(account,id,turn) DO UPDATE SET body=excluded.body""",
                     (str(i),i,'assistant' if i%2 else 'user',text))
+            db.execute("INSERT INTO chat_files(account,id,turn,ref,name,status) VALUES('segments','demo','1','wrapper:194','wrapper.py:194','unavailable') ON CONFLICT DO NOTHING")
         t.goto(origin+'/workspace#search')
         t.locator('#scope select').first.select_option('segments')
         t.fill('#query','transfer')
@@ -115,6 +116,7 @@ def journey(t,stage,width):
         entries.filter(has_text='transfer memory').click()
         click('Read section')
         expect(d).to_contain_text('Changed answer')
+        expect(d).to_contain_text('Referenced file · wrapper.py:194 · unavailable')
         expect(d).not_to_contain_text('Lunch is at noon')
         expect(d.get_by_role('button',name='Exact passage',exact=False)).to_have_count(4)
         t.keyboard.press('Escape')

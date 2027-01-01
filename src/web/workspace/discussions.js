@@ -42,6 +42,7 @@ export async function read(v,group,mode='segment'){
   for(const t of segment.turns){
    const matched=t.matched.length>0
    const node=block('line'+(matched?' match':full&&t.inside?' nearby':''),row(h(t.role==='user'?'You':'Assistant',3),matched?note('Matched'):null),message(t.body))
+   for(const file of t.attachments||[])node.append(note('Referenced file · '+file.name+' · '+file.status))
    for(const id of t.matched){
     const hit=group.hits.find(x=>x.passage===id)
     node.append(row(btn('Exact passage '+id,()=>v.openSource(hit),'link'),v.pin(v.title(hit),hit.excerpt,id)))

@@ -28,7 +28,7 @@ test('GitHub device authorization, repo discovery, pinned archive and disconnect
     if(u.pathname==='/user/installations')return json({installations:[{id:5}]});
     if(u.pathname==='/user/installations/5/repositories')return json({repositories:[{id:7,full_name:'owner/repo',default_branch:'main',private:true}]});
     if(u.pathname==='/repositories/7')return json({id:7,full_name:'owner/repo',default_branch:'main'});
-    if(u.pathname==='/repos/owner/repo/commits/main')return json({sha:commit});
+    if(u.pathname==='/repos/owner/repo/commits/main'||u.pathname==='/repos/owner/repo/commits/'+commit)return json({sha:commit});
     if(u.pathname.endsWith('/zipball/'+commit))return Response.redirect('https://codeload.github.com/owner/repo/zip/'+commit,302);
     throw Error('Unexpected URL '+u.pathname);
   });
@@ -41,6 +41,9 @@ test('GitHub device authorization, repo discovery, pinned archive and disconnect
   await assert.rejects(connector.snapshot('workspace','9'),/Refresh GitHub/);
   const result=await connector.snapshot('workspace','7');
   assert.equal(result.commit,commit);assert.deepEqual(result.files,[{path:'README.md',text:'Project purpose'},{path:'data.bin'}]);
+  const pinned=await connector.snapshot('workspace','7',false,commit);
+  assert.equal(pinned.commit,commit);assert.equal(pinned.pinned,true);
+  await assert.rejects(connector.snapshot('workspace','7',false,'main'),/full Git commit/);
   await connector.disconnect('workspace');await assert.rejects(connector.snapshot('workspace','7'),/Connect GitHub/);
 });
 test('server token connects, refreshes and imports without persisting the credential',async t=>{
@@ -94,5 +97,11 @@ test('repository replay retains one document per path and updates its citation',
     assert.ok(readme.url.endsWith('/'+'b'.repeat(40)+'/README.md'));
     assert.equal(rows.find(r=>r.title==='data.bin').folder_source.present,false);
     assert.equal((await saveRepository(pool,account,'7',snapshot,['data.bin'])).files,1);
+    const historical={...snapshot,pinned:true};
+    assert.equal((await saveRepository(pool,account,'7',historical)).files,2);
+    assert.equal((await saveRepository(pool,account,'7',historical)).files,0);
+    await saveRepository(pool,account,'7',{...snapshot,files:[]});
+    const archived=await pool.query("SELECT title FROM documents WHERE account=$1 AND folder_source ? 'pinned' AND folder_source->>'present'='true'",[account]);
+    assert.equal(archived.rowCount,2);
   }finally{await pool.end()}
 });

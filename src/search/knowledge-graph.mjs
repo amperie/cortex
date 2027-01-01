@@ -17,6 +17,8 @@ export async function knowledgeGraph(db,{account,project,query=''},projects,sett
    LEFT JOIN chats c ON p.kind='chat' AND (c.account,c.id)=(p.account,p.record)
    LEFT JOIN documents d ON p.kind='document' AND (d.account,d.id)=(p.account,p.record)
    WHERE p.account=$1 AND p.project=ANY($2::text[]) AND p.current AND trim(p.excerpt)<>''
+     AND (p.kind<>'attachment' OR EXISTS (SELECT FROM chat_files f WHERE f.account=p.account
+       AND f.file_key::text=p.record AND f.status='stored' AND f.sha256 IS NOT NULL))
  ), ranked AS (
    SELECT *,
     bool_or(hit) OVER(PARTITION BY kind,record) AS related,

@@ -10,7 +10,7 @@ import {containerStatus} from './container-status.mjs';
 import {browseDrive,manualState,queueManual,savedChatProgress,stopManual} from './ingestion/manual-ingest.mjs';
 import {uploadFolderFile} from './ingestion/folder-upload.mjs';
 import {agentDownload} from './agent/download.mjs';
-import {githubConnector} from './ingestion/github.mjs';
+import {githubConnector,saveRepository} from './ingestion/github.mjs';
 import {agentDefaults,packageConfig,validateSettings} from './agent/settings.mjs';
 import {connectionStore} from './investigation/connection-store.mjs';
 import {permitsProject,searchScopes,unassigned} from './search/account-scope.mjs';
@@ -490,6 +490,11 @@ http
       if(path==='/api/github'){
         if(!admin||selected||!Object.values(devices).some(d=>d.accounts.includes(b.account)))fail(403);
         if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)fail(403);
+        if(b.action==='import-commit'){
+          if(typeof b.commit!=='string'||!/^[a-f0-9]{40}$/.test(b.commit))fail(400,'Supply a full Git commit SHA');
+          const snapshot=await github.snapshot(b.account,b.repo,false,b.commit);
+          return send(200,await saveRepository(controlPool,b.account,b.repo,snapshot));
+        }
         if(b.action==='connect')return send(200,await github.connect(b.account));
         if(b.action==='start')return send(200,await github.start(b.account,b.clientId));
         if(b.action==='poll')return send(200,await github.poll(b.account,b.id));

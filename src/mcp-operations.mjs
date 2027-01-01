@@ -21,6 +21,7 @@ const doc={content_date:opt,date_basis:z.enum(['source_date','publication','pape
 // explicitly configured account-admin or worker MCP instances.
 export const operations=[
   ['admin','container_status','GET','containers','Read the latest container health snapshot.',none],
+  ['admin','github_import_commit','POST','github','Archive one exact revision of an enrolled GitHub repository alongside the current snapshot.',{action:z.literal('import-commit'),repo:z.string().regex(/^\d+$/),commit:z.string().regex(/^[a-f0-9]{40}$/)}],
   ['admin','github_status','GET','github','List GitHub connections and eligible accounts.',none],
   ['admin','agent_settings','GET','agent-settings','List workstation agents and settings.',none],
   ['admin','agent_package','GET','agent-package','Download the selected workstation agent ZIP as base64.',{device:str}],

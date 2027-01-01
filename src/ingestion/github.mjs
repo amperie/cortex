@@ -91,14 +91,16 @@ export function githubConnector(db,master,http=fetch){
       await db.query('DELETE FROM github_connections WHERE account=$1',[account]);
       return {};
     },
-    async snapshot(account,id,check=false){
+    async snapshot(account,id,check=false,pinnedCommit){
+      if(pinnedCommit!==undefined&&!/^[0-9a-f]{40}$/.test(pinnedCommit))fail(400,'Supply a full Git commit SHA');
       if(!/^\d+$/.test(id))fail(400,'Invalid repository ID');
       const row=await connection(account);
       if(!row.repositories.some(r=>r.id===id))fail(409,'Refresh GitHub repositories before importing.');
       const auth=headers(row.token),repo=await request(api+'/repositories/'+id,{headers:auth});
       if(String(repo.id)!==id||!/^[-.\w]+\/[-.\w]+$/.test(repo.full_name))fail(409,'Repository identity changed.');
-      const base=api+'/repos/'+repo.full_name,ref=await request(base+'/commits/'+encodeURIComponent(repo.default_branch),{headers:auth});
+      const base=api+'/repos/'+repo.full_name,ref=await request(base+'/commits/'+encodeURIComponent(pinnedCommit??repo.default_branch),{headers:auth});
       if(!/^[a-f0-9]{40}$/.test(ref.sha))fail(502,'GitHub returned an invalid commit.');
+      if(pinnedCommit&&ref.sha!==pinnedCommit)fail(409,'GitHub returned a different revision');
       if(check)return {name:repo.full_name,commit:ref.sha};
       const redirect=await http(base+'/zipball/'+ref.sha,{headers:auth,redirect:'manual',signal:AbortSignal.timeout(30000)});
       if(redirect.status!==302)fail(502,'GitHub could not prepare the repository archive.');
@@ -108,7 +110,7 @@ export function githubConnector(db,master,http=fetch){
       if(!response.ok||Number(response.headers.get('content-length'))>maxZip)fail(502,'GitHub archive unavailable or over 128 MiB.');
       const chunks=[];let size=0;
       for await(const chunk of response.body){size+=chunk.length;if(size>maxZip)fail(413,'GitHub archive exceeds 128 MiB.');chunks.push(chunk)}
-      return {name:repo.full_name,commit:ref.sha,files:repoFiles(Buffer.concat(chunks))};
+      return {name:repo.full_name,commit:ref.sha,...(pinnedCommit&&{pinned:true}),files:repoFiles(Buffer.concat(chunks))};
     }
   };
 }
@@ -141,15 +143,19 @@ export async function saveRepository(db,account,repo,snapshot,keys=null,stopping
   try{
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify(['github',account,repo])]);
+    if(snapshot.pinned){
+      await client.query('SELECT pg_advisory_xact_lock_shared(119734,2)');
+      if((await client.query('SELECT phase FROM live_ingest_gate WHERE id FOR SHARE')).rows[0]?.phase!=='active')fail(409,'Live imports are paused');
+    }
     for(const {path,text} of files){
       if(stopping())break;
       if(only&&!only.has(path))continue;
       paths.push(path);
       await client.query("SAVEPOINT repo_file");
       try{
-      const id=createHash('sha256').update(JSON.stringify(['github',repo,path])).digest('hex');
+      const id=createHash('sha256').update(JSON.stringify(snapshot.pinned?['github-revision',repo,commit,path]:['github',repo,path])).digest('hex');
       const url='https://github.com/'+name+'/blob/'+commit+'/'+path.split('/').map(encodeURIComponent).join('/');
-      const source={project:name,repo,commit,path,origin:'GitHub',present:true,content:text===undefined?'metadata':'text'};
+      const source={project:name,repo,commit,path,origin:'GitHub',...(snapshot.pinned&&{pinned:true}),present:true,content:text===undefined?'metadata':'text'};
       const pages=[text??path];
       const existing=await client.query(`SELECT 1 FROM documents WHERE account=$1 AND id=$2
         AND folder_source->>'present'='true' AND folder_source->>'content'=$3 AND pages=$4::jsonb`,
@@ -163,8 +169,8 @@ export async function saveRepository(db,account,repo,snapshot,keys=null,stopping
       }
       await client.query('RELEASE SAVEPOINT repo_file');
     }
-    if(!only&&paths.length===files.length)await client.query(`UPDATE documents SET folder_source=folder_source||'{"present":false}',updated=now()
-      WHERE account=$1 AND kind='github' AND folder_source->>'repo'=$2 AND folder_source->>'present'='true' AND NOT (folder_source->>'path'=ANY($3::text[]))`,[account,repo,paths]);
+    if(!snapshot.pinned&&!only&&paths.length===files.length)await client.query(`UPDATE documents SET folder_source=folder_source||'{"present":false}',updated=now()
+      WHERE account=$1 AND kind='github' AND folder_source->>'repo'=$2 AND folder_source->>'present'='true' AND NOT (folder_source ? 'pinned') AND NOT (folder_source->>'path'=ANY($3::text[]))`,[account,repo,paths]);
     await client.query('COMMIT');
     const imported=new Set(outcomes.filter(r=>r.state==='imported').map(r=>r.item));
     return {name,commit,outcomes,files:imported.size,textFiles:files.filter(f=>imported.has(f.path)&&f.text!==undefined).length};
