@@ -9,7 +9,7 @@ export async function knowledgeGraph(v,body,s,open){
  input.setAttribute('aria-label','Search knowledge graph')
  const stats=note(''),view=stack(),projects=new Map(v.projectOptions)
  let data,canvas
- s.level??='Evidence'
+ s.level??='Overview'
  s.color??='Topic'
  function draw(){
   canvas?.dispose()
@@ -21,7 +21,7 @@ export async function knowledgeGraph(v,body,s,open){
   const captions=new Map(graphLevel(data,'Topics').nodes.map(n=>[n.id,n.title]))
   const palette=new Map(),map=new Map(nodes.map(n=>[n.id,n]))
   const legend=row(),box=block('kgCanvas'),sidebar=block('kgSide stack'),list=block('kgList stack')
-  const rail=block('kgRail kgSide',row(h(s.query?'Matches first':'Passages'),note(nodes.length+(nodes.length===1?' node':' nodes'))),list)
+  const rail=block('kgRail kgSide',row(h(s.query?'Matches first':s.level==='Overview'?'Groups':s.level==='Evidence'?'Passages':'Topics'),note(nodes.length+(nodes.length===1?' node':' nodes'))),list)
   const grid=block('kgGrid',rail,box,sidebar)
   for(const n of [...nodes].sort((a,b)=>a.id.localeCompare(b.id))){
    n.caption=s.level==='Evidence'?captions.get(n.topic)||n.title:n.title
@@ -39,7 +39,7 @@ export async function knowledgeGraph(v,body,s,open){
    sidebar.replaceChildren()
    grid.classList.toggle('inspecting',!!n)
    if(!n){
-    sidebar.append(h('Selected passage'),note('Select a node or list entry to inspect its evidence.'))
+    sidebar.append(h(s.level==='Evidence'?'Selected passage':'Selected group'),note('Select a node or list entry to inspect its evidence.'))
     if(center)list.querySelector('button')?.focus({preventScroll:true})
     return
    }
@@ -57,7 +57,7 @@ export async function knowledgeGraph(v,body,s,open){
     }
     sidebar.append(h('Connected nodes · '+neighbors.length,3),related)
    }
-   if(n.members.length>1)sidebar.append(...n.members.map(evidence))
+   if(n.members.length>1)sidebar.append(el('details',{},el('summary',{},'Supporting passages · '+n.members.length),...n.members.map(evidence)))
    sidebar.append(block('line',block('eyebrow','Working context'),el('p',{},v.task||'No task set'),btn('Edit context',()=>document.querySelector('#context').click(),'link')))
    sidebar.scrollTop=0
    if(center)sidebar.querySelector('button')?.focus({preventScroll:true})
