@@ -58,6 +58,7 @@ python3 "$root/deploy/render-platform.py" "$root/config.yaml" "$CORTEX_RENDERED_
 bash "$root/deploy/z440-service.sh" stack
 bash "$root/deploy/z440-service.sh" stop-stack
 grep -q 'hindsight.yaml up -d$' "$TRACE"
+grep -qx 'info' "$TRACE"
 grep -q 'app.yaml stop$' "$TRACE"
 grep -q 'hindsight.yaml stop$' "$TRACE"
 : > "$TRACE"
@@ -132,6 +133,8 @@ grep -qx 'WantedBy=cortex-stack.service' "$HOME/system-units/cortex-source-sync.
 grep -qx 'Wants=cortex-automated-ingest.timer' "$HOME/system-units/cortex-stack.service"
 grep -qx 'OnUnitInactiveSec=1min' "$HOME/system-units/cortex-automated-ingest.timer"
 grep -qx 'Wants=cortex-manual-ingest.path cortex-local-model.service cortex-passage-encoder.service' "$HOME/system-units/cortex-stack.service"
+grep -qx 'Requires=snap.docker.dockerd.service' "$HOME/system-units/cortex-stack.service"
+grep -qx 'After=snap.docker.dockerd.service' "$HOME/system-units/cortex-stack.service"
 grep -qx "User=$(id -un)" "$HOME/system-units/$encoder"
 grep -qx 'WantedBy=multi-user.target' "$HOME/system-units/cortex-stack.service"
 [[ ! -e "$HOME/system-units/$encoder.d/10-migrated-environment.conf" ]]
@@ -145,6 +148,7 @@ for job in import-worker source-sync passage-index replay; do
   test -f "$HOME/system-units/cortex-$job.service"
 done
 if command -v systemd-analyze >/dev/null; then
+  printf '[Service]\nExecStart=/bin/true\n' > "$HOME/system-units/snap.docker.dockerd.service"
   systemd-analyze verify "$HOME/system-units"/cortex-*.{service,timer,path}
 fi
 grep -Fq -- "--env-file $checkout/.env" "$TRACE"

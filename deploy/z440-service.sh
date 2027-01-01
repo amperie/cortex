@@ -10,7 +10,11 @@ cd "$PLATFORM_HOME"
 app=(docker compose --project-directory "$PWD" --env-file "$SERVICE_SECRETS" -f "$platform/app.yaml")
 memory=(docker compose --project-directory "$PWD" --env-file "$SERVICE_SECRETS" -f "$platform/hindsight.yaml")
 case "$1" in
-  stack) "${memory[@]}" up -d; "${app[@]}" up -d ;;
+  stack)
+    # The daemon unit can be active before the service account can use its socket.
+    until docker info >/dev/null 2>&1; do sleep 2; done
+    "${memory[@]}" up -d
+    "${app[@]}" up -d ;;
   stop-stack)
     status=0
     "${app[@]}" stop || status=$?

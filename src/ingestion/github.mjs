@@ -148,10 +148,14 @@ export async function saveRepository(db,account,repo,snapshot,keys=null){
       try{
       const id=createHash('sha256').update(JSON.stringify(['github',repo,path])).digest('hex');
       const url='https://github.com/'+name+'/blob/'+commit+'/'+path.split('/').map(encodeURIComponent).join('/');
-      await saveDocument(client,{account,title:path,kind:'github'},{id,url,pages:[text||path],links:[]});
       const source={project:name,repo,commit,path,origin:'GitHub',present:true,content:text===undefined?'metadata':'text'};
-      await client.query('UPDATE documents SET folder_source=$3,updated=now() WHERE account=$1 AND id=$2 AND folder_source IS DISTINCT FROM $3::jsonb',[account,id,source]);
-      outcomes.push({state:'imported',item:path});
+      const pages=[text??path];
+      const existing=await client.query(`SELECT 1 FROM documents WHERE account=$1 AND id=$2
+        AND folder_source->>'present'='true' AND folder_source->>'content'=$3 AND pages=$4::jsonb`,
+        [account,id,source.content,JSON.stringify(pages)]);
+      if(!existing.rowCount)await saveDocument(client,{account,title:path,kind:'github'},{id,url,pages,links:[]});
+      await client.query('UPDATE documents SET folder_source=$3,url=$4,updated=now() WHERE account=$1 AND id=$2 AND (folder_source,url) IS DISTINCT FROM ($3::jsonb,$4::text)',[account,id,source,url]);
+      outcomes.push({state:existing.rowCount?'unchanged':'imported',item:path});
       }catch(e){
         await client.query('ROLLBACK TO SAVEPOINT repo_file');
         outcomes.push({state:'failed',item:path,reason:'Could not store repository entry'});
@@ -161,6 +165,7 @@ export async function saveRepository(db,account,repo,snapshot,keys=null){
     if(!only)await client.query(`UPDATE documents SET folder_source=folder_source||'{"present":false}',updated=now()
       WHERE account=$1 AND kind='github' AND folder_source->>'repo'=$2 AND folder_source->>'present'='true' AND NOT (folder_source->>'path'=ANY($3::text[]))`,[account,repo,paths]);
     await client.query('COMMIT');
-    return {name,commit,outcomes,files:files.length,textFiles:files.filter(f=>f.text!==undefined).length};
+    const imported=new Set(outcomes.filter(r=>r.state==='imported').map(r=>r.item));
+    return {name,commit,outcomes,files:imported.size,textFiles:files.filter(f=>imported.has(f.path)&&f.text!==undefined).length};
   }catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}
 }
