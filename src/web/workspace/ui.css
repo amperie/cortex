@@ -63,3 +63,21 @@ details>summary{padding:10px 0;color:var(--accent)}
 .fileRow{display:grid;grid-template-columns:2fr 1fr 1fr 1.2fr;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
 @media(max-width:750px){.fileRow{display:flex;flex-wrap:wrap}.fileRow button{width:100%}}
 @media(max-width:470px){header nav{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}nav a{padding:9px 2px}}
+button[aria-pressed=true]{border-color:var(--accent);background:var(--selected);color:var(--accent)}
+dialog blockquote{max-height:none;white-space:pre-wrap;margin:0;line-height:1.6}
+[hidden]{display:none!important}
+.facts{display:grid;grid-template-columns:minmax(5em,auto) 1fr;gap:4px 14px}
+.facts dt,.measurements caption{color:var(--muted);text-align:left}
+.facts dd{margin:0}
+.measurements{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.measurements td,.measurements th{text-align:left;padding:4px;border-bottom:1px solid var(--line)}
+@media(max-width:750px){
+ #scope{display:grid;grid-template-columns:1fr 1fr;align-items:end}
+ #scope label{display:grid;gap:2px}
+ #scope select{width:100%}
+ #scope #context{order:2;align-self:center}
+ main .panel{padding:14px}
+}
+.original-note{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.evidence-list .line{padding:10px 0}
+.evidence-list .line p{margin:4px 0 0;max-width:90ch}

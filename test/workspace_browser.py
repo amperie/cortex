@@ -3,12 +3,13 @@ from pathlib import Path
 from urllib.request import urlopen
 import os, socket, sys, subprocess, tempfile, time, json
 import pgserver, psycopg
+import workspace_classification_journey as classification
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'uat'))
 import manual_ingest
-stages = sys.argv[1:] or ['search','ask','explore','projects','ideas','ingest','admin']
+stages = sys.argv[1:] or ['search','ask','explore','projects','ideas','ingest','admin','classification']
 out = Path(os.environ.get('CORTEX_SHOTS',tempfile.gettempdir()))
 def seed(db):
     for project in ['Atlas','Beacon']:
@@ -159,7 +160,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (home/'control').mkdir()
     (home/'control/manual-sources.json').write_text(json.dumps([dict(id='notes',label='Research notes',kind='saved-pdf',account='demo')]))
     (home/'config.yaml').write_text(f'settings:\n  CORTEX_OPEN_UI_ORIGIN: "{origin}"\n  CORTEX_REPLAY_CONTROL: "{(home/"control").as_posix()}"\n')
-    env=dict(os.environ,DATABASE_URL=ds,ADMIN_TOKEN='disposable-workspace-test-secret',WORKERS='{}',HOST='127.0.0.1',PORT=port,CORTEX_CONFIG=str(home/'config.yaml'),CORTEX_API_URL=origin)
+    env=dict(os.environ,DATABASE_URL=ds,ADMIN_TOKEN='disposable-workspace-test-secret',WORKERS=json.dumps({'studio':{'token':'fixture-worker-secret-for-browser-only','accounts':['demo']}}),HOST='127.0.0.1',PORT=port,CORTEX_CONFIG=str(home/'config.yaml'),CORTEX_API_URL=origin)
     proc=subprocess.Popen(['node','src/server.mjs'],cwd=root,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
         for _ in range(150):
@@ -169,17 +170,24 @@ with tempfile.TemporaryDirectory() as tmp:
             except OSError:
                 if proc.poll() is not None:raise RuntimeError('server failed')
                 time.sleep(.1)
-        with psycopg.connect(ds) as db:seed(db)
+        with psycopg.connect(ds) as db:
+            seed(db)
+
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=os.getenv('CORTEX_BROWSER'))
-            for stage in stages:
-                for width in [1440,390]:
+            for stage in sorted(stages,key=lambda stage:stage=='classification'):
+                if stage=='classification':
+                    with psycopg.connect(ds) as db: classification.seed(db)
+                for width in map(int,os.environ.get('CORTEX_TEST_WIDTHS','1440,390').split(',')):
                     t=browser.new_page(viewport={'width':width,'height':940})
                     t.set_default_timeout(3500)
                     errors=[]
                     t.on('pageerror',lambda e:errors.append(str(e)))
                     t.on('response',lambda r:print(r.status,r.url) if r.status>=400 else None)
-                    try:journey(t,stage,width)
+                    try:
+                        if stage=='classification':
+                            with psycopg.connect(ds) as db: classification.run(t,origin,width,out,db)
+                        else: journey(t,stage,width)
                     except Exception:
                         print(errors,t.locator('body').inner_text()[:950])
                         raise

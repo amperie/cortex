@@ -11,7 +11,10 @@ export const stack=(...nodes)=>block('stack',...nodes)
 export const panel=(...nodes)=>block('panel stack',...nodes)
 export const h=(text,level=2)=>el('h'+level,{},text)
 export const note=text=>el('small',{},text)
-export const label=(text,input)=>el('label',{},text,input)
+export function label(text,input){
+ if(typeof text==='string')input.setAttribute('aria-label',text)
+ return el('label',{},text,input)
+}
 export const field=(props={})=>el('input',props)
 export const btn=(text,onclick,className='')=>el('button',{type:'button',onclick,className},text)
 export const check=(text,checked,change)=>el('label',{},field({type:'checkbox',checked,onchange:e=>change(e.target.checked)}),text)

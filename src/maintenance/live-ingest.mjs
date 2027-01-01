@@ -64,7 +64,7 @@ export async function changeLiveIngest(pool,{action,confirm}){
     await db.query("DELETE FROM connection_suggestions WHERE bank='live'");
     await db.query("DELETE FROM worker_chat_requests WHERE database_name IN ('','live')");
     const embeddings=(await db.query("SELECT to_regclass('passage_embeddings') AS rel")).rows[0].rel;
-    await db.query(`TRUNCATE chats, turns, documents, file_objects, attachment_blobs, artifact_knowledge,
+    await db.query(`TRUNCATE document_project_reviews, exchange_deferrals, exchange_queue, exchange_predictions, exchange_corrections, chats, turns, documents, document_note_declarations, file_objects, attachment_blobs, artifact_knowledge,
       chat_files, chat_research_digests, document_links, turn_links, link_edits, hindsight_chats,
       hindsight_documents, hindsight_passage_receipts, archive_passages, passage_sections, passage_clock_history,
       source_records, source_versions, source_changes, source_coverage, evidence_sets, evidence_set_members,

@@ -1,3 +1,4 @@
+import {classificationSettings} from './classification-settings.js'
 import {block,btn,check,date,form,h,label,link,note,panel,row,select,stack} from './ui.js'
 import {cadence,group} from './ingest.js'
 import {agent} from './agent.js'
@@ -22,7 +23,7 @@ export async function admin(v){
  if(v.signal.aborted)return
  const encoder=note('Not checked')
  encoder.setAttribute('role','status')
- const services=panel(row(h('System status',1),btn('Refresh',v.render,'end')),
+ const services=panel(h('System status'),
   note('All workspaces · '+date(Date.now())),
   catalog?'API and database responding':'Could not read the catalog',
   note('Containers · Status not reported'),
@@ -73,5 +74,5 @@ export async function admin(v){
  const repos=list('GitHub',github?.connections.filter(here).map(c=>stack(c.login+' · '+c.count+' repositories',note(date(c.checked)))))
  repos.append(...(data?.sources||[]).filter(x=>here(x)&&group(x)==='GitHub').map(x=>note(x.label)))
  const files=list('Google Drive',drive?.connections.filter(here).map(c=>stack(c.title,note(!c.connected?'Disconnected':c.summary?.error||(!c.checked?'First sync queued':date(c.checked))))))
- v.main.append(block('split',stack(services,models,agents),stack(schedule,folders,repos,files)))
+ v.main.append(stack(row(h('Workspace settings',1),btn('Refresh',v.render,'end')),classificationSettings(v),block('split',stack(services,models,agents),stack(schedule,folders,repos,files))))
 }

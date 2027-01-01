@@ -148,7 +148,7 @@ export async function saveRepository(db,account,repo,snapshot,keys=null){
       try{
       const id=createHash('sha256').update(JSON.stringify(['github',repo,path])).digest('hex');
       const url='https://github.com/'+name+'/blob/'+commit+'/'+path.split('/').map(encodeURIComponent).join('/');
-      await saveDocument(client,{account,title:path,kind:'github'},{id,url,pages:[text||path],links:[]});
+      await saveDocument(client,{account,title:path,kind:'github'},{id,url,pages:[text??path],links:[]});
       const source={project:name,repo,commit,path,origin:'GitHub',present:true,content:text===undefined?'metadata':'text'};
       await client.query('UPDATE documents SET folder_source=$3,updated=now() WHERE account=$1 AND id=$2 AND folder_source IS DISTINCT FROM $3::jsonb',[account,id,source]);
       outcomes.push({state:'imported',item:path});

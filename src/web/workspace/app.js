@@ -19,10 +19,10 @@ theme.onclick=()=>{
 if(localStorage.getItem('cortex-theme')==='light')theme.click()
 const state={account:'',project:'',scope:'All memory',task:'',pins:new Map(),selected:new Map(),cache:{}}
 function accounts(){
- return [...new Set([...catalog.projects,...catalog.chats,...catalog.documentScopes,...catalog.feeds,...catalog.configured].map(x=>x.account).filter(Boolean))].sort()
+ return [...new Set([...catalog.projects,...catalog.chats,...catalog.documentScopes,...(catalog.filedProjects||[]),...catalog.feeds,...catalog.configured].map(x=>x.account).filter(Boolean))].sort()
 }
 function projectNames(){
- return [...new Set([...catalog.projects,...catalog.chats,...catalog.documentScopes].filter(x=>x.account===state.account).map(x=>x.project||'Unassigned'))].sort()
+ return [...new Set([...catalog.projects,...catalog.chats,...catalog.documentScopes,...(catalog.filedProjects||[])].filter(x=>x.account===state.account).map(x=>x.project||'Unassigned'))].sort()
 }
 function reset(account){
  state.account=account
@@ -47,18 +47,23 @@ function edit(){
   render()
  },'primary'))
 }
+function projectOptions(ids){
+ const names=new Map((catalog.filedProjects||[]).filter(x=>x.account===state.account&&x.projectName).map(x=>[x.project,x.projectName]))
+ return ids.map(id=>[id,names.get(id)||id])
+}
 function bar(){
  const context=btn('Context · '+state.pins.size+(state.pins.size===1?' item':' items'),edit,'link')
  context.id='context'
  const control=[label('Workspace',select(accounts().map(a=>[a,catalog.workspaceNames?.[a]||a]),state.account,a=>{reset(a);render()}))]
  if(!['Admin','Ingest'].includes(state.tab)){
-  control.push(label('Working on',select(state.projects,state.project,p=>{state.project=p;clearScope()})),context,label('Search in',select(['All memory','Current project','Other projects'],state.scope,s=>{state.scope=s;clearScope()})))
+  control.push(label('Working on',select(projectOptions(state.projects),state.project,p=>{state.project=p;clearScope()})),context,label('Search in',select(['All memory','Current project','Other projects'],state.scope,s=>{state.scope=s;clearScope()})))
  }else control.push(note('Live database'))
  $('#scope').replaceChildren(...control)
 }
 function clearScope(){
  state.selected.clear()
- state.cache.search=null
+ if(state.cache.classified)Object.assign(state.cache.classified,{offset:0,previous:[],page:null})
+ state.cache.search=state.cache.search?.mode==='browse'?{mode:'browse',query:'',source:'All',knowledge:'All',strategy:'hybrid'}:null
  state.cache.ask=null
  state.cache.explore=null
  state.cache.projectView=null

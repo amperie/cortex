@@ -20,12 +20,12 @@ export async function uploadFolderFile(pool,device,b){
     const filing=filingFor(b.path,b.folderId,descriptions);
     const id=createHash('sha256').update(JSON.stringify(['watched-file',device,b.folderId,b.path])).digest('hex');
     const bytes=Buffer.from(b.base64,'base64'),title=b.path.split('/').at(-1);
-    let text=title;
+    let text=null;
     if(bytes.length<=1500000&&!bytes.includes(0)){
-      try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)||title}catch{}
+      try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{}
     }
-    const source={...filing,...folder,device,folderId:b.folderId,path:b.path,present:true};
-    await saveDocument(db,{account:b.account,kind:'file',title},{id,url:null,pages:[text],links:[]});
+    const source={...filing,...folder,device,folderId:b.folderId,path:b.path,present:true,content:text===null?'metadata':'text'};
+    await saveDocument(db,{account:b.account,kind:'file',title},{id,url:null,pages:[text??title],links:[]});
     const hash=await storeOriginal(db,b.account,bytes,objectId);
     await db.query('UPDATE documents SET folder_source=$3,original_sha256=$4,original_size=$5,updated=now() WHERE account=$1 AND id=$2',[b.account,id,source,hash,bytes.length]);
     await db.query('COMMIT');return {id};

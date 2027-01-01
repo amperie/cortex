@@ -6,5 +6,5 @@ export function databaseUrl(base,name){
 export function canBrowse(method,path){
   return method==='GET'?['/api/catalog','/api/inventory'].includes(path):
     method==='POST'&&['recall','analysis-review','inspect','topics','graph','original','passage','conversation','recall',
-      'evidence/search','evidence/get','evidence/passages','evidence/passage','evidence/members','evidence/result','evidence/guidance','evidence/guidance-passage','evidence/guidance-record','evidence/query-read','evidence/connections','evidence/connection-feedback'].includes(path.replace(/^\/api\//,''));
+      'evidence/classified','evidence/search','evidence/get','evidence/passages','evidence/passage','evidence/members','evidence/result','evidence/guidance','evidence/guidance-passage','evidence/guidance-record','evidence/query-read','evidence/connections','evidence/connection-feedback'].includes(path.replace(/^\/api\//,''));
 }

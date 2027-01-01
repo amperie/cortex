@@ -1,3 +1,4 @@
+import {backfillNoteDeclarations} from './ingestion/note-declaration.mjs';
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -25,7 +26,10 @@ export async function migrate(pool) {
         if (applied[i].sha256 !== hash && !originalClock) throw Error("Applied migration changed: "+name);
         continue;
       }
-      try { await db.query(sql); }
+      try {
+        await db.query(sql);
+        if(name==='0071_connector_content_classification.sql')await backfillNoteDeclarations(db);
+      }
       catch (error) { error.message = name + ': ' + error.message; throw error; }
       await db.query("INSERT INTO cortex_schema_migrations(name,sha256) VALUES($1,$2)",[name,hash]);
     }

@@ -1,3 +1,4 @@
+import {storeNoteDeclaration} from './note-declaration.mjs';
 import { createHash } from "node:crypto";
 
 const bad = (message, code = 400) => { throw Object.assign(Error(message), { code }); };
@@ -74,6 +75,7 @@ export async function saveDocument(db,b,doc,force=false) {
     (excluded.title,coalesce(excluded.url,documents.url),excluded.pages,excluded.links)`,
     [...key,b.title,doc.url,b.kind,JSON.stringify(doc.pages),JSON.stringify(doc.links),force]);
   if(!rowCount)return;
+  if(b.kind==='markdown' || ['github','file'].includes(b.kind) && /\.(md|markdown)$/i.test(b.title))await storeNoteDeclaration(db,b.account,doc.id,doc.pages[0]);
   await db.query("DELETE FROM document_links WHERE account=$1 AND id=$2",key);
   await db.query(`INSERT INTO document_links SELECT account,id,ordinality,f.* FROM documents
     CROSS JOIN LATERAL jsonb_array_elements_text(pages) WITH ORDINALITY p(body,ordinality)

@@ -7,6 +7,8 @@ The first release must support two journeys. A user who has a question can find 
 
 Keep the existing Node service, worker, PostgreSQL migrations, navigator, MinIO originals, and scoped Hindsight projection. Chat coverage remains the largest immediate uncertainty. The README records a Windows counts-only probe, macOS fixture coverage, manual cloud export paths, and no verified Codex cloud transcript feed. See the [implementation README](README.md) and [technical architecture](memory-system-technical-architecture.md).
 
+See the [classification delivery stages](classification-delivery.md) for connector types, exchange attribution, historical backfill and the Find workflow.
+
 ## Next delivery sequence
 
 The next product increment is a curated library that both people and agents can consult. Use the existing stages below as infrastructure and qualification work. The proposed increments here set the order of new product work. Their [architecture and operation contracts](memory-system-technical-architecture.md#curated-library-and-agent-guidance) apply to both the UI and MCP. Apply this plan's logging, bug-sweep, end-to-end and performance gates to each increment.

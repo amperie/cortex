@@ -12,7 +12,7 @@ export async function agentDownload(config){
       else if(entry.isFile())await add(child);
     }
   }
-  for(const name of ['worker','config','logging','ingestion/attachments','ingestion/sources','ingestion/folder-files','ingestion/knowledge','ingestion/markdown-source','ingestion/watched-folders'])await add('src/'+name+'.mjs');
+  for(const name of ['worker','config','logging','ingestion/attachments','ingestion/sources','ingestion/folder-files','ingestion/knowledge','ingestion/note-declaration','ingestion/markdown-source','ingestion/watched-folders'])await add('src/'+name+'.mjs');
   await add('src/agent/windows-agent.ps1','windows-agent.ps1');
   await add('src/agent/cortex.ico','cortex.ico');
   await add('src/agent/WindowsAgent.cs','WindowsAgent.cs');

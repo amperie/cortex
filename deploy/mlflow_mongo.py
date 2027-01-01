@@ -5,6 +5,8 @@ import hashlib
 import json
 import math
 import os
+import re
+from urllib.parse import urlsplit
 
 from psycopg.types.json import Jsonb
 from mlflow import MlflowClient
@@ -40,20 +42,46 @@ def collect(config, enabled=None):
     return inventory
 
 
+def tracker_identity(uri):
+    if uri == "databricks":
+        uri = os.environ.get("DATABRICKS_HOST", "")
+    parts = urlsplit(uri)
+    if parts.scheme in ("http", "https") and parts.hostname and not parts.query and not parts.fragment:
+        host = parts.hostname
+        if ":" in host:
+            host = "[" + host + "]"
+        port = ":" + str(parts.port) if parts.port else ""
+        return f"{parts.scheme}://{host}{port}{parts.path.rstrip('/')}"
+    return None
+
+
+def git_revision(tags):
+    commit = tags.get("mlflow.source.git.commit", "")
+    repo = re.fullmatch(r"(?:https://github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?", tags.get("mlflow.source.git.repoURL", ""), re.I)
+    if repo and re.fullmatch(r"[a-fA-F0-9]{40}|[a-fA-F0-9]{64}", commit):
+        return {"type": "git_revision", "repository": repo[1].lower(), "commit": commit.lower()}
+    return None
+
+
 def collect_mlflow(config, enabled):
     client = MlflowClient(tracking_uri=config["tracking_uri"])
     experiment = client.get_experiment(config["experiment_id"])
     if experiment.name != config["experiment_name"]:
         raise ValueError("Experiment identity changed")
+    instance = tracker_identity(config["tracking_uri"])
+    provenance = {"tracking_instance": instance} if instance else {}
     runs = {}
     for run in paged(lambda token: client.search_runs([experiment.experiment_id], max_results=100, page_token=token)):
         info = run.info
         runs[info.run_id] = {
-            "kind": "run", "title": info.run_name or info.run_id, "experiment": experiment.experiment_id,
+            **provenance, "kind": "run", "title": info.run_name or info.run_id, "experiment": experiment.experiment_id,
             "status": info.status, "start": info.start_time, "end": info.end_time,
             "params": {k: run.data.params[k] for k in config.get("params",run.data.params) if k in run.data.params},
             "metrics": {k: number(v) for k, v in run.data.metrics.items() if k in config.get("metrics",run.data.metrics)},
         }
+        revision = git_revision(getattr(run.data, "tags", {}))
+        if revision:
+            runs[info.run_id]["git_revision"] = revision
     inventory = {"mlflow-runs":runs} if "mlflow-runs" in enabled else {}
     if "mlflow-metrics" not in enabled:
         return inventory
@@ -62,7 +90,7 @@ def collect_mlflow(config, enabled):
         for metric in run["metrics"]:
             values = client.get_metric_history(run_id, metric)
             histories[json.dumps([run_id, metric], separators=(",", ":"))] = {
-                "kind": "metric", "title": metric, "run": run_id,
+                **provenance, "experiment": experiment.experiment_id, "kind": "metric", "title": metric, "run": run_id,
                 "samples": sorted([[m.timestamp, m.step, number(m.value)] for m in values], key=lambda s:(s[0],s[1],str(s[2]))),
             }
     return {**inventory,"mlflow-metrics":histories}

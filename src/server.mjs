@@ -1,4 +1,9 @@
 import {saveSchedule,scheduleInventory} from './ingestion/schedules.mjs';
+import {classifiedEvidence,parseRecordId} from './search/classified-evidence.mjs';
+import {suggestDocumentProject,reviewDocumentProject} from './ingestion/document-projects.mjs';
+import {reviewExchange} from './ingestion/chat-exchanges.mjs';
+import {classifyNextExchange} from './ingestion/chat-exchanges.mjs';
+import {defaultContentTypes} from './ingestion/content-catalog.mjs';
 import {ideas} from './workspace-ideas.mjs';
 import {browseDrive,manualState,queueManual,savedChatProgress,stopManual} from './ingestion/manual-ingest.mjs';
 import {uploadFolderFile} from './ingestion/folder-upload.mjs';
@@ -73,6 +78,18 @@ async function sourceProfiles(section,legacyFile){
 const runProfiles=await sourceProfiles('runProfiles',process.env.CORTEX_RUN_PROFILES);
 const analysisProfiles=await sourceProfiles('analysisProfiles',process.env.CORTEX_ANALYSIS_PROFILES);
 await migrate(pool);
+// Each committed turn enqueues its chat. The migration also seeds all retained history.
+if(llmConfig && process.env.CORTEX_LEASED_CHAT_URL){
+  async function classifyExchanges(){
+    try{
+      for(let i=0;i<8 && await classifyNextExchange(pool,llmConfig,config.accounts);i++);
+      await suggestDocumentProject(pool,llmConfig,config.accounts);
+    }
+    catch{log.warn('exchange.classification_pending')}
+    finally{setTimeout(classifyExchanges,30000).unref()}
+  }
+  setTimeout(classifyExchanges,1000).unref();
+}
 if(noAuth){
   for(const {device,account} of (await pool.query('SELECT device,account FROM agent_enrollments')).rows)
     if(!Object.hasOwn(devices,device))devices[device]={accounts:[account]};
@@ -187,7 +204,7 @@ const chatQuery = (additional="false")=>`SELECT c.*,p.choice AS project_choice,c
  WHEN c.choice='include' OR p.choice='include' OR (${additional}) THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
-const apiRoutes=new Set(('topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
+const apiRoutes=new Set(('classification-review evidence/classified topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
   'github worker-picker folder-file agent-config agent-settings agent-package maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
   'guidance-standards evidence/guidance evidence/guidance-passage evidence/guidance-record evidence/query-read evidence/save-candidate evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
@@ -284,7 +301,7 @@ http
         (req.method === "GET" && ["/api/github","/api/agent-settings","/api/agent-package","/api/watched-folders","/api/drive","/api/catalog","/api/local-inference","/api/remote-inference","/api/model-routing","/api/manual-ingest","/api/replay-status","/api/databases","/api/inventory"].includes(route) &&
          (!req.headers.origin || req.headers.origin===browserOrigin.origin) && req.headers["sec-fetch-site"]!=="cross-site") ||
         (req.method === "POST" && (path==='/api/guidance-standards' || path==='/api/watched-folders' || path==='/api/drive' || path==='/api/maintenance' || path.startsWith("/api/evidence/") ||
-         ["/api/github","/api/agent-settings","/api/manual-ingest","/api/live-ingest","/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference","/api/model-routing",
+         ["/api/github","/api/agent-settings","/api/classification-review","/api/manual-ingest","/api/live-ingest","/api/delete-ingest","/api/replay","/api/import-control","/api/import-mode","/api/rule","/api/conversation","/api/recall","/api/analysis-review","/api/local-inference","/api/remote-inference","/api/model-routing",
           "/api/topics","/api/inspect","/api/graph","/api/link","/api/document","/api/passage","/api/original"].includes(path)) && req.headers.origin === browserOrigin.origin &&
          req.headers["content-type"]?.split(";")[0] === "application/json")
       );
@@ -312,7 +329,7 @@ http
         manualWriter=writer && run.manual && !!device;
         if(writer && run.manual && !manualWriter)fail(403);
         if(writer && !admin && !manualWriter)device=['ingest-worker',{accounts:[run.account]}];
-        const readBase=(route.startsWith('/api/evidence/guidance')||['/api/catalog','/api/inspect','/api/topics','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
+        const readBase=(route.startsWith('/api/evidence/guidance')||['/api/catalog','/api/inspect','/api/topics','/api/evidence/classified','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
         if(run.status==='ready'||manualWriter)await ensureIngestSchema(selected,run.started);
         const opts={connectionString:databaseUrl(readBase||DATABASE_URL,selected),max:4};
         if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
@@ -347,7 +364,7 @@ http
       }
       if(req.method==='GET' && path==='/api/watched-folders' && admin){
         const workers=Object.entries(devices).filter(([,d])=>!d.documentImport).map(([device,d])=>({device,accounts:d.accounts}));
-        return send(200,{workers,folders:(await pool.query('SELECT '+folderFields+' FROM watched_folders ORDER BY device,folder')).rows});
+        return send(200,{workers,defaultContentTypes,folders:(await pool.query('SELECT '+folderFields+' FROM watched_folders ORDER BY device,folder')).rows});
       }
       if(req.method==='GET' && path==='/api/drive' && admin)return send(200,await drive.status(driveCookie));
       if(req.method==='GET' && path==='/api/databases' && admin){
@@ -419,6 +436,10 @@ http
           ).rows,
           projects: (await pool.query("SELECT * FROM projects")).rows,
           workspaceNames: await workspaceNames(),
+          filedProjects:(await pool.query(`SELECT DISTINCT account,filed_project AS project,source_project AS "sourceProject",
+            CASE WHEN filed_project=project THEN project_name END AS "projectName" FROM filed_documents
+            WHERE filed_project<>source_project OR project_name IS NOT NULL`)).rows
+            .filter(p=>permitsProject(config.accounts?.[p.account],p.project,p.sourceProject)),
           documentScopes: (await pool.query("SELECT DISTINCT account,coalesce(to_jsonb(documents)->'folder_source'->>'project','Unassigned') AS project FROM documents")).rows,
         });
       }
@@ -448,6 +469,13 @@ http
       if(path==='/api/evidence/ideas'){
         if(!admin||selected||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0]!=='application/json'||req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)fail(403);
         return send(200,await ideas(pool,config.accounts?.[b?.account],b));
+      }
+      if(path==='/api/classification-review'){
+        if(!admin||selected||!str(b.account)||!str(b.project)||req.headers.origin && new URL(req.headers.origin).host!==req.headers.host)fail(403);
+        const [family,chat,anchor]=parseRecordId(b.id);
+        if(family==='doc')return send(200,await reviewDocumentProject(controlPool,{...b,id:chat},config.accounts?.[b.account]));
+        if(family!=='chat')fail(400);
+        return send(200,await reviewExchange(controlPool,{account:b.account,callingProject:b.project,chat,anchor,revision:b.revision,action:b.action,project:b.targetProject},config.accounts?.[b.account]));
       }
       if(path==='/api/live-ingest'){
         if(!admin||selected||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0]!=='application/json'||req.headers.origin && new URL(req.headers.origin).host!==req.headers.host)fail(403);
@@ -749,6 +777,7 @@ http
             settings:config.accounts?.[b.account],policy:query,profiles,bank,started:bankStarted,
             external:config.investigation?.enabled?arxivTools(controlPool,b,config.investigation,fetch,config.accounts?.[b.account]?.projects?.[b.project]?.externalDestinations):undefined});
         if(operation==='connection-feedback')return send(200,await connectionStore(pool,controlPool,b,config.accounts?.[b.account],bank,undefined,config.investigation?.connections?.candidateTtlHours).feedback());
+        if(operation==='classified')return send(200,await classifiedEvidence(pool,b,config.accounts?.[b.account]));
         if(operation==='connections'){
           if(!str(b.task,2000)||!str(b.project)||b.provider&&!['local','openai','anthropic'].includes(b.provider))fail(400);
           if(b.anchor&&(!str(b.anchor.project)||!!b.anchor.passage===!!b.anchor.version||!/^\d{1,18}$/.test(b.anchor.passage||b.anchor.version)))fail(400);

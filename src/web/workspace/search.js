@@ -1,4 +1,5 @@
 import {block,btn,check,el,field,form,h,label,note,panel,row,select,stack} from './ui.js'
+import {classified} from './classified.js'
 const kinds={chat:'Conversation',document:'Document',attachment:'Attachment',structured:'Experiment record'}
 export const source=x=>kinds[x.kind]||x.kind
 export function result(v,x){
@@ -8,6 +9,14 @@ export function result(v,x){
 }
 export function search(v){
  const s=v.cache.search??={query:'',source:'All',knowledge:'All',strategy:'hybrid'}
+ const modes=row(...[['passages','Search passages'],['browse','Browse by content']].map(([id,text])=>{
+  const b=btn(text,()=>{s.mode=id;v.render()})
+  b.setAttribute('aria-pressed',String((s.mode||'passages')===id))
+  return b
+ }))
+ const content=stack()
+ v.main.append(stack(panel(h('Find previous work',1),modes),content))
+ if(s.mode==='browse')return classified(v,content)
  const input=field({id:'query',type:'search',required:true,maxLength:1000,value:s.query,placeholder:'Find a conversation, decision or passage…'})
  input.setAttribute('aria-label','Search memory')
  const go=form('Search memory',async()=>{
@@ -37,5 +46,5 @@ export function search(v){
  }
  if(v.selected.size)filters.append(h(v.selected.size+' selected',3),btn('Ask about selection',()=>{v.cache.ask={selection:[...v.selected.values()]};location.hash='ask'},'primary'),btn('Clear selection',()=>{v.selected.clear();v.render()}))
  const filterMenu=el('details',{open:innerWidth>750},el('summary',{},'Search options'),filters)
- v.main.append(stack(panel(h('Find previous work',1),go),block('layout',filterMenu,panel(list))))
+ content.append(panel(go),block('layout',filterMenu,panel(list)))
 }

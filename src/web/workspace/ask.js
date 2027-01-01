@@ -54,7 +54,7 @@ export function ask(v){
  const prompt=el('textarea',{id:'question',placeholder:'What did we try, and what happened?',required:true,maxLength:2000,value:s.draft||'',oninput:e=>s.draft=e.target.value})
  const progress=note('')
  progress.setAttribute('role','status')
- const modes=row(...['Answer','Investigate'].map((text,i)=>btn(text,()=>{s.deep=!!i;v.render()},!!s.deep===!!i?'active':'')))
+ const modes=row(...(s.source?['Answer']:['Answer','Investigate']).map((text,i)=>btn(text,()=>{s.deep=!!i;v.render()},!!s.deep===!!i?'active':'')))
  const history=s.history??=[]
  const submit=form('Ask Cortex',async()=>{
   const question=prompt.value.trim()
@@ -62,6 +62,22 @@ export function ask(v){
   const entry={question,groups:[]}
   progress.textContent=s.deep?'Investigating…':'Checking sources…'
   try{
+  if(s.source){
+   const {id,revision,callingProject,account}=s.source
+   try{
+    if(v.account!==account||v.project!==callingProject)throw Error('Scope changed')
+    const {items}=await v.evidence('classified',{id,revision})
+    const fresh=items[0],map=new Map((fresh?.passages||[]).map(p=>[p.passage,p]))
+    if(!fresh||fresh.passageCount!==s.selection.length||map.size!==s.selection.length||
+      s.selection.some(p=>{const item=map.get(p.passage);return !item||item.project!==p.project||item.excerpt!==p.excerpt}))
+      throw Error('Selection changed')
+   }catch(e){
+    if(v.signal.aborted)return
+    s.history=[];s.unavailable=true
+    v.render()
+    throw Error('The source changed or access expired. Return to Find and select current evidence.')
+   }
+  }
   const parts=[v.task]
   for(const [key,p] of v.pins){
    if(/^\d+$/.test(key)){
@@ -97,8 +113,10 @@ export function ask(v){
  },label(history.length?'Follow-up question':'Your question',prompt),modes)
  submit.className='stack'
  const aside=el('aside',{className:'panel stack'},h('Evidence scope'),note(s.selection?s.selection.length+' selected passages':v.scope),
-  s.selection?btn('Use search scope',()=>{s.selection=null;v.render()}):null,
+  s.source?stack(note(s.source.title),btn('Return to Find results',()=>{location.hash='search'})):null,
+  s.selection&&!s.source?btn('Use search scope',()=>{s.selection=null;v.render()}):null,
   note('Local model only. Each project is assessed separately. '+v.pins.size+' context items.'),
   btn('New question',()=>{v.cache.ask=null;v.render()}))
+ if(s.unavailable){v.main.append(panel(h('Evidence changed',1),note('Check the current source before asking another question.'),btn('Return to Find results',()=>{if(v.cache.classified)delete v.cache.classified.page;location.hash='search'})));return}
  v.main.append(block('split',stack(panel(h('Ask Cortex',1),submit,progress),...history.map(r=>response(v,r))),aside))
 }
