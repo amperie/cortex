@@ -23,6 +23,12 @@ def seed(db):
         db.execute("INSERT INTO projects VALUES('sample-paths',%s,'include')",(path,))
         db.execute("INSERT INTO chats(account,id,project,title,choice,imported) VALUES('sample-paths',%s,%s,%s,'include',now())",(key,path,{2:'Latency by model',3:'Compare training runs'}.get(i,'Project notes')))
         db.execute("INSERT INTO turns(account,id,turn,role,body,source_time) VALUES('sample-paths',%s,'1','user',%s,now())",(key,'Review results for '+key))
+    for i,topic in enumerate(['Policy transfer','Encoder tuning','Agent coordination','Fraud detection','Search relevance','GPU scheduling']):
+        for j,variant in enumerate(['baseline','experiment','validation','training','evaluation','benchmark','results','review']):
+            key=f'study{i}-{j}'
+            project=['Researcher','Quorum','Cortex'][j%3]
+            db.execute("INSERT INTO chats(account,id,project,title,choice,imported) VALUES('studies',%s,%s,%s,'include',now())",(key,project,topic+' '+variant))
+            db.execute("INSERT INTO turns(account,id,turn,role,body,source_time) VALUES('studies',%s,'1','user',%s,now())",(key,topic+' '+variant+' '+['distillation skills','embeddings precision','roles messages','anomaly signals','ranking precision','memory allocation'][i]))
     for project in ['Atlas','Beacon']:
         db.execute("INSERT INTO projects VALUES('demo',%s,'include')",(project,))
         db.execute("INSERT INTO chats(account,id,project,title,choice,imported) VALUES('demo',%s,%s,%s,'include',now())",(project,project,project+' recovery plan'))
@@ -161,6 +167,58 @@ def journey(t,stage,width):
         shows('Atlas recovery')
         click('Timeline')
         shows('checkpoints')
+        click('Knowledge graph')
+        shows('2 of 2 current passages')
+        canvas=t.locator('.kgCanvas canvas')
+        canvas.scroll_into_view_if_needed()
+        canvas.hover()
+        pixel=canvas.evaluate("""c=>{
+            const {width:w,height:h}=c,p=c.getContext('2d').getImageData(0,0,w,h).data
+            for(let y=65;y<h-10;y++)for(let x=10;x<w-10;x++){
+                const i=4*(w*y+x)
+                if(p[i]===112&&p[i+1]===202&&p[i+2]===255)return {x,y:y+4}
+            }
+        }""")
+        assert pixel
+        canvas.click(position=pixel)
+        shows('Connected nodes')
+        click('← All nodes')
+        canvas.hover()
+        before=canvas.screenshot()
+        t.mouse.wheel(0,-120)
+        t.wait_for_timeout(150)
+        zoomed=canvas.screenshot()
+        assert zoomed!=before
+        t.mouse.down()
+        point=canvas.bounding_box()
+        t.mouse.move(point['x']+80,point['y']+160,steps=6)
+        t.mouse.up()
+        assert canvas.screenshot()!=zoomed
+        click('Fit graph')
+        canvas.press('ArrowRight')
+        canvas.press('Home')
+        t.get_by_role('button',name='Zoom in').click()
+        t.get_by_role('button',name='Zoom out').click()
+        t.get_by_label('Search knowledge graph').fill('Atlas')
+        click('Search graph')
+        shows('1 match')
+        t.locator('.kgEntry').first.click()
+        shows('Connected nodes')
+        click('Read source')
+        expect(t.locator('dialog')).to_contain_text('checkpoints')
+        t.keyboard.press('Escape')
+        t.locator('.kgSide .pin').first.click()
+        shows('In context')
+        click('← All nodes')
+        t.get_by_label('Color by').select_option('Project')
+        t.get_by_label('Level',exact=True).select_option('Overview')
+        shows('1 node')
+        t.get_by_label('Level',exact=True).select_option('Evidence')
+        t.get_by_label('Search knowledge graph').fill('missinggraph987')
+        click('Search graph')
+        shows('No matching passages')
+        click('Clear')
+        shows('2 of 2 current passages')
         click('Connections')
         shows('Select two passages')
         t.get_by_label('Connection question').fill('recovery')
@@ -213,6 +271,24 @@ def journey(t,stage,width):
         click('Project path or ID')
         shows(r'E:\Programming\agent_swarm')
         shows('Review results for chat5')
+        t.locator('#scope select').first.select_option('studies')
+        click('Knowledge graph')
+        shows('48 of 48')
+        t.get_by_label('Search knowledge graph').fill('transfer')
+        click('Search graph')
+        shows('8 matches')
+        classification.a11y(t,'graph',width,out)
+        t.locator('main h1').scroll_into_view_if_needed()
+        t.evaluate('window.scrollTo(0,0)')
+        t.screenshot(path=str(out/f'knowledge-graph-{width}.png'))
+        t.get_by_label('Search in',exact=True).select_option('Current project')
+        shows('12 of 12')
+        shows('2 of 2 matches')
+        expect(t.locator('.kgSide')).not_to_contain_text('Researcher')
+        t.get_by_label('Search in',exact=True).select_option('Other projects')
+        shows('36 of 36')
+        shows('6 of 6 matches')
+        expect(t.locator('.kgSide')).not_to_contain_text('Cortex')
     if stage=='projects':
         shows('Atlas recovery')
         assert 'Beacon recovery' not in t.locator('main').inner_text()
@@ -284,6 +360,16 @@ def journey(t,stage,width):
         shows('Disable local inference')
         click('Disable local inference')
         shows('Enable local inference')
+        click('Disable remote inference')
+        shows('Saved remote routes are inactive')
+        assert t.request.get(origin+'/api/remote-inference').json()['enabled'] is False
+        click('Refresh')
+        shows('Enable remote inference')
+        shows('Enable local inference')
+        t.get_by_role('heading',name='Models & GPUs').locator('..').screenshot(path=str(out/f'workspace-remote-{width}.png'))
+        click('Enable remote inference')
+        shows('Disable remote inference')
+        assert t.request.get(origin+'/api/remote-inference').json()['enabled'] is True
         with t.expect_response(lambda r:r.url.endswith('/api/model-routing') and r.request.method=='POST') as saved:
             t.get_by_role('button',name='Save route').first.click()
         assert saved.value.ok
@@ -371,7 +457,7 @@ with tempfile.TemporaryDirectory() as tmp:
                             with psycopg.connect(ds) as db: classification.run(t,origin,width,out,db)
                         else: journey(t,stage,width)
                     except Exception:
-                        print(errors,t.locator('body').inner_text()[:950])
+                        print(errors,ascii(t.locator('body').inner_text()[:950]))
                         raise
                     assert not errors,errors
                     t.close()

@@ -18,8 +18,8 @@ function routing(v,r){
 }
 export async function admin(v){
  const here=x=>x.account===v.account
- const [catalog,data,settings,github,drive,gpu,routes]=await Promise.all(
-  ['catalog','manual-ingest','agent-settings','github','drive','local-inference','model-routing'].map(path=>v.request(path).catch(()=>null)))
+ const [catalog,data,settings,github,drive,gpu,remote,routes]=await Promise.all(
+  ['catalog','manual-ingest','agent-settings','github','drive','local-inference','remote-inference','model-routing'].map(path=>v.request(path).catch(()=>null)))
  if(v.signal.aborted)return
  const encoder=note('Not checked')
  encoder.setAttribute('role','status')
@@ -54,6 +54,12 @@ export async function admin(v){
     v.render()
    }
   }):null):note('Local model status unavailable'),
+  typeof remote?.enabled==='boolean'?form(remote.enabled?'Disable remote inference':'Enable remote inference',async()=>{
+   if(confirm(remote.enabled?'Disable remote inference for all workspaces? Requests already sent may finish.':'Enable remote inference for all workspaces using the saved model routes?')){
+    await v.request('remote-inference',{enabled:!remote.enabled})
+    v.render()
+   }
+  },note(remote.enabled?'Remote inference enabled across workspaces.':'Remote inference disabled across workspaces. Saved remote routes are inactive.')):note('Remote inference status unavailable'),
   routes?.length?routes.map(r=>routing(v,r)):note('No model routes reported'))
  const profiles=settings?.agents.filter(a=>a.accounts.includes(v.account))||[]
  const workers=new Map(catalog?.workers.map(w=>[w.device,w.seen]))

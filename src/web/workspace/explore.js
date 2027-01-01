@@ -1,10 +1,11 @@
+import {knowledgeGraph} from './knowledge-graph.js'
 import {projectLabels} from './project-labels.js'
 import {discussionList} from './discussions.js'
 import {block,btn,date,dialog,el,field,form,h,label,note,panel,row,select,stack} from './ui.js'
 import {blocked} from './model-feedback.js'
 import {result,source} from './search.js'
 import {openEvidence,provenance} from './classified.js'
-const views=['Relevant','Topics','Library','Timeline','Connections','Hierarchy']
+const views=['Relevant','Topics','Library','Timeline','Connections','Knowledge graph','Hierarchy']
 const empty='No material found in this scope.'
 function details(v,x){
  if(x.passage)return v.openSource(x)
@@ -202,6 +203,7 @@ export async function explore(v){
  if(s.view==='Topics')return topics(v,body,s)
  if(s.view==='Relevant')return relevant(v,body,s)
  if(s.view==='Connections')return connections(v,body,s)
+ if(s.view==='Knowledge graph')return knowledgeGraph(v,body,s.graph??={},x=>details(v,x))
  if(s.view==='Hierarchy')return hierarchy(v,body,s)
  if(!s.items){
   const page=await v.retrieve({strategy:'timeline',order:'newest'})
