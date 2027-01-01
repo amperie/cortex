@@ -20,6 +20,7 @@ const doc={content_date:opt,date_basis:z.enum(['source_date','publication','pape
 // Non-project APIs retain their native authorization and scope. Enable them only on
 // explicitly configured account-admin or worker MCP instances.
 export const operations=[
+  ['admin','container_status','GET','containers','Read the latest container health snapshot.',none],
   ['admin','github_status','GET','github','List GitHub connections and eligible accounts.',none],
   ['admin','agent_settings','GET','agent-settings','List workstation agents and settings.',none],
   ['admin','agent_package','GET','agent-package','Download the selected workstation agent ZIP as base64.',{device:str}],
