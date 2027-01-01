@@ -25,10 +25,12 @@ const docs=`SELECT 'doc' AS family,d.id AS record,d.title,d.content_type AS kind
   CASE WHEN d.project=d.filed_project THEN d.project_name END AS "projectName",d.filed_project AS project,d.filing_basis AS basis,d.basis AS "kindBasis",
   CASE WHEN d.filing_basis='owner' THEN 'owner' WHEN n.declaration->>'project' IS NOT NULL THEN 'authored'
     WHEN d.source_project='Unassigned' THEN 'unassigned' ELSE 'source_filing' END AS "filingBasis",d.filing_revision AS revision,d.suggested_project AS "suggestedProject",d.evidence_excerpt AS "evidenceExcerpt",d.kind AS source,d.references_json AS refs,d.coverage,d.diagnostic,d.url,
+  (d.project='Unassigned' AND d.coverage='text' AND NOT coalesce(r.reviewed,false) AND r.source_revision IS DISTINCT FROM d.revision) AS awaiting,
   CASE WHEN n.declaration IS NOT NULL AND NOT n.declaration ? 'diagnostic' THEN
     regexp_replace(ltrim(content.original,chr(65279)),'^---[[:blank:]]*\r?\n.*?\n---[[:blank:]]*(\r?\n|$)','','s')
     ELSE content.original END AS body,content.original
   FROM filed_documents d JOIN documents raw USING(account,id) LEFT JOIN document_note_declarations n USING(account,id)
+  LEFT JOIN document_project_reviews r USING(account,id)
   CROSS JOIN LATERAL (SELECT array_to_string(ARRAY(SELECT jsonb_array_elements_text(raw.pages)),E'\\n') AS original) content WHERE d.account=$1`;
 const records=`SELECT 'structured' AS family,d.native_id AS record,d.title,d.content_type AS kind,d.project AS "sourceProject",
   d.project,d.basis,d.version::text AS revision,d.source,d.references_json AS refs,d.coverage,d.diagnostic,
@@ -79,7 +81,11 @@ async function referencesFor(db,row,account,scopes){
 
 export async function classifiedEvidence(pool,b,settings){
   if(['asOf','knownBy','cutoff','eventFrom','eventBefore','selection'].some(k=>b[k]!=null))bad('Filed evidence supports the current view only');
-  const {kind='',query='',offset=0,id,revision,reviewOnly=false,excludeCurrent=false,project_filter:filter}=b;
+  const {kind='',query='',offset=0,id,revision,reviewOnly=false,excludeCurrent=false,project_filter:filter,summary=false}=b;
+  const after=b.after;
+  if(after!==undefined&&(summary||id!==undefined||offset||!Array.isArray(after)||after.length!==6||
+    after.some(x=>typeof x!=='string'||x.includes('\0'))))bad('Invalid evidence cursor');
+  if(typeof summary!=='boolean'||summary&&(id!==undefined||offset||query||kind||reviewOnly))bad('Summary requires a project scope only');
   if(filter!=null&&(typeof filter!=='string'||!filter.trim()||filter.length>512))bad('Invalid project filter');
   if(kind&&!kinds.some(k=>k.id===kind)||typeof query!=='string'||query.length>512||!Number.isSafeInteger(offset)||offset<0||
     offset>100000||typeof reviewOnly!=='boolean'||typeof excludeCurrent!=='boolean')bad('Invalid evidence filters');
@@ -92,20 +98,39 @@ export async function classifiedEvidence(pool,b,settings){
     for(const p of [...allowed,...Object.keys(settings?.projects??{}),filter,...(key?.[0]==='structured'?[key[1]]:[])])
       if(p&&p!=='*'&&permitsProject(settings,b.project,p)&&!scopes.includes(p))scopes.push(p);
     if(filter&&!permitsProject(settings,b.project,filter))bad('Project outside scope',403);
+    // Metadata-only records may have no hydrated passages.
+    const {rows:native}=await db.query(`SELECT source_project AS project FROM classified_documents WHERE account=$1
+      UNION SELECT source_project FROM classification_chats WHERE account=$1`,[b.account]);
+    for(const {project} of native)if(project&&permitsProject(settings,b.project,project)&&!scopes.includes(project))scopes.push(project);
     const {rows:attributed}=await db.query(`SELECT DISTINCT filed_project AS project FROM filed_documents WHERE account=$1 AND source_project=ANY($2)
       UNION SELECT DISTINCT project FROM classified_chat_exchanges WHERE account=$1 AND source_project=ANY($2)`,[b.account,scopes]);
     for(const {project} of attributed)if(project&&permitsProject(settings,b.project,project)&&!scopes.includes(project))scopes.push(project);
-    const filed=filter?[filter]:scopes.filter(p=>!excludeCurrent||p!==b.project);
+    const filed=(filter?[filter]:scopes).filter(p=>!excludeCurrent||p!==b.project);
     const requested=filterKinds(kind);
     const groups=[];
     async function read(sql,which){
       if(key&&which!==key[0]||reviewOnly&&which==='structured')return;
       const args=[b.account,scopes,filed,requested,query];
       let where=' "sourceProject"=ANY($2) AND project=ANY($3) AND ($4::text[] IS NULL OR kind=ANY($4)) AND ($5=\'\' OR strpos(lower(title),lower($5))>0 OR strpos(lower(body),lower($5))>0)';
-      if(reviewOnly)where+=which==='doc'?' AND "suggestedProject"=ANY($2)':" AND basis='inferred'";
+      const review=which==='doc'?'"suggestedProject"=ANY($2)':which==='chat'?"basis='inferred'":'false';
+      if(summary){
+        const pending=which==='chat'?`"processingStatus" IN ('pending','deferred')`:which==='doc'?'awaiting':'false';
+        const {rows}=await db.query(`SELECT project,kind,count(*)::int AS total,
+          count(*) FILTER (WHERE ${pending})::int AS pending,
+          count(*) FILTER (WHERE ${review})::int AS review
+          FROM (${sql}) e WHERE "sourceProject"=ANY($2) AND project=ANY($3)
+          GROUP BY project,kind`,args.slice(0,3));
+        groups.push(...rows);
+        return;
+      }
+      if(reviewOnly)where+=' AND '+review;
       if(key){
         const fields=which==='chat'?['record','part']:which==='doc'?['record']:['project','source','record'];
         for(const [i,field] of fields.entries()){args.push(key[i+1]);where+=' AND '+field+'=$'+args.length}
+      }
+      if(after){
+        args.push(after);
+        where+=` AND ARRAY[title,project,source,record,${which==='chat'?'part':"''"},family]::text[] COLLATE "C" > $${args.length}::text[]`;
       }
       args.push(key?1:offset+pageSize+1);
       // Return bodies only for detail. Sorting uses the same bytewise ID components at merge time.
@@ -127,6 +152,16 @@ export async function classifiedEvidence(pool,b,settings){
     if(!key||key[0]==='structured')for(const scope of filed){
       await db.query("SELECT set_config('cortex.project',$1,true)",[scope]);
       await read(records,'structured');
+    }
+    if(summary){
+      const counts={total:0,classified:0,unclassified:0,pending:0,review:0};
+      for(const g of groups){
+        counts.total+=g.total;
+        counts[g.kind==='unclassified'?'unclassified':'classified']+=g.total;
+        counts.pending+=g.pending;
+        counts.review+=g.review;
+      }
+      return {counts,groups,kinds};
     }
     if(key){
       const row=groups[0];
@@ -152,6 +187,8 @@ export async function classifiedEvidence(pool,b,settings){
     }
     const cmp=(a,b)=>Buffer.compare(Buffer.from(a??''),Buffer.from(b??''));
     groups.sort((a,b)=>cmp(a.title,b.title)||cmp(a.project,b.project)||cmp(a.source,b.source)||cmp(a.record,b.record)||cmp(a.part,b.part)||cmp(a.family,b.family));
-    return {items:groups.slice(offset,offset+pageSize).map(present),more:groups.length>offset+pageSize,kinds};
+    const page=groups.slice(offset,offset+pageSize),last=page.at(-1),more=groups.length>offset+pageSize;
+    const next=more?[last.title,last.project,last.source,last.record,last.part??'',last.family]:undefined;
+    return {items:page.map(present),more,next,kinds};
   });
 }

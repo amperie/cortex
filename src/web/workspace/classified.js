@@ -4,7 +4,7 @@ const human=s=>String(s||'').replaceAll('_',' ')
 function caption(x){return x.sourceProject&&x.sourceProject!==x.project
  ? (x.basis==='inferred'?'Suggested project ':'Filed under ')+(x.projectName||x.project)+' · From '+x.sourceProject : x.projectName||x.project||'Unassigned'}
 function displayKind(x,kinds){return kinds.find(k=>k.id===x.kind)?.label||human(x.kind)}
-function provenance(x,kinds){
+export function provenance(x,kinds){
  return note([displayKind(x,kinds),caption(x),x.knowledgeType&&human(x.knowledgeType)].filter(Boolean).join(' · '))
 }
 function status(text){const n=note(text);n.setAttribute('role','status');return n}
@@ -46,8 +46,9 @@ export function openEvidence(v,item,kinds,back){
    body.append(table)
   }
   if(x.originalText)body.append(el('details',{},el('summary',{},'Show original Markdown'),el('pre',{className:'original-note'},x.originalText)))
-  if(v.tab==='Search'){
+  if(v.tab==='Search'||v.tab==='Explore'){
    const hits=x.passages||[],count=x.passageCount??0
+   if(v.tab==='Explore'&&hits.length)body.append(v.pin(x.title,hits[0].excerpt,hits[0].passage))
    if(count&&hits.length===count)body.append(btn('Ask about this evidence',()=>{
     v.cache.ask={selection:hits,source:{id:x.id,revision:x.revision,account:v.account,callingProject:v.project,title:x.title}}
     d.close();location.hash='ask'

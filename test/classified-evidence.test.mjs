@@ -59,6 +59,14 @@ test('mixed-project discussion is accessible from its filed project, subject to 
     t.after(()=>client.close());
     const reply=await client.callTool({name:'memory_find_classified',arguments:query});
     assert.ok(!reply.isError,reply.content[0].text);assert.deepEqual(JSON.parse(reply.content[0].text),result);
+    const summary=await read({summary:true});
+    assert.equal(summary.counts.total,3);
+    assert.equal(summary.counts.pending,3);
+    assert.equal((await read({summary:true,excludeCurrent:true})).counts.total,1);
+    assert.equal((await read({summary:true,project:'Restricted'})).counts.total,0);
+    assert.equal((await post('evidence/classified',{summary:true,query:'x'})).status,400);
+    const totals=await client.callTool({name:'memory_find_classified',arguments:{summary:true}});
+    assert.deepEqual(JSON.parse(totals.content[0].text),summary);
     const detail={id:hit.id,revision:hit.revision};
     assert.deepEqual((await read(detail)).items[0].turns.map(t=>t.text),['Beacon latency result','Measured 125 ms']);
     assert.equal((await read({...query,project:'Restricted'})).items.length,0);
@@ -67,4 +75,5 @@ test('mixed-project discussion is accessible from its filed project, subject to 
     assert.equal((await post('evidence/classified',detail)).status,409);
     await pool.query("UPDATE chats SET choice='skip' WHERE account=$1 AND id='mixed'",[account]);
     assert.equal((await post('evidence/classified',detail)).status,404);
+    assert.equal((await read({summary:true})).counts.total,0);
   });

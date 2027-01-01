@@ -1,5 +1,6 @@
 import {block,btn,date,dialog,el,field,form,h,label,note,panel,row,select,stack} from './ui.js'
 import {result,source} from './search.js'
+import {openEvidence,provenance} from './classified.js'
 const views=['Relevant','Topics','Library','Timeline','Connections','Hierarchy']
 const empty='No material found in this scope.'
 function details(v,x){
@@ -36,30 +37,67 @@ async function topics(v,body,s){
  }
  body.append(block('layout',menu,list))
 }
-function hierarchy(v,s,items){
- const root={name:'Workspace',items}
- let node=root
- const levels=[x=>x.project,source,x=>x.record]
- const path=[root]
- for(const key of s.path){
-  const layer=levels[path.length-1]
-  const subset=node.items.filter(x=>layer(x)===key)
-  if(!subset.length)break
-  node={name:path.length===3?v.title(subset[0]):key,items:subset}
-  path.push(node)
- }
- const up=i=>{s.path=s.path.slice(0,i);v.render()}
- const branch=block(s.list?'stack':'branches')
- const layer=levels[path.length-1]
- if(layer)for(const key of new Set(node.items.map(layer))){
-  const subset=node.items.filter(x=>layer(x)===key)
-  branch.append(btn((layer===levels[2]?v.title(subset[0]):key)+' · '+subset.length,()=>{s.path.push(key);v.render()}))
- }
- const trail=row(...path.map((p,i)=>btn(p.name,()=>up(i),'link')),btn(s.list?'Show graph':'Show list',()=>{s.list=!s.list;v.render()},'end'))
- const above=path.length>1?btn('↑ '+path.at(-2).name,()=>up(path.length-2)):null
- return panel(trail,block(s.list?'stack':'tree',above,h(node.name+' · '+node.items.length),branch),
-  h('Supporting material'),...node.items.map(x=>entry(v,x)))
+async function hierarchy(v,body,s){
+ const scope={excludeCurrent:v.scope==='Other projects',project_filter:v.scope==='Current project'?v.project:undefined}
+ const loading=note('Counting accessible records…')
+ loading.setAttribute('role','status')
+ body.append(loading)
+ try{
+  const {groups,kinds,counts}=await v.evidence('classified',{summary:true,...scope})
+  if(v.signal.aborted)return
+  const names=new Map(v.projectOptions),projects=new Map()
+  for(const g of groups){
+   if(!projects.has(g.project))projects.set(g.project,{id:g.project,label:names.get(g.project)||g.project,total:0,types:new Map()})
+   const p=projects.get(g.project)
+   p.total+=g.total
+   p.types.set(g.kind,(p.types.get(g.kind)||0)+g.total)
+  }
+  const nodes=[{label:'Workspace',total:counts.total}]
+  let children=[...projects.values()].sort((a,b)=>a.label.localeCompare(b.label))
+  const types=allowed=>kinds.filter(k=>allowed(k)).map(k=>({...k,total:(k.members||[k.id]).reduce((n,id)=>n+(nodes[1].types.get(id)||0),0)})).filter(k=>k.total)
+  for(const id of s.path){
+   const next=children.find(x=>x.id===id)
+   if(!next)break
+   nodes.push(next)
+   children=nodes.length===2?types(k=>!kinds.some(g=>g.members?.includes(k.id))):
+    next.members?types(k=>next.members.includes(k.id)):[]
+  }
+  const depth=nodes.length-1,current=nodes[depth]
+  const move=(path,offset=0,start=0)=>{
+   if(!offset)s.previous=[]
+   Object.assign(s,{path,offset,start,focus:true})
+   v.render()
+  }
+  if(depth!==s.path.length)return move(s.path.slice(0,depth))
+  const up=i=>move(s.path.slice(0,i))
+  const trail=row(...nodes.slice(0,-1).map((n,i)=>btn(n.label+' ›',()=>up(i),'link')),
+   btn(s.list?'Show graph':'Show list',()=>{s.list=!s.list;s.focus=true;v.render()},'end'),
+   btn('Refresh hierarchy',()=>move(s.path)))
+  const focus=h(current.label+' · '+current.total)
+  focus.tabIndex=-1
+  const start=(s.start||0)<children.length?s.start||0:0
+  const branch=block(s.list?'stack':'branches',...children.slice(start,start+12).map(x=>btn(x.label+' · '+x.total,()=>move([...s.path,x.id]))))
+  const graph=panel(trail,block(s.list?'stack':'tree',depth?btn('↑ '+nodes[depth-1].label,()=>up(depth-1)):null,focus,
+   children.length?branch:null,children.length>12?row(start?btn('Previous branches',()=>move(s.path,0,start-12)):null,
+    note((start+1)+'–'+Math.min(start+12,children.length)+' of '+children.length),
+    children.length>start+12?btn('More branches',()=>move(s.path,0,start+12)):null):null),
+   note('Counts include accessible exchanges, documents and structured records.'))
+  body.replaceChildren(graph)
+  if(s.focus){focus.focus();s.focus=false}
+  if(!counts.total)return body.append(note(empty))
+  const offset=s.offset||0
+  const list=panel(h('Supporting material'),note('Loading records…'))
+  body.append(list)
+  const {items,more,next}=await v.evidence('classified',{...scope,project_filter:nodes[1]?.id||scope.project_filter,kind:nodes[2]?current.id:'',after:s.previous?.at(-1)?.after})
+  if(v.signal.aborted)return
+  list.lastChild.remove()
+  if(!items.length)return list.append(note('This branch has changed.'),btn('Reload branch',()=>move(s.path)))
+  list.append(note('Showing '+(offset+1)+'–'+(offset+items.length)+' of '+current.total),
+   ...items.map(x=>block('line',provenance(x,kinds),h(btn(x.title||x.record,()=>openEvidence(v,x,kinds),'link open-source'),3),x.excerpt&&x.excerpt!==x.title?el('p',{},x.excerpt):null)),
+   row(offset?btn('Previous records',()=>{s.previous.pop();move(s.path,s.previous.at(-1)?.offset||0)}):null,more?btn('Next records',()=>{(s.previous??=[]).push({offset:offset+items.length,after:next});move(s.path,offset+items.length)}):null))
+ }catch(e){if(!v.signal.aborted)body.replaceChildren(note(e.message),btn('Retry hierarchy',v.render))}
 }
+
 function library(v,body,s){
  let items=[...s.items]
  if(s.reverse)items.reverse()
@@ -74,7 +112,6 @@ function library(v,body,s){
  controls.append(note(items.length+' loaded events'+(s.more?' · More available':'')))
  body.append(controls)
  if(!items.length)return body.append(note(empty))
- if(s.view==='Hierarchy')return body.append(hierarchy(v,s,items))
  if(s.view==='Timeline')return body.append(block('chronology',...items.map(x=>entry(v,x))))
  const list=panel()
  const choose=select([['','All projects'],...[...new Set(items.map(x=>x.project))].map(p=>[p,p])],s.folder||'',val=>{s.folder=val;v.render()})
@@ -131,6 +168,7 @@ export async function explore(v){
  if(s.view==='Topics')return topics(v,body,s)
  if(s.view==='Relevant')return relevant(v,body,s)
  if(s.view==='Connections')return connections(v,body,s)
+ if(s.view==='Hierarchy')return hierarchy(v,body,s)
  if(!s.items){
   const page=await v.retrieve({strategy:'timeline',order:'newest'})
   s.items=page.hits;s.more=page.next
