@@ -85,7 +85,7 @@ export async function classified(v,container){
  const q=field({type:'search',value:s.query,placeholder:'Search terms',maxLength:512})
  const reload=()=>{delete s.page;v.render()}
  const reset=()=>{s.query=q.value.trim();s.offset=0;s.previous=[];reload()}
- const picker=select([['','All content'],...(s.kinds||[]).map(k=>[k.id,k.label])],s.kind,value=>{s.kind=value;reset()})
+ const picker=select([['','All content'],...(s.kinds||[]).map(k=>[k.id,k.label])],s.kind,value=>{s.focusTarget='picker';s.kind=value;reset()})
  const controls=form('Find evidence',reset,label('Contains words',q),label('Show',picker))
  const nav=el('nav',{ariaLabel:'Browse evidence hierarchy',className:'stack'})
  container.append(panel(nav,controls),list)
@@ -100,17 +100,29 @@ export async function classified(v,container){
  }
  const kinds=s.page.kinds||[],current=kinds.find(k=>k.id===s.kind)
  const parent=kinds.find(k=>k.members?.includes(s.kind)),group=parent||current
- const choose=id=>{s.kind=id;reset()}
- const trail=row(btn('All content',()=>choose(''),'link'))
+ const choose=id=>{s.focusTarget='trail';s.kind=id;reset()}
+ const active=el('strong',{tabIndex:-1},current?.label||'All content')
+ active.setAttribute('aria-current','location')
+ const trail=row(current?btn('All content',()=>choose(''),'link'):active)
  if(parent)trail.append('›',btn(parent.label,()=>choose(parent.id),'link'))
- if(current)trail.append('›',el('strong',{},current.label))
- const project=select([['',v.scope==='Other projects'?'Other projects':'All accessible projects'],...v.projectOptions],v.scope==='Current project'?v.project:'',id=>{if(id)v.browseProject(id);else v.browseAll()})
+ if(current)trail.append('›',active)
+ const project=select([['',v.scope==='Other projects'?'Other projects':'All accessible projects'],...v.projectOptions],v.scope==='Current project'?v.project:'',id=>{s.focusTarget='project';if(id)v.browseProject(id);else v.browseAll()})
  nav.append(label('Browse project',project),trail)
  const children=group?.members?kinds.filter(k=>group.members.includes(k.id)):current?[]:kinds.filter(k=>!kinds.some(g=>g.members?.includes(k.id)))
- if(children.length)nav.append(row(...children.map(k=>btn(k.label,()=>choose(k.id),'link'))))
+ const destinations=children.filter(k=>k.id!==s.kind)
+ if(destinations.length)nav.append(row(...destinations.map(k=>btn(k.label,()=>choose(k.id),'link'))))
+ if(s.focusTarget){
+  const target={trail:active,picker,project,words:q}[s.focusTarget]
+  delete s.focusTarget
+  if(document.activeElement===document.body)target?.focus()
+ }
  const {items,more}=s.page
  if(!items.length){
-  list.replaceChildren(status('No matching evidence in this scope.'),btn('Clear words and content filter',()=>{s.kind='';q.value='';reset()}))
+  list.replaceChildren(status('No matching evidence in this scope.'))
+  if(s.offset)list.append(btn('Return to first results',reset))
+  if(s.query&&s.kind)list.append(btn('Clear search words',()=>{s.focusTarget='words';q.value='';reset()}))
+  if(s.query||s.kind)list.append(btn('Clear words and content filter',()=>{s.focusTarget='words';s.kind='';q.value='';reset()}))
+  else if(!s.offset)list.append(btn('Refresh results',reload))
   return
  }
  list.replaceChildren(row(status('Showing '+(s.offset+1)+'–'+(s.offset+items.length)+(more?' · More available':'')),btn('Refresh results',reload,'link end')))

@@ -1,5 +1,6 @@
 """Browser acceptance for classification in the workspace. Run via workspace_browser.py."""
 import json, os
+from time import perf_counter
 from playwright.sync_api import expect
 
 def a11y(t,name,width,out):
@@ -120,9 +121,19 @@ def run(t,origin,width,out,db):
     db.execute("UPDATE chats SET choice='include' WHERE account='demo' AND id='mixed'")
     db.commit()
     nav=t.get_by_role('navigation',name='Browse evidence hierarchy')
-    nav.get_by_role('button',name='All content',exact=True).click()
+    # Time input to a rendered, usable destination on this fixture.
+    def step(name, action, ready):
+        start=perf_counter()
+        action()
+        ready()
+        print(f'UI {width} {name} {(perf_counter()-start)*1000:.0f} ms',flush=True)
+    step('all content',lambda:nav.get_by_role('button',name='All content',exact=True).click(),
+         lambda:expect(nav.get_by_role('button',name='Experiment results',exact=True)).to_be_visible())
     nav.get_by_role('button',name='Experiment results',exact=True).click()
-    nav.get_by_role('button',name='Result reports',exact=True).click()
+    step('open reports',lambda:nav.get_by_role('button',name='Result reports',exact=True).press('Enter'),
+         lambda:expect(t.get_by_role('button',name='Retry comparison',exact=True)).to_be_visible())
+    expect(nav.locator('[aria-current="location"]')).to_be_focused()
+    expect(nav.get_by_role('button',name='Result reports',exact=True)).to_have_count(0)
     expect(show).to_have_value('result')
     nav.get_by_role('button',name='Experiment results',exact=True).click()
     expect(show).to_have_value('results')
@@ -141,7 +152,11 @@ def run(t,origin,width,out,db):
     t.get_by_label('Contains words').fill('impossible-lookup')
     t.get_by_role('button',name='Find evidence').click()
     expect(main).to_contain_text('No matching evidence')
-    t.get_by_role('button',name='Clear words and content filter').click()
+    t.get_by_role('button',name='Clear search words',exact=True).click()
+    expect(show).to_have_value('results')
+    expect(t.get_by_label('Contains words')).to_be_focused()
+    expect(main).to_contain_text('Retry comparison')
+    nav.get_by_role('button',name='All content',exact=True).click()
     expect(main).to_contain_text('Retry comparison')
     a11y(t,'find',width,out)
     t.screenshot(path=str(out/f'classification-find-{width}.png'))
