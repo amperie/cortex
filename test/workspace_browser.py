@@ -251,6 +251,15 @@ def journey(t,stage,width):
             expect(t.get_by_label('Research notes',exact=True)).to_be_checked()
             click('Admin')
             shows('notes on studio')
+    if stage=='admin':
+        review=t.get_by_label('Review scope',exact=True)
+        expect(review).to_be_visible()
+        expect(t.get_by_text('null',exact=True)).to_have_count(0)
+        assert review.bounding_box()['height']==t.locator('#scope select').first.bounding_box()['height']
+        if width>=1080:
+            heading=t.get_by_role('heading',name='Classification coverage').bounding_box()
+            field=review.bounding_box()
+            assert abs(heading['y']+heading['height']/2-field['y']-field['height']/2)<1
     t.locator('.skip').focus()
     t.keyboard.press('Enter')
     expect(t.locator('main')).to_be_focused()
