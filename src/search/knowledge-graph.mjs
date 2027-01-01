@@ -1,6 +1,7 @@
+import {reconstructSections} from './discussions.mjs';
 import {unit} from './topic-clusters.mjs';
 
-export async function knowledgeGraph(db,{account,query=''},projects){
+export async function knowledgeGraph(db,{account,project,query=''},projects,settings){
  if(typeof query!=='string'||query.length>500)throw Object.assign(Error('Use up to 500 characters'),{code:400});
  const indexed=(await db.query("SELECT to_regclass('passage_embeddings') IS NOT NULL AS ok")).rows[0].ok;
  const model=indexed?(process.env.CORTEX_EMBED_REVISION||(await db.query('SELECT min(model) AS model FROM passage_embeddings HAVING count(DISTINCT model)=1')).rows[0]?.model):null;
@@ -9,7 +10,7 @@ export async function knowledgeGraph(db,{account,query=''},projects){
  // Rank only authorized passages. Indexed neighbors can use different vocabulary.
  const semantic=model&&query.trim();
  const {rows}=await db.query(`WITH candidates AS (
-   SELECT p.passage,p.project,p.kind,p.record,p.excerpt,coalesce(c.title,d.title,'') AS title,
+   SELECT p.passage,p.project,p.kind,p.record,p.part,p.excerpt,coalesce(c.title,d.title,'') AS title,
     $3<>'' AND (p.words @@ plainto_tsquery('simple',$3) OR strpos(lower(coalesce(c.title,d.title,'')),lower($3))>0
       OR strpos(lower(p.excerpt),lower($3))>0) AS hit
    FROM hydrated_passages p
@@ -17,7 +18,7 @@ export async function knowledgeGraph(db,{account,query=''},projects){
    LEFT JOIN documents d ON p.kind='document' AND (d.account,d.id)=(p.account,p.record)
    WHERE p.account=$1 AND p.project=ANY($2::text[]) AND p.current AND trim(p.excerpt)<>''
  ), ranked AS (
-   SELECT *,count(*) OVER()::int AS total,count(*) FILTER(WHERE hit) OVER()::int AS matches,
+   SELECT *,
     bool_or(hit) OVER(PARTITION BY kind,record) AS related,
     row_number() OVER(PARTITION BY hit,project ORDER BY passage DESC) AS position FROM candidates
  ), sample AS (
@@ -27,11 +28,26 @@ export async function knowledgeGraph(db,{account,query=''},projects){
       ON m.passage=h.passage AND m.model=$4 WHERE h.hit) focus`:''}
    ORDER BY hit DESC,related DESC,${semantic?'CASE WHEN NOT hit THEN v.embedding <=> focus.center END NULLS LAST,':''}position,r.passage DESC LIMIT 120
  )
- SELECT s.passage::text,s.kind,s.project,s.record,s.title,s.excerpt,s.hit,s.total,s.matches,
+ SELECT s.passage::text,s.kind,s.project,s.record,s.part,s.title,s.excerpt,s.hit,
  ${model?'e.embedding::text':'NULL'} AS vector FROM sample s
  ${model?'LEFT JOIN passage_embeddings e ON e.passage=s.passage AND e.model=$4':''}
  ORDER BY s.hit DESC,s.related DESC,s.position,s.passage DESC`,args);
- return graphData(rows);
+ const chats=rows.filter(r=>r.kind==='chat');
+ const {segments}=await reconstructSections(db,{account,project},settings,chats.map(r=>({...r,id:r.passage})));
+ const byId=new Map(chats.map(r=>[r.passage,r]));
+ const leaves=rows.filter(r=>r.kind!=='chat');
+ for(const section of segments){
+  const hits=section.ids.map(id=>byId.get(id));
+  const first=hits[0];
+  const vectors=hits.map(h=>unit(JSON.parse(h.vector??'null'))).filter(Boolean);
+  const center=vectors.length?vectors[0].map((_,i)=>vectors.reduce((sum,v)=>sum+v[i],0)):null;
+  leaves.push({...first,passage:'section:'+section.revision,kind:'discussion',vector:JSON.stringify(center),title:section.question||first.title,
+   excerpt:[section.question,section.followUp,section.reply,section.later].filter(Boolean).join('\n'),hit:hits.some(h=>h.hit),
+   section:{revision:section.revision,count:section.count,ids:section.ids,
+    hits:hits.map(({passage,project,record,part,kind,title,excerpt,hit})=>({passage,project,record,part,kind,title,excerpt,hit}))}});
+ }
+ const visible=leaves.flatMap(n=>n.section?.hits??[n]);
+ return {...graphData(leaves),total:visible.length,matches:visible.filter(n=>n.hit).length};
 }
 
 const ignore=new Set('the and for that this with from have was are you your not can how what will would should could there when then they about into been were our has all use using just now'.split(' '));

@@ -845,6 +845,17 @@ http
           b.project=b.source_project;
         }
         let scopes=operation==='passages'?await searchScopes(pool,b.account,b.project,config.accounts?.[b.account],b.project_filter):undefined;
+        if(operation==='passages'&&b.strategy==='graph'){
+          const choices=b.project_filter?await searchScopes(pool,b.account,b.project,config.accounts?.[b.account]):scopes;
+          let selected=scopes;
+          if(b.graphProjects!==undefined){
+            if(!Array.isArray(b.graphProjects)||b.graphProjects.some(p=>typeof p!=='string'))fail(400,'Invalid graph projects');
+            if(b.graphProjects.some(p=>!choices.includes(p)))fail(403,'Project outside graph scope');
+            selected=[...new Set(b.graphProjects)];
+          }else if(b.excludeCurrent===true)selected=scopes.filter(p=>p!==b.project);
+          const result=await evidenceRequest(pool,operation,b,bank,selected,config.accounts?.[b.account]);
+          return send(200,{...result,availableProjects:choices,selectedProjects:selected});
+        }
         if(scopes&&b.excludeCurrent===true)scopes=scopes.filter(p=>p!==b.project);
         if(operation==='passages'&&b.strategy==='timeline'){
           delete b.topicRefs;
@@ -855,7 +866,7 @@ http
             b.topicRefs=topic.members.flatMap(m=>m.evidence);
           }
         }
-        const result=await evidenceRequest(pool,operation,b,bank,scopes);
+        const result=await evidenceRequest(pool,operation,b,bank,scopes,config.accounts?.[b.account]);
         if(operation==='ask'||(operation==='result' && ['queued','synthesizing'].includes(result.state))) void runInvestigations(bank);
         return send(operation==='ask'?202:200,result);
       }

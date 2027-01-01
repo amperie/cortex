@@ -24,7 +24,7 @@ export async function fromExchange(v,hits){
  }catch(e){if(d.contains(box))box.textContent=e.message}
 }
 
-async function read(v,group,mode='segment'){
+export async function read(v,group,mode='segment'){
  const box=stack(note('Checking discussion access…'))
  const d=dialog(v.title(group.hits[0]),box)
  const active=()=>d.open&&d.contains(box)&&!v.signal.aborted

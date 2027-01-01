@@ -33,7 +33,7 @@ test('mixed-project discussion is accessible from its filed project, subject to 
     const dir=await mkdtemp(join(tmpdir(),'cortex-classification-'));
     t.after(()=>rm(dir,{recursive:true,force:true}));
     const config=join(dir,'config.yaml');
-    await writeFile(config,JSON.stringify({accounts:{[account]:{projectAccess:{Beacon:['Atlas'],Atlas:['Beacon'],Restricted:['Beacon']}}}}));
+    await writeFile(config,JSON.stringify({accounts:{[account]:{projectAccess:{Beacon:['Atlas'],Atlas:['Beacon'],Restricted:['Beacon'],Reader:['Atlas']}}}}));
     const probe=createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');
     const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
     const url='http://127.0.0.1:'+port;
@@ -72,6 +72,21 @@ test('mixed-project discussion is accessible from its filed project, subject to 
     const passages=(await read(detail)).items[0].passages.map(x=>x.passage);
     const preview=await (await post('evidence/discussions',{passages})).json();
     assert.equal(preview.segments.length,1);
+    const graph=async project=>{
+      const res=await post('evidence/passages',{strategy:'graph',query:'125',project});
+      assert.equal(res.status,200);return res.json();
+    };
+    const atlas=await graph('Atlas');
+    assert.equal(atlas.matches,1);
+    assert.ok(atlas.nodes.every(n=>n.kind!=='chat'));
+    assert.deepEqual(atlas.nodes.find(n=>n.hit).section.revision,preview.segments[0].revision);
+    const reader=await graph('Reader');
+    assert.equal(reader.matches,0);
+    assert.equal(reader.total,4);
+    assert.ok(!JSON.stringify(reader).includes('125 ms'));
+    assert.equal((await post('evidence/passages',{strategy:'graph',project:'Reader',graphProjects:['Atlas','Beacon']})).status,403);
+    const empty=await (await post('evidence/passages',{strategy:'graph',graphProjects:[]})).json();
+    assert.deepEqual(empty.nodes,[]);assert.deepEqual(empty.selectedProjects,[]);
     const segment={passages,mode:'segment',revision:preview.segments[0].revision};
     const transcript=await (await post('evidence/discussions',segment)).json();
     assert.deepEqual(transcript.segments[0].turns.map(t=>t.body),['Beacon latency result','Measured 125 ms']);

@@ -56,8 +56,13 @@ function bar(){
  context.id='context'
  const control=[label('Workspace',select(accounts().map(a=>[a,catalog.workspaceNames?.[a]||a]),state.account,a=>{reset(a);render()}))]
  if(!['Admin','Ingest'].includes(state.tab)){
-  control.push(label('Working on',select(projectOptions(state.projects),state.project,p=>{state.project=p;clearScope()})),context,label('Search in',select(['All memory','Current project','Other projects'],state.scope,s=>{state.scope=s;clearScope()})))
+  control.push(label(state.tab==='Explore'&&state.cache.explore?.view==='Knowledge graph'?'Active project':'Working on',select(projectOptions(state.projects),state.project,p=>{state.project=p;clearScope()})),context,label('Search in',select(['All memory','Current project','Other projects'],state.scope,s=>{state.scope=s;clearScope()})))
  }else control.push(note('Live database'))
+ if(state.tab==='Explore'&&state.cache.explore?.view==='Knowledge graph'){
+  control.pop()
+  const graph=state.cache.explore.graph
+  control.push(graph?.picker?.()||note(graph?.scopeError?'Graph projects unavailable':'Loading graph projects…'))
+ }
  $('#scope').replaceChildren(...control)
 }
 function clearScope(){
@@ -118,7 +123,7 @@ function render(){
   const data=await evidence('passages',{...opts,excludeCurrent:state.scope==='Other projects',project_filter:state.scope==='Current project'?state.project:undefined})
   return {...data,hits:data.hits.filter(x=>state.scope!=='Other projects'||x.project!==state.project)}
  }
- const view={...state,signal,request,evidence,retrieve,render,browseProject:p=>{state.project=p;state.scope='Current project';clearScope()},browseAll:()=>{state.scope='All memory';clearScope()},projectOptions:projectOptions(state.projects),pin,openSource,title,main:container,catalog}
+ const view={...state,signal,request,evidence,retrieve,render,refreshBar:bar,browseProject:p=>{state.project=p;state.scope='Current project';clearScope()},browseAll:()=>{state.scope='All memory';clearScope()},projectOptions:projectOptions(state.projects),pin,openSource,title,main:container,catalog}
  Promise.resolve(views[state.tab](view)).catch(e=>{if(!signal.aborted)notice(e.message)})
 }
 async function boot(){

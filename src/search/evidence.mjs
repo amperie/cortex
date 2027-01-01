@@ -37,7 +37,7 @@ export async function scopedTransaction(pool,b,fn){
     await db.query('COMMIT');return result;
   } catch(e){await db.query('ROLLBACK');throw e;} finally {db.release();}
 }
-export async function evidenceRequest(pool,op,b,bank,projects){
+export async function evidenceRequest(pool,op,b,bank,projects,settings){
   return scopedTransaction(pool,b,async db=>{
     const scope=[b.account,b.project];
     await applyWindow(db,b);
@@ -56,7 +56,7 @@ export async function evidenceRequest(pool,op,b,bank,projects){
       await db.query("SELECT set_config('cortex.as_of',$1,true)",[new Date(asOf).toISOString()]);
     }
     if(op==='passages'){
-      if(b.strategy==='graph')return knowledgeGraph(db,b,projects??[b.project]);
+      if(b.strategy==='graph')return knowledgeGraph(db,b,projects??[b.project],settings);
       if(b.strategy!=='timeline'&&!text(b.query,1000))bad('Query required');
       const result=b.strategy==='timeline'?await timeline(db,b,projects):await searchPassages(db,b,process.env.CORTEX_EMBED_URL?embedQuery:null,bank,projects);
       if(b.workspaceLabels===true && !b.knownBy){

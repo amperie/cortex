@@ -33,22 +33,37 @@ export function discussions(pool,b,settings){
     !['preview','segment','chat'].includes(mode)||mode!=='preview'&&typeof revision!=='string')fail(400,'Invalid discussion request')
  return scopedTransaction(pool,b,async db=>{
   const hits=(await db.query("SELECT passage::text AS id,record,part,project,excerpt FROM hydrated_passages WHERE account=$1 AND current AND kind='chat' AND passage=ANY($2::bigint[]) ORDER BY array_position($2::bigint[],passage)",[b.account,passages])).rows
+  return reconstructSections(db,b,settings,hits)
+ })
+}
+
+export async function reconstructSections(db,b,settings,hits){
+  const {mode='preview',revision,passages}=b
   const byChat=new Map()
   for(const hit of hits){
    if(!permitsProject(settings,b.project,hit.project))continue
    if(!byChat.has(hit.record))byChat.set(hit.record,[])
    byChat.get(hit.record).push(hit)
   }
-  const segments=[]
-  for(const [chat,matches] of byChat){
-   const project=matches[0].project
+  const byProject=new Map(),byRecord=new Map()
+  for(const [chat,[hit]] of byChat){
+   if(!byProject.has(hit.project))byProject.set(hit.project,[])
+   byProject.get(hit.project).push(chat)
+   byRecord.set(chat,[])
+  }
+  for(const [project,chats] of byProject){
    await db.query("SELECT set_config('cortex.project',$1,true)",[project])
-   const {rows}=await db.query(`SELECT x.anchor,x.project,x.revision,x.turn_ids AS ids,t.parent_id AS parent,
+   const {rows}=await db.query(`SELECT x.chat,x.anchor,x.project,x.revision,x.turn_ids AS ids,t.parent_id AS parent,
      t.source_time AS time,left(t.body,600) AS question,left(r.body,800) AS reply
      FROM classified_chat_exchanges x JOIN turns t ON t.account=x.account AND t.id=x.chat AND t.turn=x.anchor
      LEFT JOIN turns r ON r.account=x.account AND r.id=x.chat AND r.turn=x.turn_ids[2]
-     WHERE x.account=$1 AND x.chat=$2 AND x.source_project=$3
-     ORDER BY t.position NULLS LAST,t.source_time NULLS LAST,t.turn`,[b.account,chat,project])
+     WHERE x.account=$1 AND x.chat=ANY($2::text[]) AND x.source_project=$3
+     ORDER BY x.chat,t.position NULLS LAST,t.source_time NULLS LAST,t.turn`,[b.account,chats,project])
+   for(const row of rows)byRecord.get(row.chat).push(row)
+  }
+  const segments=[]
+  for(const [chat,matches] of byChat){
+   const project=matches[0].project,rows=byRecord.get(chat)
    const members=new Map()
    for(const x of rows){
     x.blocked=!permitsProject(settings,b.project,x.project)
@@ -66,6 +81,7 @@ export function discussions(pool,b,settings){
       followUp:matched!==part[0]?matched.question:null}
     if(mode!=='preview'){
      if(hash!==revision||selected.length!==new Set(passages).size)fail(409,'Discussion changed. Refresh results.')
+     await db.query("SELECT set_config('cortex.project',$1,true)",[project])
      const visible=mode==='chat'?rows.filter(x=>!x.blocked):part
      const ids=visible.flatMap(x=>x.ids)
      const turns=(await db.query(`SELECT turn,role,body FROM turns WHERE account=$1 AND id=$2 AND turn=ANY($3)
@@ -83,5 +99,4 @@ export function discussions(pool,b,settings){
   }
   if(mode!=='preview'&&!segments.length)fail(404,'Discussion unavailable')
   return {segments}
- })
 }
