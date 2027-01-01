@@ -1,3 +1,4 @@
+import {discussionList} from './discussions.js'
 import {block,btn,date,dialog,el,h,label,link,note,panel,row,stack} from './ui.js'
 import {result} from './search.js'
 
@@ -31,9 +32,11 @@ export async function projects(v){
  if(section==='Decisions')list.append(note('Inferred candidates only. Verify the original wording before relying on a decision.'))
  const visible=data.hits.filter(x=>section==='Decisions'?x.labels?.includes('Decisions'):section==='Open questions'?x.excerpt?.includes('?'):true)
  if(!visible.length)list.append(note('No matching material in recent activity.'))
- for(const x of visible){
-  if(section==='Activity')list.append(note(date(x.event_time)+' · '+(x.time_basis||'unknown').replaceAll('_',' ')))
-  if(section==='Knowledge')list.append(note(x.labels?.join(' · ')||'Unclassified'))
-  list.append(x.passage?result(v,x):block('line',h(x.excerpt||x.record,3),note(x.kind||'Structured record')))
- }
+ list.append(discussionList(v,visible,x=>{
+  const item=stack()
+  if(section==='Activity')item.append(note(date(x.event_time)+' · '+(x.time_basis||'unknown').replaceAll('_',' ')))
+  if(section==='Knowledge')item.append(note(x.labels?.join(' · ')||'Unclassified'))
+  item.append(x.passage?result(v,x):block('line',h(x.excerpt||x.record,3),note(x.kind||'Structured record')))
+  return item
+ }))
 }

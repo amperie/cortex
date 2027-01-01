@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'uat'))
 import manual_ingest
-stages = sys.argv[1:] or ['search','ask','explore','projects','ideas','ingest','admin','classification']
+stages = sys.argv[1:] or ['search','ask','explore','projects','ideas','ingest','admin','discussions','classification']
 out = Path(os.environ.get('CORTEX_SHOTS',tempfile.gettempdir()))
 def seed(db):
     for project in ['Atlas','Beacon']:
@@ -31,6 +31,67 @@ def journey(t,stage,width):
         def publish(age):
             snapshot.write_text(json.dumps(dict(checked=int(time.time()*1000)-age,containers=[dict(stack='app',service='server',state='unhealthy',secret='hidden')])))
         publish(61000)
+    if stage=='discussions':
+        with psycopg.connect(ds) as db:
+            db.execute("INSERT INTO projects VALUES('segments','Research','include') ON CONFLICT DO NOTHING")
+            db.execute("INSERT INTO chats(account,id,project,title,choice,imported) VALUES('segments','demo','Research','Architecture notes','include',now()) ON CONFLICT DO NOTHING")
+            for i,text in enumerate(['Can we transfer memory between model architectures?', 'Direct **transfer** depends on compatible dimensions.', 'Why?', 'Different dimensions require a mapping.', 'New topic: when is lunch?', 'Lunch is at noon.']):
+                db.execute("""INSERT INTO turns(account,id,turn,position,role,body,source_time)
+                    VALUES('segments','demo',%s,%s,%s,%s,now()) ON CONFLICT(account,id,turn) DO UPDATE SET body=excluded.body""",
+                    (str(i),i,'assistant' if i%2 else 'user',text))
+        t.goto(origin+'/workspace#search')
+        t.locator('#scope select').first.select_option('segments')
+        t.fill('#query','transfer')
+        t.press('#query','Enter')
+        shows('2 matching passages')
+        card=t.locator('.discussion')
+        expect(card).to_have_count(1)
+        expect(card.locator('strong:visible')).to_contain_text('transfer')
+        expect(card).to_contain_text('Later in this discussion')
+        expect(card).not_to_contain_text('Lunch is at noon')
+        classification.a11y(t,'discussion-card',width,out)
+        t.screenshot(path=str(out/f'discussion-card-{width}.png'),full_page=True)
+        click('View discussion')
+        d=t.locator('dialog')
+        expect(d).to_contain_text('require a mapping')
+        expect(d).not_to_contain_text('lunch')
+        expect(d.locator('.match')).to_have_count(2)
+        d.get_by_text('Open full chat',exact=True).click()
+        expect(d).to_contain_text('Lunch is at noon')
+        d.get_by_text('Back to discussion').click()
+        expect(d).to_contain_text('require a mapping')
+        classification.a11y(t,'discussion-open',width,out)
+        t.screenshot(path=str(out/f'discussion-open-{width}.png'))
+        t.keyboard.press('Escape')
+        click('+ Add matches to context')
+        t.click('#context')
+        expect(d).to_contain_text('compatible dimensions')
+        expect(d).to_contain_text('Can we transfer')
+        expect(d).not_to_contain_text('require a mapping')
+        t.keyboard.press('Escape')
+        click('Select matches')
+        t.get_by_text('Search options',exact=True).evaluate('e=>e.parentNode.open=true')
+        click('Ask about selection')
+        t.fill('#question','Can we transfer memory?')
+        t.get_by_role('button',name='Ask Cortex').click()
+        shows('2 matching passages')
+        expect(card).to_have_count(1)
+        click('Explore')
+        t.fill('[aria-label="Task or source terms"]','transfer')
+        click('Find relevant work')
+        shows('2 matching passages')
+        click('Timeline')
+        expect(card).to_have_count(2)
+        click('Projects')
+        expect(card).to_have_count(2)
+        with psycopg.connect(ds) as db:
+            db.execute("UPDATE turns SET body='Changed answer' WHERE account='segments' AND turn='3'")
+        card.filter(has_text='transfer').get_by_text('View discussion',exact=True).click()
+        expect(d).to_contain_text('Discussion changed')
+        t.keyboard.press('Escape')
+        assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        print('PASS discussions',width,flush=True)
+        return
     t.goto(origin+'/workspace#'+stage)
     t.locator('main h1').first.wait_for()
     t.wait_for_timeout(220)

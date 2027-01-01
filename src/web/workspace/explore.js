@@ -1,3 +1,4 @@
+import {discussionList} from './discussions.js'
 import {block,btn,date,dialog,el,field,form,h,label,note,panel,row,select,stack} from './ui.js'
 import {result,source} from './search.js'
 import {openEvidence,provenance} from './classified.js'
@@ -112,17 +113,20 @@ function library(v,body,s){
  controls.append(note(items.length+' loaded events'+(s.more?' · More available':'')))
  body.append(controls)
  if(!items.length)return body.append(note(empty))
- if(s.view==='Timeline')return body.append(block('chronology',...items.map(x=>entry(v,x))))
+ if(s.view==='Timeline')return body.append(block('chronology',discussionList(v,items,x=>entry(v,x))))
  const list=panel()
  const choose=select([['','All projects'],...[...new Set(items.map(x=>x.project))].map(p=>[p,p])],s.folder||'',val=>{s.folder=val;v.render()})
  controls.prepend(label('Project',choose))
  const seen=new Set()
- for(const x of items){
+ const records=items.filter(x=>{
+  if(s.folder&&s.folder!==x.project)return false
+  if(x.kind==='chat')return true
   const key=JSON.stringify([x.project,x.kind,x.record])
-  if(seen.has(key)||s.folder&&s.folder!==x.project)continue
+  if(seen.has(key))return false
   seen.add(key)
-  list.append(block('fileRow',btn(x.version?x.excerpt||x.record:v.title(x),()=>details(v,x),'link open-source'),note(x.project),note(source(x)),note(date(x.event_time))))
- }
+  return true
+ })
+ list.append(discussionList(v,records,x=>block('fileRow',btn(x.version?x.excerpt||x.record:v.title(x),()=>details(v,x),'link open-source'),note(x.project),note(source(x)),note(date(x.event_time)))))
  body.append(list)
 }
 function relevant(v,body,s){
@@ -135,7 +139,7 @@ function relevant(v,body,s){
   s.related=data.hits
   v.render()
  },input)
- if(s.related)results.append(...s.related.map(x=>result(v,x)))
+ if(s.related)results.append(discussionList(v,s.related,x=>result(v,x)))
  if(!s.related?.length)results.append(note(s.related?empty:'Describe your task to look for related material.'))
  body.append(block('split',panel(h('Related passages'),run,results),panel(h('Working context'),note(v.task||'No task set'),note('Matches reflect retrieval relevance. Verify whether the approach applies here.'))))
 }

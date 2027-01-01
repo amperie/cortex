@@ -1,5 +1,6 @@
 import {block,btn,dialog,el,field,form,h,label,link,note,panel,row,select,stack} from './ui.js'
 
+import {fromExchange} from './discussions.js'
 const human=s=>String(s||'').replaceAll('_',' ')
 function caption(x){return x.sourceProject&&x.sourceProject!==x.project
  ? (x.basis==='inferred'?'Suggested project ':'Filed under ')+(x.projectName||x.project)+' · From '+x.sourceProject : x.projectName||x.project||'Unassigned'}
@@ -48,6 +49,7 @@ export function openEvidence(v,item,kinds,back){
   if(x.originalText)body.append(el('details',{},el('summary',{},'Show original Markdown'),el('pre',{className:'original-note'},x.originalText)))
   if(v.tab==='Search'||v.tab==='Explore'){
    const hits=x.passages||[],count=x.passageCount??0
+   if(x.turns?.length&&count&&count===hits.length)body.append(btn('View discussion',()=>fromExchange(v,hits)))
    if(v.tab==='Explore'&&hits.length)body.append(v.pin(x.title,hits[0].excerpt,hits[0].passage))
    if(count&&hits.length===count)body.append(btn('Ask about this evidence',()=>{
     v.cache.ask={selection:hits,source:{id:x.id,revision:x.revision,account:v.account,callingProject:v.project,title:x.title}}

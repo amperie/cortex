@@ -69,6 +69,14 @@ test('mixed-project discussion is accessible from its filed project, subject to 
     assert.deepEqual(JSON.parse(totals.content[0].text),summary);
     const detail={id:hit.id,revision:hit.revision};
     assert.deepEqual((await read(detail)).items[0].turns.map(t=>t.text),['Beacon latency result','Measured 125 ms']);
+    const passages=(await read(detail)).items[0].passages.map(x=>x.passage);
+    const preview=await (await post('evidence/discussions',{passages})).json();
+    assert.equal(preview.segments.length,1);
+    const segment={passages,mode:'segment',revision:preview.segments[0].revision};
+    const transcript=await (await post('evidence/discussions',segment)).json();
+    assert.deepEqual(transcript.segments[0].turns.map(t=>t.body),['Beacon latency result','Measured 125 ms']);
+    assert.equal((await post('evidence/discussions',{...segment,project:'Restricted',mode:'chat'})).status,404);
+    assert.equal((await post('evidence/discussions',{...segment,account:'other'})).status,404);
     assert.equal((await read({...query,project:'Restricted'})).items.length,0);
     assert.equal((await post('evidence/classified',{...detail,project:'Restricted'})).status,404);
     await pool.query("UPDATE turns SET body='Corrected 150 ms' WHERE account=$1 AND id='mixed' AND turn='3'",[account]);
@@ -76,4 +84,5 @@ test('mixed-project discussion is accessible from its filed project, subject to 
     await pool.query("UPDATE chats SET choice='skip' WHERE account=$1 AND id='mixed'",[account]);
     assert.equal((await post('evidence/classified',detail)).status,404);
     assert.equal((await read({summary:true})).counts.total,0);
+    assert.equal((await post('evidence/discussions',segment)).status,404);
   });

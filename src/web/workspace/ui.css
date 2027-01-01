@@ -81,3 +81,10 @@ dialog blockquote{max-height:none;white-space:pre-wrap;margin:0;line-height:1.6}
 .original-note{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 .evidence-list .line{padding:10px 0}
 .evidence-list .line p{margin:4px 0 0;max-width:90ch}
+.discussion{display:grid;gap:10px;min-width:0}
+.discussion h3 button{font:inherit;text-align:left}
+.transcript{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.transcript pre{background:var(--side);padding:12px;white-space:pre-wrap}
+.transcript code{background:var(--side);padding:2px 4px}
+.match,.nearby{border-left:3px solid var(--line);padding-left:14px}
+.match{border-color:var(--accent);background:var(--side);padding-right:12px}

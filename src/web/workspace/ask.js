@@ -1,3 +1,4 @@
+import {discussionList} from './discussions.js'
 import {block,btn,el,form,h,label,note,panel,row,stack} from './ui.js'
 
 async function assess(v,question,project,hits){
@@ -23,7 +24,8 @@ function response(v,{question,groups,investigation}){
   if(r.gap)out.append(note(r.gap))
   for(const e of r.evidence||[]){
    const section=el('details',{},el('summary',{},e.id+' · '+e.project))
-   for(const x of e.data?.hits||[])if(x.passage)section.append(btn(x.excerpt||'Read passage',()=>v.openSource({...x,project:x.project||e.project}),'link'))
+   const items=(e.data?.hits||[]).filter(x=>x.passage).map(x=>({...x,project:x.project||e.project}))
+   section.append(discussionList(v,items,x=>btn(x.excerpt||'Read passage',()=>v.openSource(x),'link'),false))
    out.append(section)
   }
   return out
@@ -43,7 +45,7 @@ function response(v,{question,groups,investigation}){
    }
   }else part.append(note(r.error||r.model?.reason||r.gap||'No AI answer available. Review the source excerpts.'))
   const sources=el('details',{open:!r.claims?.length},el('summary',{},'Source excerpts · '+hits.length))
-  for(const x of hits)sources.append(btn(v.title(x),()=>v.openSource(x),'link'),el('blockquote',{},x.excerpt))
+  sources.append(discussionList(v,hits,x=>stack(btn(v.title(x),()=>v.openSource(x),'link'),el('blockquote',{},x.excerpt)),false))
   part.append(sources)
   out.append(part)
  }
