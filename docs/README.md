@@ -2,6 +2,8 @@
 
 The [architecture diagram and API/MCP reference](../README.md) describe the deployed components, request paths, and client interfaces.
 
+In the workspace, open **Explore → Topics** and choose **Discover topics** to find related evidence within the current search scope. Adjust similarity for tighter or looser groups, or expand **Discover a topic hierarchy** to compare broad, middle, and narrow groups in a tree or graph. Opening the tab restores saved topics. Discovery uses the configured encoder; a naming failure still leaves the evidence groups available to inspect.
+
 Open **Guidance** to preview the architectural and coding advice an agent would receive for a project, inspect sources or edit owner-managed standards. MCP clients use `get_guidance` with the same project brief and task. See the [reference set, enrollment and qualification notes](guidance-reference.md).
 
 Cortex turns imported chats, documents and experiment records into searchable passages and linked knowledge groups. In the navigator, choose a database in Overview, search or browse saved topics in Explore, and use Compare to inspect changes between ingests. Ask the results answers questions about a selected set and links claims back to the original passages. See the [query workflow](query-execution.md), [result-set requirements](result-set-requirements.md) and [replay guide](acceptance-testing.md).

@@ -1,3 +1,4 @@
+import {permitsProject} from './account-scope.mjs';
 import {acceptanceSnapshot} from '../acceptance.mjs';
 import {defaultThreshold,documentItems,groupItems,hash,hierarchy,unit} from './topic-clusters.mjs';
 import {applyEdits,curate,readEdits} from './topic-edits.mjs';
@@ -83,14 +84,17 @@ function stamp(m){return hash([m.id,m.source,m.label,m.evidence])}
 export function topicKey(scope,config,members){
   return hash([brief,scope,config?.tasks?.default,config?.routes,members.map(stamp)]);
 }
-export async function topicRequest(pool,control,b,{policy,config,profile,bank,started,embed=embedQuery,progress,localOnly=false}){
+export async function topicRequest(pool,control,b,{policy,config,profile,bank,started,embed=embedQuery,progress,localOnly=false,settings}){
   const {account,action='list'}=b,project=b.allProjects===true?null:b.project;
   const valid=v=>typeof v==='string'&&v.length&&v.length<=512;
   if(!valid(account)||(!b.allProjects&&!valid(project))||(b.allProjects!==undefined&&typeof b.allProjects!=='boolean')||!['list','hierarchy','saved','describe','curate','settings','set_threshold'].includes(action))throw error(400,'Select a project or all sources.');
   if(action==='hierarchy'&&!['broad','middle','narrow'].every(k=>{
     const n=b.thresholds?.[k];return Number.isFinite(n)&&n>=0&&n<=1&&Math.round(n*100)/100===n;
   }))throw error(400,'Choose three similarities from 0.00 to 1.00.');
-  const location=[bank||'live',started||'',account,project],editScope=hash(location);
+  const scoped=project===null&&valid(b.project)&&(b.excludeCurrent===true||settings?.projectAccess&&!permitsProject(settings,b.project,'*'));
+  const location=[bank||'live',started||'',account,project];
+  if(scoped)location.push(b.project,b.excludeCurrent===true,[...(settings?.projectAccess?.[b.project]??[])].sort());
+  const editScope=hash(location);
   if(action==='set_threshold'){
     const n=b.threshold,percent=Math.round(n*100);
     if(!Number.isFinite(n)||n<0||n>1||percent/100!==n)throw error(400,'Use a similarity threshold from 0.00 to 1.00 in steps of 0.01.');
@@ -116,7 +120,8 @@ export async function topicRequest(pool,control,b,{policy,config,profile,bank,st
   const revision=hash([edits.version,threshold]);
   const manifest=prior?.clusters.filter(c=>action==='saved'||c.id===b.id);
   if(prior && (prior.revision!==revision || (action==='describe'&&!manifest.length)))throw error(409,'Topic settings or membership changed. Run discovery again.');
-  const items=await evidence(pool,account,project,policy,model,manifest?.flatMap(c=>c.ids));
+  const evidenceItems=await evidence(pool,account,project,policy,model,manifest?.flatMap(c=>c.ids));
+  const items=scoped?evidenceItems.filter(m=>(!b.excludeCurrent||m.project!==b.project)&&permitsProject(settings,b.project,m.project||'Unassigned')):evidenceItems;
   const byId=new Map(items.map(m=>[m.id,m]));
   for(const m of items){
     m.stamp=stamp(m);

@@ -1,14 +1,16 @@
 import {renderTopicGraph} from './topic-graph.js';
 const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text||''});
-export function topicsView(root,status,account,records,signal,openMember){
+export function topicsView(root,status,account,records,signal,openMember,workspace){
+  const database=workspace?'live':databaseSelection;
   const form=el('form'),label=el('label','Scope '),projects=document.createElement('select'),go=el('button','Discover topics');
+  if(workspace)go.className='primary';
   const cards=el('div');cards.id='topic-cards';
   const choices=new Set(records.filter(r=>r.id.startsWith('project:')).map(r=>r.metadata.project||r.id.slice(8)));
   if(records.some(r=>r.id.startsWith('doc:')))choices.add('Unassigned');
   projects.add(new Option('All sources',''));
-  const selectedScope=()=>projects.value?{account,project:projects.value}:{account,allProjects:true};
+  const selectedScope=()=>workspace?workspace.scope:projects.value?{account,project:projects.value}:{account,allProjects:true};
   for(const p of [...choices].sort())projects.add(new Option(p,p));
-  const scopeKey=JSON.stringify(['topic-scope',databaseSelection,account]);
+  const scopeKey=JSON.stringify(['topic-scope',database,account]);
   const previous=sessionStorage.getItem(scopeKey);
   if(choices.has(previous))projects.value=previous;
   const threshold=document.createElement('input'),value=el('output'),setting=el('label','Similarity threshold ');
@@ -19,15 +21,15 @@ export function topicsView(root,status,account,records,signal,openMember){
   help.id='topic-threshold-help';
   const display=n=>{threshold.value=n;value.textContent=Number(n).toFixed(2)};
   threshold.oninput=()=>{value.textContent=Number(threshold.value).toFixed(2)};
-  label.append(projects);setting.append(threshold,' ',value);form.append(label,setting,go,help);root.replaceChildren(form,cards);
-  status.textContent='Discover topics across this workspace or choose a project.';
+  label.append(projects);setting.append(threshold,' ',value);form.append(...(workspace?[]:[label]),setting,go,help);root.replaceChildren(form,cards);
+  status.textContent='Reading saved topics…';
   go.disabled=!projects.length;
   let generation=0,tree;
   const panel=el('fieldset'),discover=el('button','Discover all three levels'),level=el('select');
   panel.append(el('legend','Topic hierarchy'));
   const defaults={broad:.40,middle:.55,narrow:.70},sliders={};
   const levels=Object.keys(defaults),capital=s=>s[0].toUpperCase()+s.slice(1);
-  const storageKey=()=>JSON.stringify(['topic-hierarchy',databaseSelection,account,projects.value]);
+  const storageKey=()=>JSON.stringify(['topic-hierarchy',database,account,workspace?workspace.scope:projects.value]);
   for(const k of levels){
     const label=el('label',capital(k)+' similarity '),input=el('input'),out=el('output');
     Object.assign(input,{type:'range',min:0,max:1,step:.01});
@@ -39,11 +41,12 @@ export function topicsView(root,status,account,records,signal,openMember){
   const cross=el('input'),crossLabel=el('label');cross.type='checkbox';
   crossLabel.append(cross,' At least two assigned projects');panel.append(crossLabel);
   const view=el('select'),edges=el('select'),viewLabel=el('label','View '),edgeLabel=el('label','Edges '),graphState={};
+  view.setAttribute('aria-label','Topic view');edges.setAttribute('aria-label','Topic edges');
   view.add(new Option('Tree','tree'));view.add(new Option('Graph','graph'));
   edges.add(new Option('Shared-source connectivity','connectivity'));edges.add(new Option('Semantic similarity','semantic'));
   viewLabel.append(view);edgeLabel.append(edges);panel.append(viewLabel,edgeLabel);edgeLabel.hidden=true;
   panel.append(el('small','Higher similarity makes groups tighter. Middle and broad compare the evidence centers of child topics.'));
-  cards.before(panel);
+  if(workspace){const advanced=el('details'),heading=el('summary','Discover a topic hierarchy');advanced.append(heading,panel);cards.before(advanced)}else cards.before(panel);
   function resetTree(){
     tree=null;level.disabled=true;discover.disabled=false;
     let saved={};try{saved=JSON.parse(sessionStorage.getItem(storageKey()))||{}}catch{}
@@ -65,7 +68,7 @@ export function topicsView(root,status,account,records,signal,openMember){
         if(n.children){const next=levels[levels.indexOf(k)+1];for(const id of n.children){const child=maps[next].get(id);if(!cross.checked||child.projects.length>=2)box.append(branch(next,child))}
           if(box.children.length===1)box.append(el('small','Projects are in separate child clusters. Clear the filter to view them.'))}
         else for(const m of tree.members[n.id]){
-          const section=el('section'),button=el('button',m.label);button.onclick=()=>openMember(m.id);
+          const section=el('section'),button=el('button',m.label);button.onclick=()=>openMember(m.id,m);
           section.append(button,el('small',m.project||'Unassigned'));
           for(const e of m.evidence)section.append(el('blockquote',e.excerpt));
           box.append(section);
@@ -119,16 +122,18 @@ export function topicsView(root,status,account,records,signal,openMember){
     try{
       const data=await request('topics',{...selectedScope(),action:'saved'});
       if(signal.aborted||epoch!==generation)return;
-      display(data.threshold);go.disabled=threshold.disabled=false;status.textContent='Choose Discover topics or adjust the threshold.';
-      if(data.saved)await show(data);
-    }catch(e){if(!signal.aborted&&epoch===generation){go.disabled=false;status.textContent=e.message}}
+      savedThreshold=data.threshold;display(data.threshold);go.disabled=threshold.disabled=false;status.textContent='Choose Discover topics or adjust the threshold.';
+      if(data.saved)await show(data);else if(workspace)status.textContent='No saved topics for this scope. Choose Discover topics to find related evidence.';
+    }catch(e){if(!signal.aborted&&epoch===generation){go.disabled=false;status.textContent=e.message+' Choose Discover topics to retry.'}}
   }
   projects.onchange=()=>{sessionStorage.setItem(scopeKey,projects.value);loadSetting()};
   async function request(op,body){
     const res=await fetch('/api/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
     const data=await res.json();if(!res.ok)throw Error(data.error||'Request failed ('+res.status+')');return data;
   }
+  let savedThreshold
   threshold.onchange=async()=>{
+    if(workspace){status.textContent='Choose Discover topics to apply this similarity threshold.';return}
     const epoch=++generation;cards.replaceChildren();projects.disabled=threshold.disabled=go.disabled=true;
     status.textContent='Saving threshold…';
     try{
@@ -143,22 +148,29 @@ export function topicsView(root,status,account,records,signal,openMember){
     const epoch=++generation,scope=selectedScope();
     tree=null;level.disabled=true;
     const active=()=>!signal.aborted && epoch===generation;
-    go.disabled=true;cards.replaceChildren();status.textContent='Comparing source evidence…';
+    const changed=workspace&&!saved&&!threshold.disabled&&Number(threshold.value)!==savedThreshold;
+    go.disabled=true;panel.disabled=true;threshold.disabled=true;cards.replaceChildren();status.textContent='Comparing source evidence…';
     try{
+      if(changed){
+        const setting=await request('topics',{...scope,action:'set_threshold',threshold:Number(threshold.value)});
+        if(!active())return;savedThreshold=setting.threshold;
+      }
       const result=saved||await request('topics',scope);if(!active())return;
-      display(result.threshold);threshold.disabled=false;
+      savedThreshold=result.threshold;display(result.threshold);threshold.disabled=false;
       const missing=[];
       for(const t of result.topics){
         const card=el('article'),title=el('h3',t.name||'Topic awaiting name'),summary=el('p',t.summary||'Waiting for the LLM description.');
         const count=new Set(t.members.map(m=>m.source)).size;
-        const details=el('details');details.append(el('summary',count+' independent sources · '+t.members.length+' members'));
+        const details=el('details');details.append(el('summary',count+(count===1?' independent source · ':' independent sources · ')+t.members.length+(t.members.length===1?' member':' members')));
         for(const m of t.members){
           const section=el('section'),member=el('button',m.label);
-          member.onclick=()=>openMember(m.id);
+          member.onclick=()=>openMember(m.id,m);
           section.append(member,el('small',[m.project,m.sourceLabel].filter(Boolean).join(' · ')));
           for(const c of m.evidence){
             const q=el('blockquote',c.excerpt);section.append(q);
-            if(c.chat){
+            if(workspace){
+              const button=el('button','Read source');button.onclick=()=>workspace.openEvidence(m,c);section.append(button);
+            }else if(c.chat){
               const a=el('a','Open source passage');a.href='#'+new URLSearchParams({account,chat:c.chat,turn:c.turn,start:c.start,end:c.end});section.append(a);
             }else if(c.fileKey){
               const btn=el('button','Open original file');btn.onclick=()=>openOriginal(m.label,{account,fileKey:c.fileKey});section.append(btn);
@@ -193,7 +205,7 @@ export function topicsView(root,status,account,records,signal,openMember){
             if(active())form.requestSubmit();
           }catch(err){if(active())status.textContent=err.message}
         };
-        card.append(title,summary,details,edit);cards.append(card);
+        card.append(title,summary,...(workspace?[workspace.pin(t)]:[]),details,edit);cards.append(card);
         if(!t.summary){
           const retry=el('button','Retry naming');retry.hidden=true;
           summary.setAttribute('aria-live','polite');summary.after(retry);
@@ -213,10 +225,11 @@ export function topicsView(root,status,account,records,signal,openMember){
               }
             }finally{retry.disabled=false}
           }
-          retry.onclick=describe;missing.push(describe);
+          retry.onclick=describe;
+          if(workspace&&saved){summary.textContent='Description pending.';retry.textContent='Name topic';retry.hidden=false}else missing.push(describe);
         }
       }
-      const coverage=result.topics.length+' topics · '+result.items+' evidence items · '+result.unclustered+' outside cross-source topics.';
+      const coverage=result.topics.length+' topics · '+result.items+(result.items===1?' evidence item · ':' evidence items · ')+result.unclustered+' outside cross-source topics.';
       status.textContent=coverage;
       for(const [i,describe] of missing.entries()){
         if(!active())return;
@@ -225,7 +238,7 @@ export function topicsView(root,status,account,records,signal,openMember){
       }
       if(active())status.textContent=coverage;
     }catch(e){if(active())status.textContent=e.message+' Use Discover topics to retry.'}
-    finally{if(active())go.disabled=false}
+    finally{if(active()){go.disabled=panel.disabled=false;threshold.disabled=savedThreshold==null}}
   };
   void loadSetting();
 }

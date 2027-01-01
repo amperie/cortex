@@ -1,3 +1,4 @@
+import {topicsView} from '/topics-ui.js'
 import {knowledgeGraph} from './knowledge-graph.js'
 import {projectLabels} from './project-labels.js'
 import {discussionList} from './discussions.js'
@@ -23,23 +24,23 @@ function entry(v,x){
   note(date(x.event_time)+' · '+(x.time_basis||'date basis unknown').replaceAll('_',' ')),x.excerpt?el('p',{},x.excerpt):null,
   x.passage?v.pin(title,x.excerpt,x.passage):null)
 }
-async function topics(v,body,s){
- const data=await v.request('topics',{action:'saved',account:v.account,project:v.project,allProjects:v.scope!=='Current project'})
- const groups=(data.topics||[]).filter(g=>g.members.every(m=>v.scope!=='Other projects'||m.project!==v.project))
- if(!groups.length)return body.append(note('No saved topics for this scope. Browse the Library or discover topics in the classic UI.'))
- const group=groups.find(g=>g.id===s.topic)||groups[0]
- const title=g=>g.name||g.members[0]?.label||'Untitled topic'
- const menu=stack(h('Saved topics'),...groups.map(g=>btn(title(g)+' · '+g.members.length,()=>{s.topic=g.id;v.render()},g===group?'active':'')))
- const list=panel(h(title(group)),note(group.summary||'Review members to check the proposed topic.'),v.pin(title(group),group.summary||title(group)))
- for(const m of group.members){
-  const node=block('line',h(m.label,3),note(m.project+' · '+m.sourceLabel))
-  for(const x of m.evidence){
-   if(x.passage||x.version)node.append(btn('Read source',()=>details(v,{...x,project:m.project}),'link'))
-   else if(x.excerpt)node.append(el('blockquote',{},x.excerpt),v.pin(m.label,x.excerpt))
-  }
-  list.append(node)
+function topics(v,body){
+ const status=note('Reading saved topics…'),controls=block('panel stack topicDiscovery')
+ status.setAttribute('role','status')
+ body.append(status,controls)
+ const openEvidence=(member,x)=>{
+  if(x.passage||x.version)return details(v,{...x,project:member.project})
+  const pointers=x.fileKey?{fileKey:x.fileKey}:x.chat?{chat:x.chat,turn:x.turn}:null
+  const original=pointers?el('a',{href:'/original-viewer#'+new URLSearchParams({account:v.account,name:member.label,...pointers}),target:'_blank',rel:'noopener noreferrer'},'Open original source'):null
+  dialog(member.label,note([member.project,member.sourceLabel,x.locator].filter(Boolean).join(' · ')),el('blockquote',{},x.excerpt),original,v.pin(member.label,x.excerpt))
  }
- body.append(block('layout',menu,list))
+ const openMember=(_,member)=>{
+  const list=stack(note(member.project+' · '+member.sourceLabel))
+  for(const x of member.evidence)list.append(el('blockquote',{},x.excerpt),btn('Read source',()=>openEvidence(member,x),'link'))
+  dialog(member.label,list)
+ }
+ const scope={account:v.account,project:v.project,allProjects:v.scope!=='Current project',excludeCurrent:v.scope==='Other projects'}
+ topicsView(controls,status,v.account,[],v.signal,openMember,{scope,openEvidence,pin:t=>v.pin(t.name||t.members[0].label,t.members.flatMap(m=>m.evidence.map(e=>[m.project,m.label,e.locator||e.passage||e.version,e.excerpt].filter(Boolean).join(' · '))).join('\n'),JSON.stringify(['topic',v.account,t.id]))})
 }
 async function hierarchy(v,body,s){
  const scope={excludeCurrent:v.scope==='Other projects',project_filter:v.scope==='Current project'?v.project:undefined}
@@ -202,7 +203,7 @@ export async function explore(v){
  v.main.append(tabs)
  if(s.view!=='Knowledge graph')v.main.append(h(s.view==='Relevant'?'Relevant to my work':s.view,1))
  v.main.append(body)
- if(s.view==='Topics')return topics(v,body,s)
+ if(s.view==='Topics')return topics(v,body)
  if(s.view==='Relevant')return relevant(v,body,s)
  if(s.view==='Connections')return connections(v,body,s)
  if(s.view==='Knowledge graph')return knowledgeGraph(v,body,s.graph??={},x=>details(v,x))

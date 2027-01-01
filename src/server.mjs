@@ -233,7 +233,7 @@ http
     let db, scopedPool, manualWriter=false, bank, bankStarted, pool=controlPool, profiles=analysisProfiles;
     try {
       const url=new URL(req.url,"http://localhost");
-      if(req.method==='GET' && /^\/workspace(?:\/(?:[a-z-]+\.js|ui\.css)?)?$/.test(url.pathname)){
+      if(req.method==='GET' && /^\/workspace(?:\/(?:[a-z-]+\.js|ui\.css|topic-graph\.css)?)?$/.test(url.pathname)){
         const asset=url.pathname.split('/')[2]||'index.html';
         const mime=asset.endsWith('.js')?'text/javascript':asset.endsWith('.css')?'text/css':'text/html';
         const bytes=await readFile(new URL('./web/workspace/'+asset,import.meta.url)).catch(e=>{
@@ -747,7 +747,7 @@ http
           res.write(JSON.stringify(event)+'\n');
         };
         const result=await topicRequest(pool,controlPool,b,{policy:query,config:llmConfig,bank,started:bankStarted,
-          progress:stream?progress:undefined,profile:profiles.find(p=>p.account===b.account && p.project===b.project)});
+          settings:config.accounts?.[b.account],progress:stream?progress:undefined,profile:profiles.find(p=>p.account===b.account && p.project===b.project)});
         if(stream){progress({done:true,namingError:result.namingError});return res.end()}
         return send(200,result);
       }

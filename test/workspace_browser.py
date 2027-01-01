@@ -3,6 +3,8 @@ from pathlib import Path
 from urllib.request import urlopen
 import os, socket, sys, subprocess, tempfile, time, json
 import workspace_classification_journey as classification
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 import pgserver, psycopg, yaml
 from playwright.sync_api import sync_playwright, expect
 
@@ -174,8 +176,50 @@ def journey(t,stage,width):
         t.fill('[aria-label="Task or source terms"]','recovery')
         click('Find relevant work')
         shows('Atlas recovery')
+        with psycopg.connect(ds) as db: db.execute('DELETE FROM topic_discoveries')
         click('Topics')
         shows('No saved topics')
+        discover=t.get_by_role('button',name='Discover topics',exact=True)
+        with t.expect_response(lambda r:r.url.endswith('/api/topics') and r.request.method=='POST') as response:
+            discover.click()
+        assert response.value.request.post_data_json['account']=='demo'
+        assert response.value.status==503
+        shows('embedding model')
+        expect(discover).to_be_enabled()
+        encoder.enabled=True
+        try:
+            slider=t.get_by_role('slider',name='Similarity threshold')
+            slider.press('ArrowLeft')
+            shows('Choose Discover topics to apply')
+            with t.expect_response(lambda r:r.url.endswith('/api/topics') and r.request.post_data_json.get('action')=='set_threshold') as saved:
+                discover.click()
+            assert saved.value.ok
+            shows('2 independent sources')
+            t.locator('#topic-cards article details').first.locator('summary').click()
+            t.locator('#topic-cards article section button').first.click()
+            expect(t.locator('dialog')).to_contain_text('checkpoints')
+            t.keyboard.press('Escape')
+            t.get_by_text('Discover a topic hierarchy',exact=True).click()
+            with t.expect_response(lambda r:r.url.endswith('/api/topics')) as response:
+                t.get_by_role('button',name='Discover all three levels').click()
+            assert response.value.request.post_data_json['action']=='hierarchy'
+            shows('1 narrow')
+            expect(t.get_by_role('button',name='Discover all three levels')).to_be_enabled(timeout=15000)
+            t.get_by_label('Topic view',exact=True).select_option('graph')
+            expect(t.get_by_label('Explore topic')).to_be_visible()
+            t.get_by_label('Topic view',exact=True).select_option('tree')
+            classification.a11y(t,'topic-discovery',width,out)
+            t.screenshot(path=str(out/f'topic-discovery-{width}.png'))
+            assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            scope=t.get_by_label('Search in',exact=True)
+            scope.select_option('Other projects')
+            shows('No saved topics')
+            discover.click()
+            shows('0 topics · 1 evidence item')
+            scope.select_option('All memory')
+            shows('2 independent sources')
+        finally:
+            encoder.enabled=False
         click('Library')
         shows('Atlas recovery')
         click('Timeline')
@@ -396,7 +440,7 @@ def journey(t,stage,width):
         shows('studio')
         shows('notes on studio')
         click('Check encoder')
-        shows('Not configured')
+        shows('Encoder check failed' if env.get('CORTEX_EMBED_URL') else 'Not configured')
         t.on('dialog',lambda d:d.accept())
         shows('Awaiting controller')
         switch=t.get_by_role('button',name='Enable local inference',exact=True)
@@ -478,6 +522,18 @@ with tempfile.TemporaryDirectory() as tmp:
     fixture.update(gpu='GPU-00000000-0000-4000-8000-000000000001',settings=dict(CORTEX_OPEN_UI_ORIGIN=origin,CORTEX_REPLAY_CONTROL=(home/'control').as_posix()))
     (home/'config.yaml').write_text(json.dumps(fixture))
     env=dict(os.environ,DATABASE_URL=ds,ADMIN_TOKEN='disposable-workspace-test-secret',WORKERS=json.dumps({'studio':{'token':'fixture-worker-secret-for-browser-only','accounts':['demo']}}),HOST='127.0.0.1',PORT=port,CORTEX_CONFIG=str(home/'config.yaml'),CORTEX_API_URL=origin)
+    class FixtureEncoder(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get('Content-Length',0)))
+            self.send_response(200 if self.server.enabled else 503)
+            self.send_header('Content-Type','application/json')
+            self.end_headers()
+            self.wfile.write(json.dumps({'model':'fixture','values':[1]+[0]*383}).encode())
+        def log_message(self,*args): pass
+    encoder=ThreadingHTTPServer(('127.0.0.1',0),FixtureEncoder)
+    encoder.enabled=False
+    Thread(target=encoder.serve_forever,daemon=True).start()
+    if 'explore' in stages: env['CORTEX_EMBED_URL']=f'http://127.0.0.1:{encoder.server_port}'
     proc=subprocess.Popen(['node','src/server.mjs'],cwd=root,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
         for _ in range(150):
@@ -514,4 +570,6 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         proc.terminate()
         proc.wait()
+        encoder.shutdown()
+        encoder.server_close()
         dbserver.cleanup()

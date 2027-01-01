@@ -72,7 +72,7 @@ function clearScope(){
  state.cache.ask=null
  const explore=state.cache.explore
  state.cache.explore=explore?.view==='Knowledge graph'?{view:explore.view,path:[],list:explore.list,graph:{query:explore.graph?.query}}:
-  explore?.view==='Hierarchy'?{view:'Hierarchy',path:[],list:explore.list}:null
+  ['Hierarchy','Topics'].includes(explore?.view)?{view:explore.view,path:[],list:explore.list}:null
  state.cache.projectView=null
  render()
 }

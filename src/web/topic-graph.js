@@ -17,12 +17,12 @@ export function renderTopicGraph(root,tree,level,mixed,mode,state,openMember){
   const picker=el('select'),label=el('label','Explore topic ');
   for(const n of nodes){const option=new Option(n.label,n.id);option.dataset.topic=n.id;picker.add(option)}
   picker.value=focus.id;label.append(picker);root.append(label);
-  const move=id=>{state.focus=id;renderTopicGraph(root,tree,level,mixed,mode,state,openMember)};
+  const move=(id,control='select')=>{state.focus=id;renderTopicGraph(root,tree,level,mixed,mode,state,openMember);root.querySelector(control)?.focus()};
   picker.onchange=()=>move(picker.value);
   if(mode==='connectivity'){
     const setting=el('label','Minimum shared sources '),minimum=el('input');
     Object.assign(minimum,{type:'number',min:1,step:1,value:state.minimum||1});
-    minimum.onchange=()=>{state.minimum=Math.max(1,Math.trunc(Number(minimum.value))||1);move(focus.id)};
+    minimum.onchange=()=>{state.minimum=Math.max(1,Math.trunc(Number(minimum.value))||1);move(focus.id,'input')};
     setting.append(minimum);root.append(setting);
   }
   const neighbors=edges.filter(e=>(e.a===focus.id||e.b===focus.id)&&(mode==='semantic'||e.count>=(state.minimum||1))).sort((a,b)=>mode==='semantic'?b.cosine-a.cosine:b.count-a.count||b.overlap-a.overlap);
@@ -35,7 +35,7 @@ export function renderTopicGraph(root,tree,level,mixed,mode,state,openMember){
   function evidence(n,items){
     const section=el('section');section.append(topicLabel(n));
     for(const m of items){
-      const button=el('button',m.label);button.onclick=()=>openMember(m.id);
+      const button=el('button',m.label);button.onclick=()=>openMember(m.id,m);
       section.append(button,el('small',m.project||'Unassigned'));
       for(const e of m.evidence)section.append(el('blockquote',e.excerpt));
     }
