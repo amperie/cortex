@@ -4,7 +4,7 @@ set -euo pipefail
 legacy="$HOME/.config/systemd/user"
 units=/etc/systemd/system
 here=$(cd "$(dirname "$0")" && pwd -P)
-core=(cortex-stack.service cortex-local-model.service cortex-passage-encoder.service)
+core=(cortex-stack.service cortex-local-model.service cortex-passage-encoder.service cortex-container-monitor.service)
 jobs=(cortex-automated-ingest cortex-manual-ingest cortex-import-worker cortex-source-sync cortex-passage-index cortex-replay)
 triggers=(cortex-automated-ingest.timer cortex-manual-ingest.path cortex-import-worker.timer cortex-source-sync.timer cortex-passage-index.timer cortex-replay.path)
 ctl() { sudo systemctl "$@"; }
@@ -88,7 +88,7 @@ for unit in "${all[@]}" "${retired[@]}"; do
   fi
 done
 for manager in "${managers[@]}"; do quiesce "$manager" cortex-nuresa-sync.timer "${triggers[@]}"; done
-for manager in "${managers[@]}"; do quiesce "$manager" cortex-nuresa-sync.service "${jobs[@]/%/.service}" cortex-local-model.service cortex-passage-encoder.service cortex-stack.service; done
+for manager in "${managers[@]}"; do quiesce "$manager" cortex-nuresa-sync.service "${jobs[@]/%/.service}" cortex-local-model.service cortex-passage-encoder.service cortex-container-monitor.service cortex-stack.service; done
 # Older installations started these Compose projects outside of systemd.
 CORTEX_RENDERED_DIR="$tmp/platform" bash "$here/deploy/z440-service.sh" stop-stack
 
@@ -114,7 +114,7 @@ sed '/^CORTEX_TAG=/d' "$SERVICE_SECRETS" > "$envtmp"
 printf '\nCORTEX_TAG=%s\n' "$tag" >> "$envtmp"
 mv "$envtmp" "$SERVICE_SECRETS"
 
-for name in automated-ingest manual-ingest stack local-model passage-encoder import-worker source-sync passage-index replay; do
+for name in automated-ingest manual-ingest stack local-model passage-encoder container-monitor import-worker source-sync passage-index replay; do
   unit="cortex-$name.service"
   dropin="$units/$unit.d/10-migrated-environment.conf"
   if [[ -f "$dropin" ]]; then
@@ -125,6 +125,7 @@ for name in automated-ingest manual-ingest stack local-model passage-encoder imp
     printf '[Unit]\nDescription=Cortex %s\nAfter=network-online.target\nWants=network-online.target\nRequiresMountsFor=%s\n' "$name" "$base"
     if [[ $name == stack ]]; then
       printf 'Wants=cortex-automated-ingest.timer\n'
+      printf 'Wants=cortex-container-monitor.service\n'
       printf 'Wants=cortex-manual-ingest.path cortex-local-model.service cortex-passage-encoder.service\n'
     else
       printf 'PartOf=cortex-stack.service\nAfter=cortex-stack.service\nRequisite=cortex-stack.service\n'
@@ -134,7 +135,7 @@ for name in automated-ingest manual-ingest stack local-model passage-encoder imp
     fi
     printf '[Service]\nUser=%s\nEnvironment="HOME=%s"\nWorkingDirectory=%s\nExecStart=/bin/bash "%s/deploy/z440-service.sh" %s\n' "$service_user" "$HOME" "$release" "$release" "$name"
     case "$name" in
-      local-model|passage-encoder) printf 'Type=simple\nRestart=on-failure\nRestartSec=%s\n' "$RESTART_SECONDS" ;;
+      local-model|passage-encoder|container-monitor) printf 'Type=simple\nRestart=on-failure\nRestartSec=%s\n' "$RESTART_SECONDS" ;;
       stack) printf 'Type=oneshot\nRemainAfterExit=yes\nTimeoutStartSec=%s\nExecStopPost=/bin/bash "%s/deploy/z440-service.sh" stop-stack\n' "$START_TIMEOUT_SECONDS" "$release" ;;
       import-worker) printf 'Type=oneshot\nExecStop=-/snap/bin/docker stop cortex-scheduled-import\n' ;;
       *) printf 'Type=oneshot\n' ;;

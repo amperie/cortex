@@ -2,8 +2,8 @@
 from pathlib import Path
 from urllib.request import urlopen
 import os, socket, sys, subprocess, tempfile, time, json
-import pgserver, psycopg
 import workspace_classification_journey as classification
+import pgserver, psycopg, yaml
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
@@ -23,6 +23,11 @@ def seed(db):
 def journey(t,stage,width):
     def click(name):t.get_by_text(name,exact=True).first.click()
     def shows(text):expect(t.locator('main')).to_contain_text(text)
+    if stage=='admin':
+        snapshot=home/'control/containers.json'
+        def publish(age):
+            snapshot.write_text(json.dumps(dict(checked=int(time.time()*1000)-age,containers=[dict(stack='app',service='server',state='unhealthy',secret='hidden')])))
+        publish(61000)
     t.goto(origin+'/workspace#'+stage)
     t.locator('main h1').first.wait_for()
     t.wait_for_timeout(220)
@@ -122,10 +127,33 @@ def journey(t,stage,width):
         expect(t.locator('dialog')).to_contain_text('Workstation agent')
         t.keyboard.press('Escape')
     if stage=='admin':
+        shows('Status expired')
+        expect(t.locator('main')).not_to_contain_text('unhealthy')
+        publish(0)
+        assert 'hidden' not in t.request.get(origin+'/api/containers').text()
+        assert t.request.get(origin+'/api/containers',headers={'x-cortex-database':'test'}).status==403
+        click('Refresh')
+        shows('Cortex · server')
+        shows('unhealthy')
         shows('studio')
         shows('notes on studio')
         click('Check encoder')
         shows('Not configured')
+        t.on('dialog',lambda d:d.accept())
+        shows('Awaiting controller')
+        switch=t.get_by_role('button',name='Enable local inference',exact=True)
+        if not switch.count():
+            click('Disable local inference')
+            expect(switch).to_be_visible()
+        switch.click()
+        shows('Disable local inference')
+        click('Disable local inference')
+        shows('Enable local inference')
+        with t.expect_response(lambda r:r.url.endswith('/api/model-routing') and r.request.method=='POST') as saved:
+            t.get_by_role('button',name='Save route').first.click()
+        assert saved.value.ok
+        with psycopg.connect(ds) as db:
+            assert db.execute('SELECT count(*) FROM llm_task_routing').fetchone()[0]==1
         t.locator('#scope select').first.select_option('other')
         shows('None in this workspace')
         expect(t.locator('main')).not_to_contain_text('notes on studio')
@@ -159,7 +187,10 @@ with tempfile.TemporaryDirectory() as tmp:
     origin='http://127.0.0.1:'+port
     (home/'control').mkdir()
     (home/'control/manual-sources.json').write_text(json.dumps([dict(id='notes',label='Research notes',kind='saved-pdf',account='demo')]))
-    (home/'config.yaml').write_text(f'settings:\n  CORTEX_OPEN_UI_ORIGIN: "{origin}"\n  CORTEX_REPLAY_CONTROL: "{(home/"control").as_posix()}"\n')
+    config=yaml.safe_load((root/'config.yaml').read_text(encoding='utf8'))
+    fixture={k:config[k] for k in ['version','routes','tasks','localRuntime']}
+    fixture.update(gpu='GPU-00000000-0000-4000-8000-000000000001',settings=dict(CORTEX_OPEN_UI_ORIGIN=origin,CORTEX_REPLAY_CONTROL=(home/'control').as_posix()))
+    (home/'config.yaml').write_text(json.dumps(fixture))
     env=dict(os.environ,DATABASE_URL=ds,ADMIN_TOKEN='disposable-workspace-test-secret',WORKERS=json.dumps({'studio':{'token':'fixture-worker-secret-for-browser-only','accounts':['demo']}}),HOST='127.0.0.1',PORT=port,CORTEX_CONFIG=str(home/'config.yaml'),CORTEX_API_URL=origin)
     proc=subprocess.Popen(['node','src/server.mjs'],cwd=root,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:

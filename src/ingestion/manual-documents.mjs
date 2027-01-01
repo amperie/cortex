@@ -1,4 +1,4 @@
-import {retryItems} from './retry-items.mjs';
+import {retryItems,stopRequested} from './retry-items.mjs';
 import pg from 'pg';
 import '../config.mjs';
 import {importDocument} from './document-import.mjs';
@@ -13,10 +13,11 @@ try{
   const results=[],checking=process.argv.includes('--check',5);
   await reader.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   let after='';
-  for(;;){
+  batches:for(;;){
     const {rows}=await reader.query("SELECT id FROM documents WHERE account=$1 AND kind=$2 AND import_enabled AND id>$3 AND ($5::text[] IS NULL OR id=ANY($5)) AND strpos(lower(title),lower($4))>0 ORDER BY id LIMIT 50",[account,kind,after,filter,keys]);
     if(!rows.length)break;
     for(const {id} of rows){
+      if(stopRequested())break batches;
       after=id;
       let label=id;
       try{

@@ -89,7 +89,7 @@ export async function ingest(v){
   if(!x.queued)activity.append(note([x.database,x.detail].filter(Boolean).join(' · ')))
   if(progress)activity.append(note(progress.processed+' processed · '+progress.completed+' imported'+(progress.total!=null?' of '+progress.total:'')))
   if(x.liveRequest&&!x.stopping&&(!x.queued?x.phase!=='Indexing':true))activity.append(btn('Stop ingest',async()=>{
-   if(!confirm('Stop before the next source? The current source can finish. Completed imports remain and indexing may continue.'))return
+   if(!confirm('Stop at the next safe point? Some sources must finish first. Completed imports remain and indexing may continue.'))return
    try{await v.request('manual-ingest',{action:'stop-live',id:x.liveRequest});await refresh()}catch(e){messages.textContent=e.message}
   }))
   if(!x.queued)for(const state of ['imported','unchanged','skipped','failed','deferred']){

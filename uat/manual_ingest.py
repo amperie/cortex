@@ -369,7 +369,7 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None, stop
                 before=len(outcomes)
                 status("Waiting for Windows agent" if meta["kind"]=="worker-codex" else "Importing",meta["label"])
                 try:
-                    result=import_one(target,meta|{"requestId":job["id"],"reportProgress":status,"publishCount":publish},data,scope,home,name,key,dsn)
+                    result=import_one(target,meta|{"requestId":job["id"],"reportProgress":status,"publishCount":publish,"stopping":stopping},data,scope,home,name,key,dsn)
                     if isinstance(result,list):
                         for r in result:
                             outcomes.append(r|{"source":meta["label"],"sourceId":ident,"key":r.get("key",r["item"])})
@@ -391,6 +391,7 @@ def execute(job, sources, live, home, status, outcomes=None, progress=None, stop
                     record("failed",meta["label"],failure_reason(exc))
                 completed+=sum(r["state"]=="imported" for r in outcomes[before:])
                 processed+=len(outcomes)-before
+                if stopping():job["stopped"]=True
             if progress:progress(accounts,completed,len(set(ids)) if job.get("resumeChats") else processed,processed,"Indexing")
         status("Indexing",name or "Live database")
         outcomes[:]=[r for r in outcomes if not r.get("index")]
@@ -448,6 +449,8 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
     kind=meta["kind"];account=meta["account"]
     keys=meta.get("retryKeys")
     env={"CORTEX_TARGET_DSN":dsn}
+    stopping=meta.get("stopping",lambda:False)
+    if not name and meta.get("requestId"):env["CORTEX_MANUAL_REQUEST"]=meta["requestId"]
     if keys is not None:env["CORTEX_RETRY_ITEMS"]=json.dumps(keys)
     if kind=="worker-codex":
         ident=str(uuid.uuid4())
@@ -474,11 +477,13 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
                             meta["publishCount"](n,done)
                         if stamp:meta["reportProgress"]("Importing",f'{meta["label"]}: {done} of {len(ids)} chats reported')
                     remaining=deadline-time.monotonic()
-                    if remaining<=0:
+                    cancelled=stopping()
+                    if cancelled or remaining<=0:
                         # Capture any final acknowledgement racing the timeout under the row lock.
-                        expired=control.execute("DELETE FROM worker_chat_requests WHERE id=%s AND outcome IS NULL AND progress_at IS NOT DISTINCT FROM %s RETURNING receipts",(ident,stamp)).fetchone()
+                        expired=control.execute("DELETE FROM worker_chat_requests WHERE id=%s AND outcome IS NULL AND (%s OR progress_at IS NOT DISTINCT FROM %s) RETURNING receipts",(ident,cancelled,stamp)).fetchone()
                         if expired is None:continue
                         receipts=expired[0]
+                        if cancelled:return [receipts.get(cid) or dict(state="deferred",item=cid,reason="Stopped before receipt") for cid in ids]
                         finished={r[0] for r in db.execute("SELECT id FROM chats WHERE account=%s AND id=ANY(%s) AND imported IS NOT NULL AND NOT erased AND NOT replay_pending",(account,ids))}
                         return [receipts.get(cid) or (dict(state="imported",item=cid) if cid in finished else
                                 dict(state="deferred",item=cid,reason="No final receipt after five minutes without reported progress")) for cid in ids]
@@ -494,11 +499,11 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
         archive=home/"drive-sources"
         failures=[]
         manifest=capture_selected(mount,owner,folders,archive,lambda path,exc:failures.append(dict(state="failed",item=path,reason=failure_reason(exc))),only=keys,whole=meta.get("wholeDrive",False))
-        return failures+import_drive_items(db,archive,account,manifest)
+        return failures+import_drive_items(db,archive,account,manifest,stopping=stopping)
     elif kind=="mounted-drive":
         root,m=data
         items=[o for o in m["items"] if (keys is None or o["path"] in keys) and o["path"] not in meta.get("invalid",()) and (not scope or o["path"]==scope or o["path"].startswith(scope.rstrip("/")+"/"))]
-        return import_drive_items(db,root,account,m|{"items":items},home/"drive-sources")
+        return import_drive_items(db,root,account,m|{"items":items},home/"drive-sources",stopping)
     elif kind.startswith("saved-"):
         return server("node","src/ingestion/manual-documents.mjs",account,data,scope,env=env)
     elif kind=="github-repo":
@@ -550,10 +555,11 @@ def import_one(db,meta,data,scope,home,name,key,dsn):
         return results
 
 
-def import_drive_items(db,root,account,manifest,archive=None):
+def import_drive_items(db,root,account,manifest,archive=None,stopping=lambda:False):
     from mounted_drive import ingest
     results=[]
     for row in manifest["items"]:
+        if stopping():break
         try:
             if archive:publish_originals(root,archive,[row])
             with db.transaction():ingest(db,root,account,manifest|{"items":[row]})
@@ -606,7 +612,7 @@ def process_request(home,control):
         refresh.unlink(missing_ok=True)
         job=json.loads(request.read_bytes()) if has_request else None
         def stopping():
-            return job and job.get("destination")=="live" and (control/("stop-"+job["id"])).exists()
+            return job and not job.get("scheduled") and job.get("destination")=="live" and (control/("stop-"+job["id"])).exists()
         if stopping():
             status("Stopped","No new work started")
             return

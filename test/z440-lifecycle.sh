@@ -130,6 +130,8 @@ for unit in "$HOME/system-units"/cortex-*; do
 done
 grep -qx 'WantedBy=cortex-stack.service' "$HOME/system-units/cortex-source-sync.timer"
 grep -qx 'Wants=cortex-automated-ingest.timer' "$HOME/system-units/cortex-stack.service"
+grep -qx 'Wants=cortex-container-monitor.service' "$HOME/system-units/cortex-stack.service"
+grep -qx 'Restart=on-failure' "$HOME/system-units/cortex-container-monitor.service"
 grep -qx 'OnUnitInactiveSec=1min' "$HOME/system-units/cortex-automated-ingest.timer"
 grep -qx 'Wants=cortex-manual-ingest.path cortex-local-model.service cortex-passage-encoder.service' "$HOME/system-units/cortex-stack.service"
 grep -qx "User=$(id -un)" "$HOME/system-units/$encoder"
