@@ -1,3 +1,4 @@
+import {knowledgeGraph} from './knowledge-graph.mjs';
 import {timeline} from './timeline.mjs';
 import {applyWindow,inWindow} from './time-window.mjs';
 import {randomUUID} from 'node:crypto';
@@ -55,6 +56,7 @@ export async function evidenceRequest(pool,op,b,bank,projects){
       await db.query("SELECT set_config('cortex.as_of',$1,true)",[new Date(asOf).toISOString()]);
     }
     if(op==='passages'){
+      if(b.strategy==='graph')return knowledgeGraph(db,b,projects??[b.project]);
       if(b.strategy!=='timeline'&&!text(b.query,1000))bad('Query required');
       const result=b.strategy==='timeline'?await timeline(db,b,projects):await searchPassages(db,b,process.env.CORTEX_EMBED_URL?embedQuery:null,bank,projects);
       if(b.workspaceLabels===true && !b.knownBy){

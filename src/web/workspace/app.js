@@ -65,7 +65,9 @@ function clearScope(){
  if(state.cache.classified)Object.assign(state.cache.classified,{offset:0,previous:[],page:null})
  state.cache.search=state.cache.search?.mode==='browse'?{mode:'browse',query:'',source:'All',knowledge:'All',strategy:'hybrid'}:null
  state.cache.ask=null
- state.cache.explore=state.cache.explore?.view==='Hierarchy'?{view:'Hierarchy',path:[],list:state.cache.explore.list}:null
+ const explore=state.cache.explore
+ state.cache.explore=explore?.view==='Knowledge graph'?{view:explore.view,path:[],list:explore.list,graph:{query:explore.graph?.query}}:
+  explore?.view==='Hierarchy'?{view:'Hierarchy',path:[],list:explore.list}:null
  state.cache.projectView=null
  render()
 }
