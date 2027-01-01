@@ -1,4 +1,5 @@
 import {saveSchedule,scheduleInventory} from './ingestion/schedules.mjs';
+import {discussions} from './search/discussions.mjs';
 import {classifiedEvidence,parseRecordId} from './search/classified-evidence.mjs';
 import {suggestDocumentProject,reviewDocumentProject} from './ingestion/document-projects.mjs';
 import {reviewExchange} from './ingestion/chat-exchanges.mjs';
@@ -205,7 +206,7 @@ const chatQuery = (additional="false")=>`SELECT c.*,p.choice AS project_choice,c
  WHEN c.choice='include' OR p.choice='include' OR (${additional}) THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
-const apiRoutes=new Set(('classification-review evidence/classified containers topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
+const apiRoutes=new Set(('classification-review evidence/discussions evidence/classified containers topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
   'github worker-picker folder-file agent-config agent-settings agent-package maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
   'guidance-standards evidence/guidance evidence/guidance-passage evidence/guidance-record evidence/query-read evidence/save-candidate evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
@@ -334,7 +335,7 @@ http
         manualWriter=writer && run.manual && !!device;
         if(writer && run.manual && !manualWriter)fail(403);
         if(writer && !admin && !manualWriter)device=['ingest-worker',{accounts:[run.account]}];
-        const readBase=(route.startsWith('/api/evidence/guidance')||['/api/catalog','/api/inspect','/api/topics','/api/evidence/classified','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
+        const readBase=(route.startsWith('/api/evidence/guidance')||['/api/catalog','/api/inspect','/api/topics','/api/evidence/discussions','/api/evidence/classified','/api/evidence/search','/api/evidence/get','/api/evidence/connections','/api/evidence/connection-feedback','/api/evidence/query-read','/api/evidence/passages','/api/evidence/passage'].includes(route))&&process.env.CORTEX_INGEST_READ_DSN;
         if(run.status==='ready'||manualWriter)await ensureIngestSchema(selected,run.started);
         const opts={connectionString:databaseUrl(readBase||DATABASE_URL,selected),max:4};
         if(!writer && !conversation && !maintenance)opts.options='-c default_transaction_read_only=on';
@@ -782,6 +783,7 @@ http
             settings:config.accounts?.[b.account],policy:query,profiles,bank,started:bankStarted,
             external:config.investigation?.enabled?arxivTools(controlPool,b,config.investigation,fetch,config.accounts?.[b.account]?.projects?.[b.project]?.externalDestinations):undefined});
         if(operation==='connection-feedback')return send(200,await connectionStore(pool,controlPool,b,config.accounts?.[b.account],bank,undefined,config.investigation?.connections?.candidateTtlHours).feedback());
+        if(operation==='discussions')return send(200,await discussions(pool,b,config.accounts?.[b.account]));
         if(operation==='classified')return send(200,await classifiedEvidence(pool,b,config.accounts?.[b.account]));
         if(operation==='connections'){
           if(!str(b.task,2000)||!str(b.project)||b.provider&&!['local','openai','anthropic'].includes(b.provider))fail(400);

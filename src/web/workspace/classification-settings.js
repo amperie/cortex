@@ -30,7 +30,8 @@ export function classificationSettings(v){
    summary.replaceChildren(row(el('strong',{},c.classified+' of '+c.total+' records have a content type'),meter,
     note(c.unclassified+' unclassified')),
     row(el('span',{},'Awaiting inference · '+c.pending),el('span',{},'Awaiting human review · '+c.review)),
-    note('Counts cover accessible exchanges, documents and structured records. A typed record can still need inference or project review.'),actions.childElementCount?actions:null)
+    note('Counts cover accessible exchanges, documents and structured records. A typed record can still need inference or project review.'))
+   if(actions.childElementCount)summary.append(actions)
   }catch(e){if(!v.signal.aborted&&version===generation)summary.replaceChildren(announce('Coverage unavailable. '+e.message))}
  }
  async function inspect(after){

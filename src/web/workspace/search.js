@@ -1,3 +1,4 @@
+import {discussionList} from './discussions.js'
 import {block,btn,check,el,field,form,h,label,note,panel,row,select,stack} from './ui.js'
 import {classified} from './classified.js'
 const kinds={chat:'Conversation',document:'Document',attachment:'Attachment',structured:'Experiment record'}
@@ -41,7 +42,7 @@ export function search(v){
   const visible=hits.filter(x=>(s.source==='All'||s.source===source(x))&&(s.knowledge==='All'||(s.knowledge==='Unclassified'?!x.labels?.length:x.labels?.includes(s.knowledge))))
   list.append(note(visible.length?visible.length+' of '+hits.length+' retrieved passages':'No matching passages. Try different terms or clear the filters.'))
   if(Object.values(s.data.channels||{}).includes('unavailable'))list.append(note('Some retrieval services were unavailable. Results may be incomplete.'))
-  list.append(...visible.map(x=>result(v,x)))
+  list.append(discussionList(v,visible,x=>result(v,x)))
   if(visible.length)filters.append(btn('Select all shown',()=>{visible.forEach(x=>v.selected.set(x.passage,x));v.render()}))
  }
  if(v.selected.size)filters.append(h(v.selected.size+' selected',3),btn('Ask about selection',()=>{v.cache.ask={selection:[...v.selected.values()]};location.hash='ask'},'primary'),btn('Clear selection',()=>{v.selected.clear();v.render()}))

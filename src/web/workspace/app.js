@@ -70,9 +70,11 @@ function clearScope(){
  render()
 }
 function pin(title,text,key=text){
- const b=btn(state.pins.has(key)?'✓ In context':'+ Add to context',()=>{
-  if(state.pins.has(key))return edit()
-  state.pins.set(key,{title,text})
+ const entries=Array.isArray(key)?key.map(x=>[x.passage,x.excerpt]):[[key,text]]
+ const pinned=()=>entries.every(([id])=>state.pins.has(id))
+ const b=btn(pinned()?'✓ In context':entries.length>1?'+ Add matches to context':'+ Add to context',()=>{
+  if(pinned())return edit()
+  for(const [id,excerpt] of entries)state.pins.set(id,{title,text:excerpt})
   b.textContent='✓ In context'
   bar()
  },'link pin')
