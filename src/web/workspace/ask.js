@@ -1,3 +1,4 @@
+import {blocked} from './model-feedback.js'
 import {block,btn,el,form,h,label,note,panel,row,stack} from './ui.js'
 
 async function assess(v,question,project,hits){
@@ -18,7 +19,8 @@ function response(v,{question,groups,investigation}){
  const out=panel(h(question))
  if(investigation){
   const r=investigation
-  out.append(note('Investigation · '+r.stop))
+  if(r.stop==='model unavailable')out.append(blocked(v,question,r.receipts?.at(-1)))
+  else out.append(note('Investigation · '+r.stop))
   for(const c of r.claims||[])out.append(el('p',{},c.text),note('Sources: '+c.sources.join(', ')),v.pin('Investigation',c.text))
   if(r.gap)out.append(note(r.gap))
   for(const e of r.evidence||[]){
@@ -107,10 +109,10 @@ export function ask(v){
   s.selection??=entry.groups.flatMap(g=>g.hits)
   if(!s.selection.length)s.selection=null
   history.unshift(entry)
-  s.draft=''
+  s.draft=entry.investigation?.stop==='model unavailable'?question:''
   v.render()
   }finally{progress.textContent=''}
- },label(history.length?'Follow-up question':'Your question',prompt),modes)
+ },label(history.length&&history[0].investigation?.stop!=='model unavailable'?'Follow-up question':'Your question',prompt),modes)
  submit.className='stack'
  const aside=el('aside',{className:'panel stack'},h('Evidence scope'),note(s.selection?s.selection.length+' selected passages':v.scope),
   s.source?stack(note(s.source.title),btn('Return to Find results',()=>{location.hash='search'})):null,

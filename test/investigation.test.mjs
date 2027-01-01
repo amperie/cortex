@@ -32,7 +32,24 @@ test('director executes a scoped read, carries evidence into assessment and vali
  if(stage==='answer')return {claims:[{kind:'observation',text:'The source asserts two connected relationships.',sources:['E1']}],gap:''};
  return {next:stage==='plan'?'act':'answer',purpose:'verify both hops',tool:'search_graph',project:'One',primary:'Quorum',secondary:'Researcher',metric:''};
  }};
- const result=await investigator(db,{account,project:'One',task:'Find the path'},env);
+ const task='Were we able to transfer skills from one model to another?';
+ const unavailable=await investigator(db,{account,project:'One',task,provider:'local',project_brief:task},{...env,infer:async(stage,prompt)=>{
+   assert.equal(stage,'understand');
+   assert.equal(prompt.split(task).length,2);
+   assert.deepEqual(JSON.parse(prompt.split('\n').at(-1)),{objective:'string',sufficient:'string',clarification:'string'});
+   return 'free text';
+ }});
+ assert.equal(unavailable.stop,'model unavailable');
+ assert.match(unavailable.gap,/No new evidence/);
+ assert.equal(unavailable.evidence.length,0);
+ const missing=await investigator(db,{account,project:'One',task,provider:'local',project_brief:task},{...env,connections:true,infer:async(stage,prompt)=>{
+   assert.equal(stage,'plan');
+   assert.equal(prompt.split(task).length,2);
+   assert.deepEqual(JSON.parse(prompt.split('\n').at(-1)),{task:'string',mechanism:'string',alternative:'string'});
+   return null;
+ }});
+ assert.equal(missing.reason,'Search planning unavailable');
+ const result=await investigator(db,{account,project:'One',task:'Find the path',provider:'local'},env);
  assert.equal(result.evidence[0].data.paths[0].length,2);assert.equal(result.claims.length,1);
  const resumed=await investigator(db,{account,project:'One',task:'Continue the path check',resume:result.id},env);
  assert(resumed.evidence.some(e=>e.data.paths?.[0]?.length===2));

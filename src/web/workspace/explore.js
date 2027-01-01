@@ -1,4 +1,5 @@
 import {block,btn,date,dialog,el,field,form,h,label,note,panel,row,select,stack} from './ui.js'
+import {blocked} from './model-feedback.js'
 import {result,source} from './search.js'
 import {openEvidence,provenance} from './classified.js'
 const views=['Relevant','Topics','Library','Timeline','Connections','Hierarchy']
@@ -140,20 +141,26 @@ function relevant(v,body,s){
  body.append(block('split',panel(h('Related passages'),run,results),panel(h('Working context'),note(v.task||'No task set'),note('Matches reflect retrieval relevance. Verify whether the approach applies here.'))))
 }
 function connections(v,body,s){
- const input=field({value:s.query??v.task,placeholder:'What would you like to connect?',required:true,maxLength:1000})
+ const input=field({value:s.connectionQuery??v.task,placeholder:'What would you like to connect?',required:true,maxLength:1000})
  input.setAttribute('aria-label','Connection question')
  const run=form('Find connections',async()=>{
-  s.query=input.value
-  const r=await v.evidence('connections',{task:s.query,provider:'local',project_filter:v.scope==='Current project'?v.project:undefined})
+  s.connectionQuery=input.value.trim()
+  if(!s.connectionQuery)return
+  const r=await v.evidence('connections',{task:s.connectionQuery,provider:'local',project_filter:v.scope==='Current project'?v.project:undefined})
   s.pairs=r.connections
   s.reason=r.reason
+  s.failure=r.receipts?.at(-1)
   v.render()
  },input)
  const picks=[...v.selected.values()]
  if(picks.length>=2)body.append(note('Comparing the first two of '+picks.length+' selected passages'),block('pair',...picks.slice(0,2).map(x=>panel(h(v.title(x)),el('blockquote',{},x.excerpt),btn('Open source',()=>v.openSource(x)),v.pin(v.title(x),x.excerpt,x.passage)))))
- else body.append(note('Select two passages in Search to compare them side by side.'))
+ else body.append(note('Select two passages in Search for a side-by-side comparison, or ask a question below to find related work.'))
  if(v.scope==='Other projects')return body.append(note('Automated comparison requires Current project or All memory.'))
  body.append(run)
+ if(!s.pairs?.length&&s.failure?.reason){
+  body.append(h(s.reason==='Search planning unavailable'?'Could not plan a search':s.reason,2),blocked(v,s.connectionQuery,s.failure))
+  return
+ }
  if(!s.pairs?.length)body.append(note(s.reason||'Use your task to look for suggested analogies.'))
  for(const pair of s.pairs||[]){
   const ref=pair.citation

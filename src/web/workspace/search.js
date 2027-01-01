@@ -47,4 +47,5 @@ export function search(v){
  if(v.selected.size)filters.append(h(v.selected.size+' selected',3),btn('Ask about selection',()=>{v.cache.ask={selection:[...v.selected.values()]};location.hash='ask'},'primary'),btn('Clear selection',()=>{v.selected.clear();v.render()}))
  const filterMenu=el('details',{open:innerWidth>750},el('summary',{},'Search options'),filters)
  content.append(panel(go),block('layout',filterMenu,panel(list)))
+ if(s.run){delete s.run;go.requestSubmit()}
 }
