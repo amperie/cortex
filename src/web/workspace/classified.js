@@ -87,7 +87,8 @@ export async function classified(v,container){
  const reset=()=>{s.query=q.value.trim();s.offset=0;s.previous=[];reload()}
  const picker=select([['','All content'],...(s.kinds||[]).map(k=>[k.id,k.label])],s.kind,value=>{s.kind=value;reset()})
  const controls=form('Find evidence',reset,label('Contains words',q),label('Show',picker))
- container.append(panel(controls),list)
+ const nav=el('nav',{ariaLabel:'Browse evidence hierarchy',className:'stack'})
+ container.append(panel(nav,controls),list)
  if(!s.page||s.page.key!==key){
   let page
   try{page=await v.evidence('classified',params)}catch(error){
@@ -97,6 +98,16 @@ export async function classified(v,container){
   s.page={...page,key}
   if(page.kinds){s.kinds=page.kinds;picker.replaceChildren(new Option('All content',''),...page.kinds.map(k=>new Option(k.label,k.id,false,k.id===s.kind)))}
  }
+ const kinds=s.page.kinds||[],current=kinds.find(k=>k.id===s.kind)
+ const parent=kinds.find(k=>k.members?.includes(s.kind)),group=parent||current
+ const choose=id=>{s.kind=id;reset()}
+ const trail=row(btn('All content',()=>choose(''),'link'))
+ if(parent)trail.append('›',btn(parent.label,()=>choose(parent.id),'link'))
+ if(current)trail.append('›',el('strong',{},current.label))
+ const project=select([['',v.scope==='Other projects'?'Other projects':'All accessible projects'],...v.projectOptions],v.scope==='Current project'?v.project:'',id=>{if(id)v.browseProject(id);else v.browseAll()})
+ nav.append(label('Browse project',project),trail)
+ const children=group?.members?kinds.filter(k=>group.members.includes(k.id)):current?[]:kinds.filter(k=>!kinds.some(g=>g.members?.includes(k.id)))
+ if(children.length)nav.append(row(...children.map(k=>btn(k.label,()=>choose(k.id),'link'))))
  const {items,more}=s.page
  if(!items.length){
   list.replaceChildren(status('No matching evidence in this scope.'),btn('Clear words and content filter',()=>{s.kind='';q.value='';reset()}))

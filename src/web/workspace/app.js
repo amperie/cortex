@@ -114,7 +114,7 @@ function render(){
   const data=await evidence('passages',{...opts,excludeCurrent:state.scope==='Other projects',project_filter:state.scope==='Current project'?state.project:undefined})
   return {...data,hits:data.hits.filter(x=>state.scope!=='Other projects'||x.project!==state.project)}
  }
- const view={...state,signal,request,evidence,retrieve,render,pin,openSource,title,main:container,catalog}
+ const view={...state,signal,request,evidence,retrieve,render,browseProject:p=>{state.project=p;state.scope='Current project';clearScope()},browseAll:()=>{state.scope='All memory';clearScope()},projectOptions:projectOptions(state.projects),pin,openSource,title,main:container,catalog}
  Promise.resolve(views[state.tab](view)).catch(e=>{if(!signal.aborted)notice(e.message)})
 }
 async function boot(){

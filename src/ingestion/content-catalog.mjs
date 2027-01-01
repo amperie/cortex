@@ -27,7 +27,7 @@ export function createContentCatalog(owners,groups=[]){
       presenters.set(source,present);
     }
   }
-  return {kinds:[...groups,...types.values()],defaultContentTypes:defaults,
+  return {kinds:[...groups.map(g=>({...g,members:members.get(g.id)})),...types.values()],defaultContentTypes:defaults,
     filterKinds:id=>!id?null:members.get(id)??(types.has(id)?[id]:[]),
     presentStructured:(source,payload)=>presenters.get(source)?.(source,payload)??{facts:[],samples:[],totalSamples:0}};
 }
