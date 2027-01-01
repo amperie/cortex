@@ -114,6 +114,10 @@ sed '/^CORTEX_TAG=/d' "$SERVICE_SECRETS" > "$envtmp"
 printf '\nCORTEX_TAG=%s\n' "$tag" >> "$envtmp"
 mv "$envtmp" "$SERVICE_SECRETS"
 
+docker_unit=docker.service
+if systemctl is-active --quiet snap.docker.dockerd.service; then
+  docker_unit=snap.docker.dockerd.service
+fi
 for name in automated-ingest manual-ingest stack local-model passage-encoder container-monitor import-worker source-sync passage-index replay; do
   unit="cortex-$name.service"
   dropin="$units/$unit.d/10-migrated-environment.conf"
@@ -131,7 +135,7 @@ for name in automated-ingest manual-ingest stack local-model passage-encoder con
       printf 'PartOf=cortex-stack.service\nAfter=cortex-stack.service\nRequisite=cortex-stack.service\n'
     fi
     if [[ $name == stack || $name == import-worker || $name == replay ]]; then
-      printf 'After=snap.docker.dockerd.service\nWants=snap.docker.dockerd.service\n'
+      printf 'After=%s\nRequires=%s\n' "$docker_unit" "$docker_unit"
     fi
     printf '[Service]\nUser=%s\nEnvironment="HOME=%s"\nWorkingDirectory=%s\nExecStart=/bin/bash "%s/deploy/z440-service.sh" %s\n' "$service_user" "$HOME" "$release" "$release" "$name"
     case "$name" in

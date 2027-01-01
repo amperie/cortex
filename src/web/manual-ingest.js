@@ -294,9 +294,9 @@
     const rows=state.queued?[]:(state.outcomes||[]),key=JSON.stringify(rows);
     if(key===rendered)return;
     rendered=key;report.replaceChildren();
-    for(const group of ['imported','skipped','deferred','failed']){
+    for(const group of ['imported','unchanged','skipped','deferred','failed']){
       const items=rows.filter(r=>r.state===group);
-      if(!items.length)continue;
+      if(!items.length && !(group==='imported' && rows.some(r=>r.state==='unchanged')))continue;
       const details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('ul');
       summary.textContent=group[0].toUpperCase()+group.slice(1)+' ('+items.length+')';
       const shared=items.length>1 && items[0].reason && items.every(r=>r.source===items[0].source && r.reason===items[0].reason);

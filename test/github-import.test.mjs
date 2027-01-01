@@ -74,20 +74,25 @@ test('repository replay retains one document per path and updates its citation',
   try{
     await migrate(pool);
     const snapshot={name:'owner/repo',commit,files:repoFiles(zip)};
-    await saveRepository(pool,account,'7',snapshot);
+    assert.equal((await saveRepository(pool,account,'7',snapshot)).files,2);
+    const replay=await saveRepository(pool,account,'7',snapshot);
+    assert.equal(replay.files,0);
+    assert.deepEqual(replay.outcomes.map(r=>r.state),['unchanged','unchanged']);
     let checks=0;
     const partial=await saveRepository(pool,account,'7',snapshot,null,()=>++checks===2);
     assert.equal(partial.outcomes.length,1);
     assert.equal((await pool.query("SELECT * FROM documents WHERE account=$1 AND folder_source->>'present'='true'",[account])).rowCount,2);
     const repair=await saveRepository(pool,account,'7',{...snapshot,commit:'c'.repeat(40)},['data.bin']);
     assert.deepEqual(repair.outcomes.map(r=>r.item),['data.bin']);
+    assert.equal(repair.files,0);
     const kept=(await pool.query("SELECT folder_source FROM documents WHERE account=$1 AND title='README.md'",[account])).rows[0];
     assert.equal(kept.folder_source.commit,commit);assert.equal(kept.folder_source.present,true);
-    await saveRepository(pool,account,'7',{...snapshot,commit:'b'.repeat(40),files:[{path:'README.md',text:'Updated'}]});
+    assert.equal((await saveRepository(pool,account,'7',{...snapshot,commit:'b'.repeat(40),files:[{path:'README.md',text:'Updated'}]})).files,1);
     const rows=(await pool.query('SELECT title,url,pages,folder_source FROM documents WHERE account=$1 ORDER BY title',[account])).rows;
     const readme=rows.find(r=>r.title==='README.md');
     assert.equal(rows.length,2);assert.equal(readme.pages[0],'Updated');
     assert.ok(readme.url.endsWith('/'+'b'.repeat(40)+'/README.md'));
     assert.equal(rows.find(r=>r.title==='data.bin').folder_source.present,false);
+    assert.equal((await saveRepository(pool,account,'7',snapshot,['data.bin'])).files,1);
   }finally{await pool.end()}
 });
