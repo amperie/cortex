@@ -12,7 +12,15 @@
 
 ### Using classification
 
-Open **Find**, select a project and browse by content. Open a match for its source and filing basis, exact conversation turns or document text. Use **Ask about this evidence** to carry the available passages into a question. In Settings, review project suggestions or set a watched folder's default content type. A Markdown note's explicit type takes precedence over its folder default.
+**Explore → Hierarchy** starts with every project containing evidence visible in the current scope. Pick a project, then a content family or type. For example, Experiment results includes result reports, experiment runs and measurements. Use the graph or list, breadcrumbs and paged supporting records. Opening a record rechecks its revision and source access. Return to the same branch or use Ask with the indexed evidence.
+
+**Admin → Classification coverage** counts exchanges, documents and structured records accessible from the review scope. The content-type total and unclassified count partition that inventory. An exchange is one user turn with its replies. A conversation can contribute several exchanges. These are current records, not individual passage hits, withdrawn material or a count of every file on disk.
+
+Awaiting inference includes pending or deferred exchanges and eligible unassigned text documents without a current project assessment. Awaiting human review counts proposed project changes visible to the reviewer. These indicators overlap content-type coverage. A fully typed corpus can still need project review. Inspect unclassified items or review assignments directly. Coverage does not measure correctness.
+
+The existing classified evidence API and MCP tool accept `summary: true` for scoped totals and grouped counts without record text. For records pass the returned `next` tuple as `after` with unchanged filters. Each request takes a fresh read snapshot. Refresh the hierarchy after a large import or filing change.
+
+Open **Search → Browse by content**, select a project and browse by content. Open a match for its source and filing basis, exact conversation turns or document text. Use **Ask about this evidence** to carry the available passages into a question. In Admin, review project suggestions or set a watched folder's default content type. A Markdown note's explicit type takes precedence over its folder default.
 
 The migration queues retained live chats. New and edited turns enter the same queue automatically. Local inference requires the configured chat-summary model and `CORTEX_LEASED_CHAT_URL`. Without inference, chat exchanges remain accessible under their source project. An unassigned document can receive a provisional project suggestion based on its title and a bounded first-page excerpt. Owner decisions persist across content revisions.
 

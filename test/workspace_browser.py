@@ -173,6 +173,13 @@ def journey(t,stage,width):
             assert db.execute('SELECT count(*) FROM llm_task_routing').fetchone()[0]==1
         t.locator('#scope select').first.select_option('other')
         shows('None in this workspace')
+        shows('28 unclassified')
+        click('Inspect unclassified')
+        shows('Inventory 01')
+        click('Next records')
+        click('Inventory 28')
+        expect(t.locator('dialog')).to_contain_text('Material')
+        t.keyboard.press('Escape')
         expect(t.locator('main')).not_to_contain_text('notes on studio')
         t.locator('#scope select').first.select_option('demo')
         shows('notes on studio')

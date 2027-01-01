@@ -5,24 +5,67 @@ function announce(text){const n=note(text);n.setAttribute('role','status');retur
 
 export function classificationSettings(v){
  const host=stack(),status=announce(''),details=el('details',{},el('summary',{},'Content filing and project review'),host)
+ const project=v.cache.reviewScope||v.project
+ const summary=stack(),records=stack(),review=reviewQueue(v,project,refresh)
+ const reviewView={...v,evidence:(op,p)=>v.evidence(op,{...p,project})}
+ host.append(h('Review project assignments',3),review.box,status)
+ const chooser=select(v.projectOptions,project,val=>{v.cache.reviewScope=val;v.render()})
+ const read=params=>reviewView.evidence('classified',params)
+ let generation=0,inspection=0
+ async function refresh(){
+  const version=++generation
+  summary.replaceChildren(announce('Counting accessible records…'))
+  records.replaceChildren()
+  try{
+   const {counts:c}=await read({summary:true})
+   if(v.signal.aborted||version!==generation)return
+   if(!c.total)return summary.replaceChildren(announce('No accessible records in this scope.'))
+   const meter=el('progress',{max:c.total,value:c.classified,ariaLabel:'Records with a content type'})
+   const actions=row()
+   if(c.unclassified)actions.append(btn('Inspect unclassified',()=>inspect()))
+   if(c.review)actions.append(btn('Review assignments',()=>{
+    details.open=true
+    review.show()
+   },'primary'))
+   summary.replaceChildren(row(el('strong',{},c.classified+' of '+c.total+' records have a content type'),meter,
+    note(c.unclassified+' unclassified')),
+    row(el('span',{},'Awaiting inference · '+c.pending),el('span',{},'Awaiting human review · '+c.review)),
+    note('Counts cover accessible exchanges, documents and structured records. A typed record can still need inference or project review.'),actions.childElementCount?actions:null)
+  }catch(e){if(!v.signal.aborted&&version===generation)summary.replaceChildren(announce('Coverage unavailable. '+e.message))}
+ }
+ async function inspect(after){
+  const version=generation,request=++inspection
+  records.replaceChildren(announce('Loading unclassified records…'))
+  try{
+   const {items,kinds,next}=await read({kind:'unclassified',after})
+   if(v.signal.aborted||generation!==version||request!==inspection)return
+   const heading=h('Unclassified records',3)
+   heading.tabIndex=-1
+   records.replaceChildren(heading,...items.map(x=>row(btn(x.title||x.record,()=>openEvidence(reviewView,x,kinds),'link'),note(x.project+' · '+x.source))),
+    row(after?btn('First records',()=>inspect()):null,next?btn('Next records',()=>inspect(next)):null,btn('Close records',()=>records.replaceChildren())))
+   heading.focus()
+  }catch(e){if(!v.signal.aborted&&generation===version&&request===inspection)records.replaceChildren(announce(e.message))}
+ }
+ refresh()
  let initialized=false
  details.ontoggle=async()=>{
   if(!details.open||initialized)return
   initialized=true
-  host.replaceChildren(status)
   try{
    const {folders,defaultContentTypes}=await v.request('watched-folders')
    if(v.signal.aborted)return
    const eligible=folders.filter(f=>f.account===v.account&&['files','markdown'].includes(f.kind))
+   status.remove()
    host.append(h('Folder defaults',3),note('A note’s own content type takes precedence. Preview the change for existing files before saving.'))
-   host.append(...eligible.map(f=>defaultEditor(v,f,defaultContentTypes)))
+   host.append(...eligible.map(f=>defaultEditor(v,f,defaultContentTypes,refresh)))
    if(!eligible.length)host.append(note('No file or Markdown folders in this workspace.'))
   }catch(e){if(!v.signal.aborted)host.append(note('Folder defaults unavailable. '+e.message))}
-  if(!v.signal.aborted)host.append(h('Review project assignments',3),reviewQueue(v))
+
  }
- return panel(details)
+ return panel(row(h('Classification coverage'),label('Review scope',chooser),btn('Refresh coverage',refresh,'link end')),
+  note('Includes all projects accessible from the selected review scope.'),summary,records,details)
 }
-function defaultEditor(v,folder,catalog){
+function defaultEditor(v,folder,catalog,refresh){
  const types=[['','Use connector rule'],...catalog.map(({id,label})=>[id,label])]
  const msg=announce(''),box=stack(),input=select(types,folder.default_content_type||'',()=>{serial++;receipt=null;save.hidden=true;msg.textContent=''})
  let receipt=null,serial=0
@@ -42,7 +85,7 @@ function defaultEditor(v,folder,catalog){
   input.disabled=save.disabled=preview.disabled=true
   try{
    await v.request('watched-folders',{action:'set-default',...receipt})
-   if(!v.signal.aborted){msg.textContent='Folder default saved.';save.hidden=true;receipt=null;v.cache.classified=null}
+   if(!v.signal.aborted){msg.textContent='Folder default saved.';save.hidden=true;receipt=null;v.cache.classified=null;refresh()}
   }catch(e){if(!v.signal.aborted){msg.textContent=e.message+' Preview the change again.';receipt=null;save.hidden=true}}
   finally{input.disabled=save.disabled=preview.disabled=false}
  },'primary')
@@ -50,10 +93,9 @@ function defaultEditor(v,folder,catalog){
  box.append(h(folder.folder,4),note('Worker · '+folder.device),label('Default content type for '+folder.folder,input),row(preview,save),msg)
  return block('line',box)
 }
-function reviewQueue(v){
- let project=v.cache.reviewScope||v.projects[0],requestId=0
+function reviewQueue(v,project,refresh){
+ let requestId=0
  const list=stack(),msg=announce(''),open=btn('Show assignments to review',()=>load(0))
- const chooser=select(v.projects,project,val=>{project=v.cache.reviewScope=val;load(0)})
  const evidence=(op,data)=>v.request('evidence/'+op,{account:v.account,project,...data})
  const reviewView={...v,evidence}
  async function load(offset,restoreFocus=false){
@@ -74,6 +116,7 @@ function reviewQueue(v){
       await v.request('classification-review',{account:v.account,project,id:x.id,revision:x.revision,action,...action==='assign'&&{targetProject:target.value}})
       if(v.signal.aborted)return
       v.cache.classified=null
+      refresh()
       await load(0,true)
      }catch(e){if(!v.signal.aborted)feedback.textContent=e.message+' Reload before reviewing again.'}
      finally{buttons.querySelectorAll('button').forEach(b=>b.disabled=false)}
@@ -87,5 +130,5 @@ function reviewQueue(v){
   }catch(e){if(!v.signal.aborted&&version===requestId){msg.textContent=e.message;open.hidden=false}}
   finally{open.disabled=false}
  }
- return stack(label('Review scope',chooser),open,msg,list)
+ return {box:stack(open,msg,list),show:()=>load(0,true)}
 }
