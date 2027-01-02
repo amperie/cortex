@@ -82,6 +82,24 @@ export async function saveDocument(db,b,doc,force=false) {
     CROSS JOIN LATERAL cortex_link_facts(body) f WHERE account=$1 AND id=$2`,key);
 }
 
+function sourcePath(s) {
+  if(s?.present!==true)return;
+  const text=v=>typeof v==='string'&&v.trim().length>0;
+  if(text(s.folderId)){
+    const hierarchy=s.filingHierarchy??s.hierarchy;
+    const label=s.folderId.startsWith('drive:')?s.folder:s.origin||s.folder;
+    if(text(label)&&Array.isArray(hierarchy)&&hierarchy.every(text))
+      return {root:'folder:'+s.folderId,label,hierarchy};
+  }else if(text(s.repo)&&text(s.project)&&text(s.path)){
+    const parts=s.path.split('/');
+    if(!parts.every(p=>text(p)&&p!=='.'&&p!=='..'))return;
+    if(s.pinned&&!text(s.commit))return;
+    const revision=s.pinned?'@'+s.commit:'';
+    return {root:'folder:github:'+encodeURIComponent(s.repo+revision),
+      label:s.project+revision,hierarchy:parts.slice(0,-1)};
+  }
+}
+
 export async function graph(db,account) {
   const nodes = new Map(), links = new Map(), aliases = new Map();
   function node(id,label) {
@@ -130,10 +148,10 @@ export async function graph(db,account) {
   const urls=new Map();
   for (const d of docs) {
     node("doc:"+d.id,d.title);
-    if(d.source?.present){
-      const s=d.source,root='folder:'+s.folderId;
-      let parent=node(root,s.folderId.startsWith('drive:')?s.folder:s.origin||s.folder);
-      const hierarchy=s.filingHierarchy??s.hierarchy;
+    const path=sourcePath(d.source);
+    if(path){
+      const {root,label,hierarchy}=path;
+      let parent=node(root,label);
       for(const [i,name] of hierarchy.entries()){
         const child=node(root+'/'+hierarchy.slice(0,i+1).map(encodeURIComponent).join('/'),name);
         link(parent,'contains',child,'Source path');parent=child;

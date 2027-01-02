@@ -176,7 +176,12 @@ def journey(t,stage,width):
         t.fill('[aria-label="Task or source terms"]','recovery')
         click('Find relevant work')
         shows('Atlas recovery')
-        with psycopg.connect(ds) as db: db.execute('DELETE FROM topic_discoveries')
+        with psycopg.connect(ds) as db:
+            db.execute('DELETE FROM topic_discoveries')
+            db.execute("""INSERT INTO documents(account,id,title,kind,pages,folder_source)
+              VALUES('demo','repo-topic','README.md','github','["short"]',
+              '{"present":true,"repo":"7","project":"org/repo","path":"README.md","origin":"GitHub"}')
+              ON CONFLICT DO NOTHING""")
         click('Topics')
         shows('No saved topics')
         discover=t.get_by_role('button',name='Discover topics',exact=True)
@@ -189,7 +194,7 @@ def journey(t,stage,width):
         encoder.enabled=True
         try:
             slider=t.get_by_role('slider',name='Similarity threshold')
-            slider.press('ArrowLeft')
+            slider.fill('0.38' if width==1440 else '0.39')
             shows('Choose Discover topics to apply')
             with t.expect_response(lambda r:r.url.endswith('/api/topics') and r.request.post_data_json.get('action')=='set_threshold') as saved:
                 discover.click()
@@ -220,6 +225,8 @@ def journey(t,stage,width):
             shows('2 independent sources')
         finally:
             encoder.enabled=False
+            with psycopg.connect(ds) as db:
+                db.execute("DELETE FROM documents WHERE account='demo' AND id='repo-topic'")
         click('Library')
         shows('Atlas recovery')
         click('Timeline')
