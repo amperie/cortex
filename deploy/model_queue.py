@@ -1,4 +1,4 @@
-"""Bounded FIFO. The oldest waiter executes its ready group without a collection timer."""
+"""Bounded priority queue, FIFO within each class. The oldest waiter executes its ready group without a collection timer."""
 from collections import deque
 from concurrent.futures import Future
 from threading import Condition
@@ -19,14 +19,18 @@ class ModelQueue:
     def run(self, body, key, eligible, timeout, dispatch):
         return self.run_on_lane(body, key, eligible, timeout, lambda lane, rows: dispatch(rows))
 
-    def run_on_lane(self, body, key, eligible, timeout, dispatch):
+    def run_on_lane(self, body, key, eligible, timeout, dispatch, interactive=False):
         deadline = monotonic() + timeout
         result = Future()
-        ticket = (body, key, eligible, deadline, result)
+        ticket = (body, key, eligible, deadline, result, interactive)
         with self.cv:
             if len(self.waiters) >= self.capacity:
                 raise TimeoutError("Queue full")
-            self.waiters.append(ticket)
+            if interactive:
+                pos = next((i for i,t in enumerate(self.waiters) if not t[5]),len(self.waiters))
+                self.waiters.insert(pos,ticket)
+            else:
+                self.waiters.append(ticket)
             while not result.running() and not result.done():
                 if monotonic() >= deadline or not eligible():
                     self.waiters.remove(ticket)

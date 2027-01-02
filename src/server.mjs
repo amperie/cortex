@@ -47,6 +47,7 @@ import { migrate } from "./migrate.mjs";
 import { graph, editLink } from "./ingestion/knowledge.mjs";
 import {artifactFormat,extractArtifact} from './ingestion/artifact-knowledge.mjs';
 import {acceptanceSnapshot} from './acceptance.mjs';
+import {startWorker} from './search/topic-worker.mjs';
 import {topicRequest,linkSavedTopics} from './search/topics.mjs';
 import {actions,maintenanceStep} from './maintenance/maintenance.mjs';
 import {reviewRequest} from './maintenance/maintenance-review.mjs';
@@ -208,6 +209,21 @@ const chatQuery = (additional="false")=>`SELECT c.*,p.choice AS project_choice,c
  CASE WHEN c.erased OR p.choice='skip' OR c.choice='skip' THEN 'skip'
  WHEN c.choice='include' OR p.choice='include' OR (${additional}) THEN 'include' ELSE 'review' END AS effective
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
+if(llmConfig)startWorker(controlPool,async job=>{
+  const {bank,started,body}=job.request;
+  let target=controlPool;
+  if(bank){
+    const valid=await controlPool.query("SELECT 1 FROM ingest_runs WHERE name=$1 AND started=$2 AND status='ready'",[bank,started]);
+    if(!valid.rowCount)throw Object.assign(Error('Stale database'),{code:409});
+    target=new pg.Pool({connectionString:databaseUrl(process.env.CORTEX_INGEST_READ_DSN||DATABASE_URL,bank),
+      max:4,options:'-c default_transaction_read_only=on'});
+  }
+  try{
+    return await topicRequest(target,controlPool,body,{job,bank,started,policy:chatQuery('c.selected_import'),
+      config:llmConfig,settings:config.accounts?.[body.account],
+      profile:(bank?runProfiles:analysisProfiles).find(p=>p.account===body.account&&p.project===body.project)});
+  }finally{if(bank)await target.end()}
+});
 // Keep unknown URLs and query strings out of logs.
 const apiRoutes=new Set(('classification-review evidence/discussions evidence/classified containers topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
   'github worker-picker folder-file agent-config agent-settings agent-package maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get evidence/publications '+

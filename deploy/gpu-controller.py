@@ -133,7 +133,7 @@ class Inference(BaseHTTPRequestHandler):
         task = self.headers.get("x-cortex-task")
         key = (lease,body["max_tokens"]) if task=="import_relevance" else None
         try:
-            response = busy.run_on_lane(body,key,eligible,timeout,dispatch)
+            response = busy.run_on_lane(body,key,eligible,timeout,dispatch,interactive=task in ("query_plan","answer_synthesis","search_assessment","guidance"))
             if "error" in response:
                 return self.send_error(413 if response.get("status")==413 else 503)
             self.send_response(200)

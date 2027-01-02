@@ -12,6 +12,31 @@ from vram_estimate import workspace_bytes
 
 
 class ModelQueueTest(unittest.TestCase):
+    def test_interactive_precedes_waiting_maintenance(self):
+        queue = ModelQueue(4)
+        order = []
+        started, release = Event(), Event()
+        def dispatch(lane, rows):
+            order.extend(rows)
+            if rows == ["active"]:
+                started.set()
+                self.assertTrue(release.wait(3))
+            return rows
+        with ThreadPoolExecutor(3) as pool:
+            futures = []
+            for i,name in enumerate(["active","maintenance","query"]):
+                futures.append(pool.submit(queue.run_on_lane,name,None,lambda:True,5,dispatch,name=="query"))
+                self.assertTrue(started.wait(2))
+                for _ in range(100):
+                    if len(queue.waiters)==i:
+                        break
+                    time.sleep(.01)
+                self.assertEqual(len(queue.waiters),i)
+            release.set()
+            for future in futures:
+                future.result()
+        self.assertEqual(order,["active","query","maintenance"])
+
     def test_two_replicas_dispatch_independently(self):
         queue = ModelQueue(4, lanes=2)
         started, release = Event(), Event()

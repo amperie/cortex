@@ -200,7 +200,7 @@ def journey(t,stage,width):
                 discover.click()
             assert saved.value.ok
             shows('2 independent sources')
-            t.locator('#topic-cards article details').first.locator('summary').click()
+            t.locator('#topic-cards article details').first.locator(':scope > summary').click()
             t.locator('#topic-cards article section button').first.click()
             expect(t.locator('dialog')).to_contain_text('checkpoints')
             t.keyboard.press('Escape')

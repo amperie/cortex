@@ -5,7 +5,7 @@ function topicLabel(n){
   const title=el('span',n.label);title.dataset.topic=n.id;return title;
 }
 
-export function renderTopicGraph(root,tree,level,mixed,mode,state,openMember){
+export function renderTopicGraph(root,tree,level,mixed,mode,state,openMember,aggregate=x=>x,citations=(_,section)=>section){
   const nodes=tree.levels[level].filter(n=>!mixed||n.projects.length>=2),byId=new Map(nodes.map(n=>[n.id,n]));
   const edges=tree.graph[level][mode].filter(e=>byId.has(e.a)&&byId.has(e.b));
   const degree=new Map();
@@ -34,10 +34,11 @@ export function renderTopicGraph(root,tree,level,mixed,mode,state,openMember){
   const members=n=>tree.members[n.id]||n.children.flatMap(id=>members(all.get(id)));
   function evidence(n,items){
     const section=el('section');section.append(topicLabel(n));
-    for(const m of items){
+    for(const m of aggregate(items)){
       const button=el('button',m.label);button.onclick=()=>openMember(m.id,m);
       section.append(button,el('small',m.project||'Unassigned'));
-      for(const e of m.evidence)section.append(el('blockquote',e.excerpt));
+      const target=citations(m,section);
+      for(const e of m.evidence)target.append(el('blockquote',e.excerpt));
     }
     return section;
   }

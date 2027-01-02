@@ -22,8 +22,9 @@ const model=http.createServer(async(req,res)=>{
  let body='';for await(const part of req)body+=part;
  const input=JSON.parse(body);
  if(req.url==='/embed'){
-   const angle=Number(input.text.match(/angle(\d+)/)?.[1]||0)/100,values=Array(384).fill(0);
-   values[0]=Math.cos(angle);values[1]=Math.sin(angle);res.end(JSON.stringify({model:'hierarchy-fixture',values}));return;
+   const encode=text=>{const angle=Number(text.match(/angle(\d+)/)?.[1]||0)/100,values=Array(384).fill(0);
+   values[0]=Math.cos(angle);values[1]=Math.sin(angle);return values};
+   const values=input.texts?input.texts.map(encode):encode(input.text);res.end(JSON.stringify({model:'hierarchy-fixture',values}));return;
  }
  const schema=input.response_format?.json_schema?.schema.properties||{},prompt=input.messages[0].content;
  const external=prompt.includes('external literature');
@@ -111,7 +112,7 @@ try{
    for(let i=0;i<100;i++){if(await js(expression).catch(()=>false))return;await delay(100)}
    throw Error('Browser timed out: '+expression+' '+await js('document.querySelector("#inspector-status")?.textContent'));
  }
- await until('document.querySelector("#inspector-account")?.options.length>0');
+ await until('Array.from(document.querySelector("#inspector-account")?.options||[]).some(o=>o.value==='+JSON.stringify(account)+')');
  await js('document.querySelector("#inspector-account").value='+JSON.stringify(account)+';document.querySelector("#inspector-topics").click()');
  await until('document.querySelector("#topic-cards")');
  await js(`const plot=document.querySelector('#inspector-plot'),scope=plot.querySelector('form select');scope.value='Hierarchy';scope.dispatchEvent(new Event('change'))`);
@@ -131,7 +132,7 @@ try{
  assert.match(await js('cards.firstChild.firstChild.textContent'),/Signal observations/);
  await js('selector.value="middle";selector.dispatchEvent(new Event("change"));cards.firstChild.firstChild.click()');
  await until('cards.firstChild.querySelector(":scope > section")');
- assert.equal(await js('cards.firstChild.querySelectorAll("details").length'),0);
+ assert.equal(await js('cards.firstChild.querySelectorAll(":scope > details").length'),0);
  await js(`const graphView=[...plot.querySelectorAll('select')].find(s=>s.querySelector('option[value=graph]')),edgeMode=[...plot.querySelectorAll('select')].find(s=>s.querySelector('option[value=semantic]'));
    selector.value='narrow';selector.dispatchEvent(new Event('change'));graphView.value='graph';graphView.dispatchEvent(new Event('change'))`);
  assert.match(await js('cards.textContent'),/No shared sources/);
