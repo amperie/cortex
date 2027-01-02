@@ -323,6 +323,8 @@ mlflowTrackers:
   - label: NURESA Databricks
     account: nuresa
     tracking_uri: databricks
+# Opt in by binding an exact Researcher generation. See docs/researcher-publications.md.
+researcherSources: {}
 syncSources:
   blind-6-2:
     enabled: false

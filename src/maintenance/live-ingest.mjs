@@ -67,7 +67,7 @@ export async function changeLiveIngest(pool,{action,confirm}){
     await db.query(`TRUNCATE chats, turns, documents, file_objects, attachment_blobs, artifact_knowledge,
       chat_files, chat_research_digests, document_links, turn_links, link_edits, hindsight_chats,
       hindsight_documents, hindsight_passage_receipts, archive_passages, passage_sections, passage_clock_history,
-      source_records, source_versions, source_changes, source_coverage, evidence_sets, evidence_set_members,
+        source_records, source_versions, source_changes, source_coverage, publication_refs, publication_feeds, evidence_sets, evidence_set_members,
       evidence_questions, research_import_skips, shadow_decisions, import_decisions, maintenance_sweeps,
       maintenance_items, maintenance_reviews, markdown_scans, markdown_staging, google_drive_cursor, investigation_publications${embeddings?', passage_embeddings':''}`);
     await db.query('UPDATE watched_folders SET checked=NULL,errors=NULL,upload_errors=NULL,scheduled_scan=NULL');

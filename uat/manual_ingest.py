@@ -19,6 +19,7 @@ import yaml
 release = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(release / "deploy"))
 from runtime_config import read_config
+from source_sync import researcher_owned
 from personal_drive import capture_selected, publish_originals
 
 
@@ -89,7 +90,7 @@ def catalog(db, config, home, corpus, *, workspace=None, kinds=None, all_chats=F
     trackers={key:{} for key in labels}
     for name,source in config.get("syncSources",{}).items():
         trackers.setdefault((source["account"],source["tracking_uri"]),{})[str(source["experiment_id"])]=source
-        if source.get("collection") and (kinds is None or "mongo-states" in kinds):
+        if source.get("collection") and not researcher_owned(config, source) and (kinds is None or "mongo-states" in kinds):
             try:
                 from pymongo import MongoClient
                 with MongoClient(os.environ[source.get("mongo_uri_env","CORTEX_NURESA_MONGO_URI")],serverSelectionTimeoutMS=5000) as mongo:
