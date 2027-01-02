@@ -24,6 +24,8 @@ import {open} from "node:fs/promises";
 import {log} from './logging.mjs';
 import {gpuStatus,setGpu} from "./inference/gpu-control.mjs";
 import {evidenceRequest,investigateNext} from "./search/evidence.mjs";
+import {publications} from './search/publications.mjs';
+import {schedulePublications} from './ingestion/publication-index.mjs';
 import {explainSelection} from "./search/evidence-model.mjs";
 import {groupImportedChat} from './ingestion/durable-groups.mjs';
 import {changeLiveIngest} from './maintenance/live-ingest.mjs';
@@ -92,6 +94,7 @@ if(llmConfig && process.env.CORTEX_LEASED_CHAT_URL){
   }
   setTimeout(classifyExchanges,1000).unref();
 }
+schedulePublications(pool,config.researcherSources,log);
 if(noAuth){
   for(const {device,account} of (await pool.query('SELECT device,account FROM agent_enrollments')).rows)
     if(!Object.hasOwn(devices,device))devices[device]={accounts:[account]};
@@ -207,7 +210,7 @@ const chatQuery = (additional="false")=>`SELECT c.*,p.choice AS project_choice,c
  FROM chats c LEFT JOIN projects p USING(account,project) LEFT JOIN research_import_profiles r USING(account,project)`;
 // Keep unknown URLs and query strings out of logs.
 const apiRoutes=new Set(('classification-review evidence/discussions evidence/classified containers topics drive watch health policy local-inference remote-inference model-routing databases manual-ingest replay replay-status delete-ingest inspect catalog inventory import-control graph link document passage original recall conversation '+
-  'github worker-picker folder-file agent-config agent-settings agent-package maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get '+
+  'github worker-picker folder-file agent-config agent-settings agent-package maintenance analysis-review import-mode rule discover import attachment evidence/search evidence/passages evidence/passage evidence/get evidence/publications '+
   'guidance-standards evidence/guidance evidence/guidance-passage evidence/guidance-record evidence/query-read evidence/save-candidate evidence/select evidence/members evidence/ask evidence/result').split(' ').map(name=>'/api/'+name));
 http
   .createServer(async (req, res) => {
@@ -782,8 +785,13 @@ http
       }
       if(path.startsWith('/api/evidence/')){
         if(!admin) fail(403);
-        if(b.project==null||b.project==='')b.project=unassigned;
         const operation=path.slice('/api/evidence/'.length);
+        if(operation==='publications'){
+          if(selected||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0]!=='application/json'||
+            req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)fail(403);
+          return send(200,await publications(pool,config,b));
+        }
+        if(b.project==null||b.project==='')b.project=unassigned;
         const investigationEnv=()=> ({config:config.investigation,models:llmConfig,control:controlPool,
             settings:config.accounts?.[b.account],policy:query,profiles,bank,started:bankStarted,
             external:config.investigation?.enabled?arxivTools(controlPool,b,config.investigation,fetch,config.accounts?.[b.account]?.projects?.[b.project]?.externalDestinations):undefined});

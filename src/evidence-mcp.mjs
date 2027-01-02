@@ -1,4 +1,5 @@
 import {timeInput} from './search/time-window.mjs';
+import {publicationInput} from './search/publications.mjs';
 import {config} from './config.mjs';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -17,12 +18,13 @@ function register(name,op,description,inputSchema,defaults={}){
   server.registerTool(name,{description,inputSchema},async input=>{
     const response=await callApi(name,new URL('/api/evidence/'+op,url),{method:'POST',redirect:'error',
       headers:{...(CORTEX_TOKEN&&{authorization:'Bearer '+CORTEX_TOKEN}),'content-type':'application/json',...((op.startsWith('guidance')||['classified','discussions','search','get','query-read','passages','passage','connections','connection-feedback'].includes(op))&&process.env.CORTEX_DATABASE&&{'x-cortex-database':process.env.CORTEX_DATABASE})},
-      body:JSON.stringify({...defaults,...input,account,project}),signal:AbortSignal.timeout(['guidance','connections'].includes(op)?Math.max(120000,((config.investigation?.budgets.deadlineSeconds??120)+(config.investigation?.transportGraceSeconds??30))*1000):15000)});
+      body:JSON.stringify({...defaults,...input,account,project}),signal:AbortSignal.timeout(['guidance','connections','publications'].includes(op)?Math.max(120000,((config.investigation?.budgets.deadlineSeconds??120)+(config.investigation?.transportGraceSeconds??30))*1000):15000)});
     if(!response.ok) return {isError:true,content:[{type:'text',text:'Evidence request failed ('+response.status+')'}]};
     return {content:[{type:'text',text:JSON.stringify(await response.json())}]};
   });
 }
 const version=z.string().regex(/^[1-9][0-9]{0,17}$/);
+if(!process.env.CORTEX_DATABASE)register('memory_publications','publications','List enrolled Researcher sources with no arguments. Pass source and optional query or kind to search. State, measurement and artifact details require kind or query. Open exact evidence with source, kind, id and revision. Use next with the same filters to continue.',publicationInput);
 register('find_connections','connections','Explore a decision or source passage for transferable ideas across your work. Returns up to three reviewed connections with evidence, limits and next actions.',{...timeInput,task:guidanceInput.task,project_brief:guidanceInput.project_brief.optional(),project_filter:guidanceInput.project_filter,provider:guidanceInput.provider,anchor:z.union([z.object({project:z.string().min(1),passage:version}).strict(),z.object({project:z.string().min(1),version}).strict()]).optional()});
 register('connection_feedback','connection-feedback','Save a connection with your rationale, dismiss it, or list saved connections.',{action:z.enum(['save','dismiss','list']),id:z.string().uuid().optional(),rationale:z.string().max(1000).default('')});
 register('get_guidance','guidance','Get Pablo’s applicable instructions and cited design precedents. Describe the project for someone unfamiliar with it: its users, workflow, architecture, component responsibilities and intended changes. Explain the decision, constraints and unknowns. Supply enrolled references when useful. Use investigate mode for multi-step evidence gathering across datasets, graph paths, topics and external sources. For a single-pass research decision use experiment mode to request a hypothesis, decisive comparison, decision criterion and cited evidence. Include prior measurements and limits on the next experiment.',guidanceInput);

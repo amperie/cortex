@@ -1,5 +1,6 @@
 """Render Docker, native service and application inputs from the release's root config."""
 import os
+import re
 from pathlib import Path
 import shlex
 import sys
@@ -21,6 +22,12 @@ def render(source, dest, tag):
     merge(config, deploy["runtime"])
     dest.mkdir(parents=True, exist_ok=True)
     app = deploy["compose"]["app"]["services"]
+    for binding in config.get("researcherSources", {}).values():
+        if binding.get("enabled") is True:
+            key = binding["tokenEnv"]
+            if not re.fullmatch(r"CORTEX_RESEARCHER_[A-Z0-9_]+", key):
+                raise ValueError("Expected a dedicated Researcher token environment name")
+            app["server"]["environment"][key] = "${" + key + ":?required}"
     variables = {
         "PLATFORM_HOME": deploy["home"],
         "SERVICE_SECRETS": source.resolve().parent / ".env",
