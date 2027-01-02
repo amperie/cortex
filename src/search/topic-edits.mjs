@@ -6,7 +6,7 @@ export async function readEdits(db,scope){
     WHERE scope_key=$1 ORDER BY member_key`,[scope]);
   return {version:hash(rows),byMember:new Map(rows.map(r=>[r.member_key,r]))};
 }
-export function applyEdits(items,edits,threshold){
+export function applyEdits(items,edits,threshold,cluster=discover){
   const untouched=[],buckets=new Map();
   for(const m of items){
     const edit=edits.byMember.get(m.stamp);
@@ -16,8 +16,10 @@ export function applyEdits(items,edits,threshold){
       buckets.get(edit.bucket).members.push(m);
     }
   }
-  return [...discover(untouched,threshold).map(members=>({members})),
+  const merge=groups=>[...groups.map(members=>({members})),
     ...[...buckets.values()].filter(b=>independent(b.members)).map(b=>({...b,members:b.members.sort((a,c)=>a.id.localeCompare(c.id))}))];
+  const groups=cluster(untouched,threshold);
+  return groups.then?groups.then(merge):merge(groups);
 }
 export async function curate(control,scope,version,b,topic,clusters){
   const bad=message=>{throw Object.assign(Error(message),{code:400})};

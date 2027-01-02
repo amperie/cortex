@@ -52,6 +52,36 @@ export function topicsView(root,status,account,records,signal,openMember,workspa
     let saved={};try{saved=JSON.parse(sessionStorage.getItem(storageKey()))||{}}catch{}
     for(const k of levels){const {input,out}=sliders[k];input.value=saved[k]??defaults[k];out.value=Number(input.value).toFixed(2)}
   }
+  function aggregate(members){
+    const byChat=new Map(),out=[];
+    for(const m of members){
+      if(!m.source?.startsWith('chat:')){out.push(m);continue}
+      let row=byChat.get(m.source);
+      if(!row){
+        row={...m,label:m.sourceLabel||m.label,sourceLabel:'',evidence:[],groups:[]};
+        byChat.set(m.source,row);out.push(row);
+      }
+      row.groups.push(m);
+      row.evidence.push(...m.evidence);
+    }
+    return out;
+  }
+  function citations(row,section){
+    if(!row.groups)return section;
+    if(row.original){
+      const link=el('a',row.original.label);
+      Object.assign(link,{href:row.original.url,target:'_blank',rel:'noopener noreferrer'});
+      section.append(link);
+    }
+    const more=el('details');
+    more.append(el('summary','Source passages ('+row.evidence.length+')'));
+    for(const m of row.groups.slice(1)){
+      const button=el('button',m.label);
+      button.onclick=()=>openMember(m.id,m.groups?.[0]||m);more.append(button);
+    }
+    section.append(more);
+    return more;
+  }
   function renderTree(){
     cards.replaceChildren();
     const maps=Object.fromEntries(levels.map(k=>[k,new Map(tree.levels[k].map(n=>[n.id,n]))]));
@@ -67,17 +97,18 @@ export function topicsView(root,status,account,records,signal,openMember,workspa
         if(!box.open||box.children.length>1)return;
         if(n.children){const next=levels[levels.indexOf(k)+1];for(const id of n.children){const child=maps[next].get(id);if(!cross.checked||child.projects.length>=2)box.append(branch(next,child))}
           if(box.children.length===1)box.append(el('small','Projects are in separate child clusters. Clear the filter to view them.'))}
-        else for(const m of tree.members[n.id]){
+        else for(const m of aggregate(tree.members[n.id])){
           const section=el('section'),button=el('button',m.label);button.onclick=()=>openMember(m.id,m);
           section.append(button,el('small',m.project||'Unassigned'));
-          for(const e of m.evidence)section.append(el('blockquote',e.excerpt));
+          const target=citations(m,section);
+          for(const e of m.evidence)target.append(el('blockquote',e.excerpt));
           box.append(section);
         }
       };return box;
     }
     for(const n of tree.levels[level.value])if(!cross.checked||n.projects.length>=2)cards.append(branch(level.value,n));
     if(!cards.childElementCount)cards.append(el('p',cross.checked?'No clusters at this level cover two assigned projects.':'No clusters at this level.'));
-    if(view.value==='graph')renderTopicGraph(cards,tree,level.value,cross.checked,edges.value,graphState,openMember);
+    if(view.value==='graph')renderTopicGraph(cards,tree,level.value,cross.checked,edges.value,graphState,openMember,aggregate,citations);
     namingStatus();
   }
   function namingStatus(){
@@ -157,55 +188,69 @@ export function topicsView(root,status,account,records,signal,openMember,workspa
       }
       const result=saved||await request('topics',scope);if(!active())return;
       savedThreshold=result.threshold;display(result.threshold);threshold.disabled=false;
-      const missing=[];
-      for(const t of result.topics){
+      const missing=[],mounted=new Map(),pending=new Map(result.topics.filter(t=>!t.summary).map(t=>[t.id,t]));
+      let finished=false;
+      const list=el('div');
+      list.className='topic-results';list.tabIndex=0;
+      list.setAttribute('role','region');list.setAttribute('aria-label','Discovered topics');
+      const pageSize=30;
+      function render(t){
         const card=el('article'),title=el('h3',t.name||'Topic awaiting name'),summary=el('p',t.summary||'Waiting for the LLM description.');
         const count=new Set(t.members.map(m=>m.source)).size;
         const details=el('details');details.append(el('summary',count+(count===1?' independent source · ':' independent sources · ')+t.members.length+(t.members.length===1?' member':' members')));
-        for(const m of t.members){
-          const section=el('section'),member=el('button',m.label);
-          member.onclick=()=>openMember(m.id,m);
-          section.append(member,el('small',[m.project,m.sourceLabel].filter(Boolean).join(' · ')));
-          for(const c of m.evidence){
-            const q=el('blockquote',c.excerpt);section.append(q);
-            if(workspace){
-              const button=el('button','Read source');button.onclick=()=>workspace.openEvidence(m,c);section.append(button);
-            }else if(c.chat){
-              const a=el('a','Open source passage');a.href='#'+new URLSearchParams({account,chat:c.chat,turn:c.turn,start:c.start,end:c.end});section.append(a);
-            }else if(c.fileKey){
-              const btn=el('button','Open original file');btn.onclick=()=>openOriginal(m.label,{account,fileKey:c.fileKey});section.append(btn);
-            }else{
-              const btn=el('button',c.version?'Open source version':'Open source passage');
-              btn.onclick=async()=>{
-                try{
-                  const x=await request(c.version?'evidence/get':'evidence/passage',{account,project:m.project,...(c.version?{version:c.version}:{passage:c.passage})});
-                  q.replaceChildren(el('pre',c.version?JSON.stringify(x.record.payload,null,2):x.excerpt));
-                  if(!c.version)q.append(el('small','Part '+x.part+' · characters '+x.first_char+'–'+(x.first_char+x.char_count)));
-                }catch(e){if(active())q.textContent=e.message}
-              };section.append(btn);
+        details.ontoggle=()=>{
+          if(!details.open||details.children.length>1)return;
+          for(const m of aggregate(t.members)){
+            const section=el('section'),member=el('button',m.label);
+            member.onclick=()=>openMember(m.id,m.groups?.[0]||m);
+            section.append(member,el('small',[m.project,m.sourceLabel].filter(Boolean).join(' · ')));
+            const target=citations(m,section);
+            for(const original of m.groups||[m])for(const c of original.evidence){
+              const q=el('blockquote',c.excerpt);target.append(q);
+              if(workspace){
+                const button=el('button','Read source');button.onclick=()=>workspace.openEvidence(original,c);target.append(button);
+              }else if(c.chat){
+                const a=el('a','Open source passage');a.href='#'+new URLSearchParams({account,chat:c.chat,turn:c.turn,start:c.start,end:c.end});target.append(a);
+              }else if(c.fileKey){
+                const btn=el('button','Open original file');btn.onclick=()=>openOriginal(m.label,{account,fileKey:c.fileKey});target.append(btn);
+              }else{
+                const btn=el('button',c.version?'Open source version':'Open source passage');
+                btn.onclick=async()=>{
+                  try{
+                    const x=await request(c.version?'evidence/get':'evidence/passage',{account,project:m.project,...(c.version?{version:c.version}:{passage:c.passage})});
+                    q.replaceChildren(el('pre',c.version?JSON.stringify(x.record.payload,null,2):x.excerpt));
+                    if(!c.version)q.append(el('small','Part '+x.part+' · characters '+x.first_char+'–'+(x.first_char+x.char_count)));
+                  }catch(e){if(active())q.textContent=e.message}
+                };target.append(btn);
+              }
             }
+            details.append(section);
           }
-          details.append(section);
-        }
-        const edit=el('details');edit.append(el('summary','Edit topic'));
-        const editForm=el('form'),action=document.createElement('select'),name=document.createElement('input'),other=document.createElement('select'),members=el('fieldset');
-        action.setAttribute('aria-label','Topic action');name.setAttribute('aria-label','Topic name');name.maxLength=42;
-        other.setAttribute('aria-label','Merge with');members.append(el('legend','Move selected members into a separate topic'));
-        for(const m of t.members){const l=el('label'),box=document.createElement('input');box.type='checkbox';box.value=m.id;l.append(box,m.label);members.append(l)}
-        for(const a of ['rename','dismiss','merge','split'])action.add(new Option(a[0].toUpperCase()+a.slice(1),a));
-        for(const o of result.topics.filter(x=>x.id!==t.id))other.add(new Option(o.name||o.members[0].label,o.id));
-        name.value=t.name||'';
-        action.onchange=()=>{name.hidden=action.value!=='rename';other.hidden=action.value!=='merge';members.hidden=action.value!=='split'};
-        action.onchange();editForm.append(action,name,other,members,el('button','Save topic edit'));edit.append(editForm);
-        editForm.onsubmit=async e=>{
-          e.preventDefault();
-          try{
-            await request('topics',{...scope,action:'curate',edit:action.value,id:t.id,name:name.value,other:other.value,
-              revision:result.revision,members:[...members.querySelectorAll(':checked')].map(x=>x.value)});
-            if(active())form.requestSubmit();
-          }catch(err){if(active())status.textContent=err.message}
         };
-        card.append(title,summary,...(workspace?[workspace.pin(t)]:[]),details,edit);cards.append(card);
+        const edit=el('details');edit.append(el('summary','Edit topic'));
+        edit.ontoggle=()=>{
+          if(!edit.open||edit.children.length>1)return;
+          const editForm=el('form'),action=document.createElement('select'),name=document.createElement('input'),other=document.createElement('select'),members=el('fieldset');
+          action.setAttribute('aria-label','Topic action');name.setAttribute('aria-label','Topic name');name.maxLength=42;
+          other.setAttribute('aria-label','Merge with');members.append(el('legend','Move selected members into a separate topic'));
+          for(const m of t.members){const l=el('label'),box=document.createElement('input');box.type='checkbox';box.value=m.id;l.append(box,m.label);members.append(l)}
+          for(const a of ['rename','dismiss','merge','split'])action.add(new Option(a[0].toUpperCase()+a.slice(1),a));
+          name.value=t.name||'';
+          action.onchange=()=>{
+            name.hidden=action.value!=='rename';other.hidden=action.value!=='merge';members.hidden=action.value!=='split';
+            if(!other.hidden&&!other.length)for(const o of result.topics)if(o!==t)other.add(new Option(o.name||o.members[0].label,o.id));
+          };
+          action.onchange();editForm.append(action,name,other,members,el('button','Save topic edit'));edit.append(editForm);
+          editForm.onsubmit=async e=>{
+            e.preventDefault();
+            try{
+              await request('topics',{...scope,action:'curate',edit:action.value,id:t.id,name:name.value,other:other.value,
+                revision:result.revision,members:[...members.querySelectorAll(':checked')].map(x=>x.value)});
+              if(active())form.requestSubmit();
+            }catch(err){if(active())status.textContent=err.message}
+          };
+        };
+        card.append(title,summary,...(workspace?[workspace.pin(t)]:[]),details,edit);list.append(card);
         if(!t.summary){
           const retry=el('button','Retry naming');retry.hidden=true;
           summary.setAttribute('aria-live','polite');summary.after(retry);
@@ -214,7 +259,7 @@ export function topicsView(root,status,account,records,signal,openMember,workspa
             retry.disabled=true;retry.hidden=true;summary.textContent='Naming this topic…';
             try{
               const description=await request('topics',{...scope,action:'describe',id:t.id});
-              if(active()){title.textContent=description.name;summary.textContent=description.summary}
+              if(active()){Object.assign(t,description);pending.delete(t.id);title.textContent=description.name;summary.textContent=description.summary}
             }catch(e){
               if(active()){
                 title.textContent=t.name||'Unnamed topic';
@@ -226,11 +271,58 @@ export function topicsView(root,status,account,records,signal,openMember,workspa
             }finally{retry.disabled=false}
           }
           retry.onclick=describe;
-          if(workspace&&saved){summary.textContent='Description pending.';retry.textContent='Name topic';retry.hidden=false}else missing.push(describe);
+          if(result.background){
+            summary.textContent=finished?'Description unavailable.':'Description pending.';
+            retry.hidden=!finished;
+            mounted.set(t.id,{title,summary,retry});
+          }else if(workspace&&saved){summary.textContent='Description pending.';retry.textContent='Name topic';retry.hidden=false}else missing.push(describe);
         }
       }
+      const range=el('output'),prev=el('button','Previous topics'),next=el('button','Next topics');
+      function page(start){
+        mounted.clear();list.replaceChildren();
+        const end=Math.min(start+pageSize,result.topics.length);
+        for(const t of result.topics.slice(start,end))render(t);
+        list.scrollTo({top:0,behavior:'instant'});
+        range.textContent=(start+1)+'–'+end+' of '+result.topics.length;
+        prev.disabled=!start;next.disabled=end===result.topics.length;
+        prev.onclick=()=>{page(start-pageSize);list.focus()};
+        next.onclick=()=>{page(start+pageSize);list.focus()};
+      }
+      if(result.topics.length>pageSize){
+        const controls=el('div');controls.className='topic-pages';
+        controls.append(prev,range,next);cards.append(controls);
+      }
+      cards.append(list);page(0);
       const coverage=result.topics.length+' topics · '+result.items+(result.items===1?' evidence item · ':' evidence items · ')+result.unclustered+' outside cross-source topics.';
       status.textContent=coverage;
+      if(result.background&&pending.size){
+        go.disabled=panel.disabled=false;
+        let last;
+        for(;;){
+          const data=await request('topics',{...scope,action:'progress',pending:last?.pending,generation:last?.generation});
+          last=data;
+          if(!active())return;
+          for(const [id,value] of Object.entries(data.names)){
+            const t=pending.get(id);
+            if(!t)continue;
+            t.name=t.custom||value.name;t.summary=value.summary;
+            const row=mounted.get(id);
+            if(row){row.title.textContent=t.name;row.summary.textContent=t.summary}
+            pending.delete(id);mounted.delete(id);
+          }
+          status.textContent=coverage+' '+(result.topics.length-pending.size)+' named · '+data.pending+' queued · '+data.failed+' failed';
+          if(!data.pending||!pending.size){
+            finished=true;
+            for(const {retry,summary} of mounted.values()){
+              summary.textContent='Description unavailable.';retry.hidden=false;
+            }
+            return;
+          }
+          await new Promise(resolve=>setTimeout(resolve,last.pending<10?2000:8000));
+          if(!active())return;
+        }
+      }
       for(const [i,describe] of missing.entries()){
         if(!active())return;
         status.textContent=coverage+' Describing '+(i+1)+' of '+missing.length+'…';

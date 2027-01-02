@@ -22,27 +22,42 @@ class Encoder(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
+    def reply(self, result):
+        body = json.dumps(result).encode()
+        self.send_response(200)
+        self.send_header("Content-Type","application/json")
+        self.send_header("Content-Length",str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_POST(self):
         size = int(self.headers.get("content-length","0"))
-        if self.path != "/embed" or not 0 < size <= 24000:
+        self.connection.settimeout(10)
+        if self.path == "/cluster":
+            from topic_matrix import cluster
+            if not 8 < size <= 8+16384*384*8 or (size-8) % (384*8):
+                return self.send_error(400)
+            try:
+                return self.reply({"owners": cluster(self.rfile.read(size))})
+            except ValueError:
+                return self.send_error(400)
+        if self.path != "/embed" or not 0 < size <= 800000:
             return self.send_error(400)
         try:
             self.connection.settimeout(5)
-            text = json.loads(self.rfile.read(size))["text"]
-            if not isinstance(text,str) or not text.strip() or len(text)>2000:
+            request = json.loads(self.rfile.read(size))
+            batch = "texts" in request
+            texts = request["texts"] if batch else [request["text"]]
+            if not isinstance(texts,list) or not 1 <= len(texts) <= 64 or any(
+                    not isinstance(t,str) or not t.strip() or len(t)>2000 for t in texts):
                 return self.send_error(400)
-            tokens = tokenizer(text,return_tensors="pt",truncation=True,max_length=256)
+            tokens = tokenizer(texts,padding=True,return_tensors="pt",truncation=True,max_length=256)
             with torch.inference_mode():
                 vectors = model(**tokens).last_hidden_state
                 mask = tokens.attention_mask.unsqueeze(-1)
                 pooled = (vectors*mask).sum(1)/mask.sum(1)
-                values = torch.nn.functional.normalize(pooled,dim=1)[0].tolist()
-            body = json.dumps({"model":snapshot.name,"values":values}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type","application/json")
-            self.send_header("Content-Length",str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+                values = torch.nn.functional.normalize(pooled,dim=1).tolist()
+            self.reply({"model":snapshot.name,"values":values if batch else values[0]})
             log.debug("encoder.embedded")
         except (KeyError,TypeError,ValueError):
             self.send_error(400)

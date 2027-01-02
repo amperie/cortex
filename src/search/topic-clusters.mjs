@@ -121,14 +121,34 @@ export function topicEdges(nodes){
   return {connectivity:connected,semantic:[...new Set(nearest.flat())]};
 }
 
+// Keep decisions and measured outcomes even when they discuss a repository operation.
+export function useful(text){
+  const t=text?.trim();
+  if(!t)return false;
+  if(/\b(?:because|root cause|regression|vulnerability|decided|failed due to|fixes|trade-?off|benchmark|latency|throughput)\b/i.test(t))return true;
+  if(/^(?:ok(?:ay)?|yes|no|thanks|continue|go ahead|keep going|done)[.! ]*$/i.test(t))return false;
+  return !(/\b(?:merg(?:e[ds]?|ing)|push(?:ed|ing)?|commit(?:ted|ting)?|rebas(?:e[ds]?|ing)|fast-forward|git (?:status|pull|fetch|checkout)|branch (?:state|position)|switching to .?main)\b/i.test(t)
+    && (/\b(?:branch|repo|git|main|origin|remote|fast-forward|commits?|pull request|PR)\b/i.test(t)||/^(?:please )?(?:push|commit|merge|rebase)(?: and (?:push|commit|merge|rebase))?[.! ]*$/i.test(t))
+    && (t.length<240||/^(?:I[’'](?:ll|m)|Now |The (?:branch|merge)|git )/i.test(t)));
+}
+
+export function originalChat({feed_kind,archive,id}){
+  if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return;
+  switch(feed_kind||archive?.source){
+    case 'chatgpt-export':return {label:'Open in ChatGPT',url:'https://chatgpt.com/c/'+id};
+    case 'claude-export':return {label:'Open in Claude',url:'https://claude.ai/chat/'+id};
+  }
+}
+
 export function groupItems(snapshot,project){
   const chats=new Map(snapshot.records.filter(r=>r.id.startsWith('chat:')&&(project===null||r.metadata.project===project)).map(r=>[r.id,r]));
   const owners=new Map(snapshot.links.filter(l=>l.predicate==='contains'&&chats.has(l.subject)&&l.object.startsWith('knowledge:')).map(l=>[l.object,chats.get(l.subject)]));
   return snapshot.records.filter(r=>owners.has(r.id)).flatMap(r=>{
-    const chat=owners.get(r.id),citations=r.metadata.citations.filter(c=>c.chat===chat.metadata.id && c.excerpt?.trim());
+    const chat=owners.get(r.id),citations=r.metadata.citations.filter(c=>c.chat===chat.metadata.id && useful(c.excerpt));
     if(!citations.length)return [];
-    const text=[r.label,...citations.slice(0,3).map(c=>c.excerpt.slice(0,320))].join('\n').slice(0,1500);
-    return [{id:r.id,project:chat.metadata.project,source:'chat:'+(chat.metadata.archive?.sha256||chat.metadata.id),sourceLabel:chat.label,label:r.label,text,
+    const label=useful(r.label)?r.label:chat.label;
+    const text=[label,...citations.slice(0,3).map(c=>c.excerpt.slice(0,320))].join('\n').slice(0,1500);
+    return [{id:r.id,project:chat.metadata.project,source:'chat:'+(chat.metadata.archive?.sha256||chat.metadata.id),original:originalChat(chat.metadata),sourceLabel:chat.label,label,text,
       evidence:citations.map(c=>({chat:c.chat,turn:c.turn,start:c.start,end:c.end,excerpt:c.excerpt}))}];
   });
 }

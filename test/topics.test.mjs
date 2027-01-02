@@ -56,7 +56,7 @@ test('exact cross-source clusters reject outliers, duplicate sources, and chains
  assert.deepEqual(discover([item('a',0),item('b',0)].map(i=>({...i,evidence:[{excerpt:'identical boilerplate'}]}))),[]);
 });
 test('project and citation ownership are checked before embedding',()=>{
- const group={id:'knowledge:one',label:'x',metadata:{citations:[{chat:'one',excerpt:'ok'},{chat:'two',excerpt:'private'}]}};
+ const group={id:'knowledge:one',label:'x',metadata:{citations:[{chat:'one',excerpt:'Calibration changed'},{chat:'two',excerpt:'private'}]}};
  const snap={records:[group,{id:'chat:one',label:'A',metadata:{id:'one',project:'demo'}}],links:[{subject:'chat:one',predicate:'contains',object:group.id}]};
  assert.equal(groupItems(snap,'other').length,0);assert.equal(groupItems(snap,'demo')[0].evidence.length,1);
 });
@@ -89,4 +89,36 @@ test('curated topics survive reordering and dismissed members stay out of discov
  const edits={byMember:new Map([['a',{bucket:'ab',name:'Named'}],['b',{bucket:'ab',name:'Named'}],['c',{bucket:null}]])};
  assert.deepEqual(applyEdits(data.reverse(),edits).map(g=>[g.custom,g.members.map(m=>m.id)]),[['Named',['a','b']]]);
  assert.deepEqual(applyEdits(data.filter(m=>m.id!=='a'),edits),[]);
+});
+import {originalChat,useful} from '../src/search/topic-clusters.mjs';
+import {batchCopy,namingPolicy} from '../src/search/topics.mjs';
+test('repository status never becomes the supporting knowledge',()=>{
+ for(const line of ['merge into main','I’ll merge the current branch into main, then push main.', 'The merge was a clean fast-forward.', 'git status','ok'])assert.equal(useful(line),false);
+ assert.equal(useful('Push notifications use webhooks.'),true);
+ assert.equal(useful('Merge sort is stable.'),true);
+ assert.equal(useful('We decided to merge the two indexes because reads were slow.'),true);
+});
+test('topic batch requires a complete bijection',()=>{
+ const a={index:0,name:'Drift',summary:'Calibration drift.'},b={...a,index:1,name:'Offset'};
+ assert.equal(batchCopy({topics:[b,a]},2)[0].name,'Drift');
+ for(const topics of [[a],[a,a],[a,null],[b,{...a,index:3}]])assert.equal(batchCopy({topics},2),null);
+});
+test('provider links require a native conversation UUID and known export feed',()=>{
+ const id='12345678-abcd-1234-abcd-123456789abc';
+ assert.equal(originalChat({feed_kind:'claude-export',id}).url,'https://claude.ai/chat/'+id);
+ assert.equal(originalChat({feed_kind:'chatgpt-export',id}).url,'https://chatgpt.com/c/'+id);
+ assert.equal(originalChat({feed_kind:'codex-local',id}),undefined);
+ assert.equal(originalChat({feed_kind:'claude-export',id:id+'?share=1'}),undefined);
+});
+test('bulk naming requires a separate finite budget and respects stricter limits',()=>{
+ const config={tasks:{default:{dailyCloudUsd:3}},topicNaming:{openaiAccounts:['demo']}};
+ for(const dailyCloudUsd of [undefined,0,'2',-1,Infinity]){
+   config.topicNaming.dailyCloudUsd=dailyCloudUsd;
+   assert.equal(namingPolicy(config).localOnly,true);
+ }
+ config.topicNaming.dailyCloudUsd=1;
+ assert.equal(namingPolicy(config).config.tasks.default.dailyCloudUsd,1);
+ assert.equal(namingPolicy(config,true).localOnly,true);
+ config.topicNaming.dailyCloudUsd=10;
+ assert.equal(namingPolicy(config).config.tasks.default.dailyCloudUsd,3);
 });
