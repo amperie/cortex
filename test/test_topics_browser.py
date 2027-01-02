@@ -32,10 +32,13 @@ class Model(BaseHTTPRequestHandler):
             else:
                 vector[2 if "unrelated" in body["text"] else 0]=1.0
             result={"model":"fixture-encoder","values":vector}
-        else:
+        elif "Name this provisional topic" in json.dumps(body):
             self.server.calls+=1
             result={"choices":[{"message":{"content":json.dumps({"name":"Sensor drift measurements",
                       "summary":"Both records describe observed drift in the sensor calibration."})}}]}
+        else:
+            # Background classification shares this fixture's model endpoint.
+            result={"choices":[{"message":{"content":"{}"}}]}
         self.send_response(200)
         self.end_headers()
         self.wfile.write(json.dumps(result).encode())
@@ -67,6 +70,12 @@ class TopicsBrowser(unittest.TestCase):
                     db.execute("INSERT INTO llm_gpu_leases VALUES(%s,0,%s,now()+interval '5 minutes',true)",(gpu,uuid4()))
                     db.execute("INSERT INTO llm_gpu_observation(gpu_uuid,generation,status,model,revision,owned_mib,other_mib,active) VALUES(%s,0,'Ready',%s,'fixture',1,0,0)",(gpu,config["routes"]["local"]["model"]))
                     db.execute("INSERT INTO projects(account,project,choice) VALUES('demo','lab','include'),('demo','bench','include')")
+                    # Short files exercise graph construction without adding a topic candidate.
+                    for ident,kind,source in [
+                        ('repo','github',dict(repo='7',project='org/sensors',commit='a'*40,path='src/main.py',origin='GitHub')),
+                        ('notes','markdown',dict(folderId='local',folder='Notes',hierarchy=['lab']))]:
+                        db.execute("""INSERT INTO documents(account,id,kind,title,pages,folder_source)
+                          VALUES ('demo',%s,%s,%s,'["short"]',%s)""",(ident,kind,ident,json.dumps(dict(source,present=True))))
                     for key,body in [('chat','The calibration sensor drifted.'),('noise','unrelated budget discussion')]:
                         db.execute("INSERT INTO chats(account,id,project,title,choice) VALUES('demo',%s,'lab',%s,'include')",(key,key))
                         db.execute("INSERT INTO turns VALUES('demo',%s,'t','user',%s)",(key,body))
@@ -107,6 +116,9 @@ class TopicsBrowser(unittest.TestCase):
                         graph=page.evaluate("""async()=>await (await fetch('/api/inspect',{method:'POST',
                           headers:{'Content-Type':'application/json'},body:JSON.stringify({account:'demo',view:'graph'})})).json()""")
                         topic=next(r for r in graph['records'] if r['location']=='topic_discoveries')
+                        edges={(e['subject'],e['object']) for e in graph['links'] if e['predicate']=='contains'}
+                        self.assertIn(('folder:github:7/src','doc:repo'),edges)
+                        self.assertIn(('folder:local/lab','doc:notes'),edges)
                         linked=[e['object'] for e in graph['links'] if e['subject']==topic['id']]
                         self.assertEqual(len(linked),2)
                         self.assertTrue(any(i.startswith('knowledge:') for i in linked))

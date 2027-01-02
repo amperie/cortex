@@ -1,5 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {graph} from '../src/ingestion/knowledge.mjs';
+
+test('topic graph preserves mixed source paths and skips incomplete folder metadata',async()=>{
+  const sources={
+    file:{folderId:'local',folder:'Notes',filingHierarchy:['Lab'],hierarchy:['old']},
+    drive:{folderId:'drive:1',folder:'Reports',origin:'Drive',hierarchy:[]},
+    code:{repo:'7',project:'org/repo',path:'src/data set/main.py'},
+    root:{repo:'7',project:'org/repo',path:'README.md'},
+    pinned:{repo:'7',project:'org/repo',path:'README.md',pinned:true,commit:'a'.repeat(40)},
+    invalid:{repo:'7',project:'org/repo',path:'../README.md'},
+    other:{repo:'8',project:'org/other',path:'src/main.py'},
+    missing:{},bad:{folderId:'bad',hierarchy:[null]},withdrawn:{repo:'7',path:'old',present:false}
+  };
+  const docs=Object.entries(sources).map(([id,s])=>({id,title:id,links:[],source:{present:true,...s}}));
+  const {nodes,links}=await graph({query:async sql=>({rows:sql.includes('to_jsonb(documents)')?docs:[]})},'a');
+  const parent=id=>links.find(e=>e.predicate==='contains'&&e.object===id)?.subject;
+  assert.equal(parent('doc:file'),'folder:local/Lab');
+  assert.equal(nodes[parent('doc:drive')],'Reports');
+  assert.equal(nodes[parent('doc:root')],'org/repo');
+  assert.equal(nodes[parent('doc:pinned')],'org/repo@'+'a'.repeat(40));
+  assert.equal(nodes[parent('doc:code')],'data set');
+  assert.equal(parent(parent(parent('doc:code'))),parent('doc:root'));
+  assert.notEqual(parent(parent('doc:code')),parent('doc:other'));
+  for(const id of ['missing','bad','withdrawn','invalid']){
+    assert.equal(nodes['doc:'+id],id);
+    assert.equal(parent('doc:'+id),undefined);
+  }
+});
 import {discover,groupItems,hierarchy,unit} from '../src/search/topic-clusters.mjs';
 test('graph edges distinguish source overlap from centroid similarity at each level',()=>{
  const leaf=(id,angle,sources)=>({id,members:sources.map((s,i)=>({...item(id+i,angle,s),label:s}))});
